@@ -62,7 +62,7 @@ jobs:
   zizmor:
     # Block 24 (4.18.32): static audit of the workflows (template injection, cache poisoning, excessive
     # rights, credential persistence, unpinned actions). Findings of severity medium or higher fail the
-    # job; all findings go to the Security tab. Accepted low findings are listed in .github/zizmor.yml.
+    # job; all findings go to the Security tab. An accepted finding gets a reason in .github/zizmor.yml.
     name: Workflow audit (zizmor)
     runs-on: ubuntu-latest
     timeout-minutes: 10

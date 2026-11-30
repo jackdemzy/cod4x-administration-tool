@@ -36,6 +36,13 @@ test('missing direct or transitive package, wrong version, dev package and wrong
   assert.deepEqual(sbomFindings({ bomFormat: 'CycloneDX' }, pkg, lock), ['missing express', 'missing tar', 'missing node_modules/accepts']);
 });
 
+test('a nested copy of a direct dependency neither hides nor replaces it', () => {
+  const nestedLock = { packages: { ...lock.packages, 'node_modules/accepts/node_modules/tar': { version: '6.2.1' } } };
+  const nested = component('tar', '6.2.1', 'node_modules/accepts/node_modules/tar');
+  assert.deepEqual(sbomFindings(sbom([...good().components, nested]), pkg, nestedLock), []);
+  assert.deepEqual(sbomFindings(sbom([component('express', '5.3.0'), component('accepts', '2.0.0'), nested]), pkg, nestedLock), ['missing tar']);
+});
+
 test('productionSbom keeps the lock file production packages and prunes dependency edges to dropped ones', () => {
   const full = sbom([...good().components, component('electron', '45.2.3'), component('vite', '8.3.5')]);
   full.dependencies = [

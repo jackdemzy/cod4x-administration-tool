@@ -192,12 +192,15 @@ export function sbomFindings(sbom, pkg, lock) {
   if (!sbom || sbom.bomFormat !== 'CycloneDX') return ['not a CycloneDX document'];
   const components = Array.isArray(sbom.components) ? sbom.components : [];
   const byPath = new Map(components.map(component => [lockPath(component), component]));
-  const listed = new Map(components.map(({ name, version }) => [name, version]));
   const findings = [];
   for (const name of Object.keys(pkg.dependencies || {})) {
-    const locked = lock.packages?.[`node_modules/${name}`]?.version;
-    if (!listed.has(name)) findings.push(`missing ${name}`);
-    else if (listed.get(name) !== locked) findings.push(`${name} is ${listed.get(name)}, lock file has ${locked}`);
+    const key = `node_modules/${name}`;
+    const locked = lock.packages?.[key]?.version;
+    // By lock path, not by name: a nested copy of the same package (node_modules/x/node_modules/tar)
+    // must not stand in for the direct dependency.
+    const listed = byPath.get(key);
+    if (!listed) findings.push(`missing ${name}`);
+    else if (listed.version !== locked) findings.push(`${name} is ${listed.version}, lock file has ${locked}`);
   }
   const direct = new Set(Object.keys(pkg.dependencies || {}).map(name => `node_modules/${name}`));
   for (const key of productionLockPaths(lock)) if (!direct.has(key) && !byPath.has(key)) findings.push(`missing ${key}`);
