@@ -60,10 +60,17 @@ export function summarize(files) {
   return { lines: round2(pct(sum.lines)), branches: round2(pct(sum.branches)), functions: round2(pct(sum.functions)) };
 }
 
+// The floor is exactly one point below the baseline.
 export function thresholdsFrom(baseline) {
   const t = {};
-  for (const k of ['lines', 'branches', 'functions']) t[k] = Math.max(0, Math.floor(baseline[k]) - 1);
+  for (const k of ['lines', 'branches', 'functions']) t[k] = Math.max(0, round2(baseline[k] - 1));
   return t;
+}
+
+// A new baseline may not be lower than the old one unless that is asked for explicitly.
+export function lowerMetrics(next, previous) {
+  if (!previous) return [];
+  return ['lines', 'branches', 'functions'].filter(k => next[k] < previous[k]);
 }
 
 export function checkAgainstBaseline(total, baseline) {
@@ -88,7 +95,7 @@ export function renderReport(files, { version }) {
     'Scope: `lib/**/*.mjs`, `lib/**/*.cjs`, `installer-server.mjs`, `electron-main.cjs`, `scripts/release*.mjs`. JSX views are not counted; they are covered by the E2E tests.',
     '',
     `Total: lines ${fmt(total.lines)} %, branches ${fmt(total.branches)} %, functions ${fmt(total.functions)} %.`,
-    `CI floor (baseline minus one, rounded down): lines ${t.lines} %, branches ${t.branches} %, functions ${t.functions} %.`,
+    `CI floor (baseline minus one point): lines ${t.lines} %, branches ${t.branches} %, functions ${t.functions} %.`,
     '',
     'Measurement limits:',
     '- `installer-server.mjs` runs mostly as a child process in the E2E tests (`test/support/e2e-backend.mjs`). V8 writes a child\'s coverage only on a clean exit, and the tests stop the backend with a signal, so its number is a lower bound.',
@@ -116,10 +123,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const p of problems) console.error(p);
     process.exitCode = problems.length ? 1 : 0;
   } else {
-    const version = process.argv[2] || JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-    fs.writeFileSync(baselinePath, `${JSON.stringify(total, null, 2)}\n`);
-    const reportPath = path.join(ROOT, 'docs', `COVERAGE-${version}.md`);
-    fs.writeFileSync(reportPath, renderReport(files, { version }));
-    console.log(`Coverage ${JSON.stringify(total)} -> ${path.relative(ROOT, reportPath)}, coverage/baseline.json`);
+    const allowLower = process.argv.includes('--allow-lower');
+    const previous = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
+    const lower = lowerMetrics(total, previous);
+    if (lower.length && !allowLower) {
+      console.error(`Coverage ${JSON.stringify(total)} is below the baseline ${JSON.stringify(previous)} for ${lower.join(', ')}; baseline not changed (pass --allow-lower to lower it on purpose).`);
+      process.exitCode = 1;
+    } else {
+      const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+      fs.writeFileSync(baselinePath, `${JSON.stringify(total, null, 2)}\n`);
+      const reportPath = path.join(ROOT, 'docs', 'COVERAGE.md');
+      fs.writeFileSync(reportPath, renderReport(files, { version }));
+      console.log(`Coverage ${JSON.stringify(total)} -> ${path.relative(ROOT, reportPath)}, coverage/baseline.json`);
+    }
   }
 }

@@ -98,13 +98,13 @@
 
 ### Task B1: Abdeckungslauf und Bericht
 
-**Files:** Create: `scripts/coverage-report.mjs`, `test/coverage-report.test.mjs`, `docs/COVERAGE-4.18.32.md`; Modify: `package.json` (Skript `coverage`), `.github/workflows/ci.yml`
+**Files:** Create: `scripts/coverage-report.mjs`, `test/coverage-report.test.mjs`, `docs/COVERAGE.md`; Modify: `package.json` (Skript `coverage`), `.github/workflows/ci.yml`
 
 **Interfaces:** Produces: `parseLcov(text: string) -> Array<{file, lines:{hit,found}, branches:{hit,found}, functions:{hit,found}}>`, `riskRank(file: string) -> 0|1|2` (0 = Sicherheit/Speicher/Parser) in `scripts/coverage-report.mjs`; Datei `coverage/baseline.json` `{ lines, branches, functions }`.
 
 - [ ] **Step 1: Failing tests:** `parseLcov` an einem kleinen LCOV-Text (2 Dateien) liefert exakte Zahlen; `riskRank('lib/credential-vault-codec.mjs') === 0`, `riskRank('lib/monitor-dashboard.jsx')` wird ausgefiltert (JSX zählt nicht).
 - [ ] **Step 2:** Test → FAIL.
-- [ ] **Step 3:** Skript `coverage`: `node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout --test-coverage-include='lib/**/*.mjs' --test-coverage-include=installer-server.mjs --test-coverage-include='scripts/release*.mjs' test/`; `coverage-report.mjs` schreibt die Tabelle (nach Risiko, dann Zweigabdeckung aufsteigend) in `docs/COVERAGE-4.18.32.md` und `coverage/baseline.json`.
+- [ ] **Step 3:** Skript `coverage`: `node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout --test-coverage-include='lib/**/*.mjs' --test-coverage-include=installer-server.mjs --test-coverage-include='scripts/release*.mjs' test/`; `coverage-report.mjs` schreibt die Tabelle (nach Risiko, dann Zweigabdeckung aufsteigend) in `docs/COVERAGE.md` und `coverage/baseline.json`.
 - [ ] **Step 4:** Test → PASS; `npm run coverage` lokal einmal (das ist der einzige volle Lauf vor Phase I; Zahlen in den Bericht).
 - [ ] **Step 5:** CI: Job `coverage` (Ubuntu, Node 24) mit `--test-coverage-lines/branches/functions` = Basiswert − 1 (abgerundet). Commit `test: measure coverage and keep it from dropping`. Phase-Ende: ein Prüfer.
 
@@ -271,7 +271,7 @@ Ziele und Invarianten (je ein `test()`; Startwerte aus den bestehenden Tests der
 
 ### Task I1: Abdeckungslücken schließen
 
-**Files:** Test: bestehende Testdateien der zehn Dateien aus `docs/COVERAGE-4.18.32.md` mit Risiko 0 und niedrigster Zweigabdeckung.
+**Files:** Test: bestehende Testdateien der zehn Dateien aus `docs/COVERAGE.md` mit Risiko 0 und niedrigster Zweigabdeckung.
 
 - [ ] **Step 1:** Je Datei die ungetesteten Fehlerpfade (aus `coverage/lcov.info`, Zeilen mit `BRDA:…,0`) mit Tests abdecken; Funde wie üblich (rot, Fix, grün).
 - [ ] **Step 2:** `npm run coverage`; Bericht nachher; CI-Schwellen auf neuen Stand − 1.

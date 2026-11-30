@@ -1,10 +1,10 @@
-# Test coverage 4.18.32
+# Test coverage 4.18.31
 
 Measured with `npm run coverage` (Node built-in coverage, `node --test --experimental-test-coverage`).
 Scope: `lib/**/*.mjs`, `lib/**/*.cjs`, `installer-server.mjs`, `electron-main.cjs`, `scripts/release*.mjs`. JSX views are not counted; they are covered by the E2E tests.
 
 Total: lines 84.77 %, branches 86.94 %, functions 77.27 %.
-CI floor (baseline minus one, rounded down): lines 83 %, branches 85 %, functions 76 %.
+CI floor (baseline minus one point): lines 83.77 %, branches 85.94 %, functions 76.27 %.
 
 Measurement limits:
 - `installer-server.mjs` runs mostly as a child process in the E2E tests (`test/support/e2e-backend.mjs`). V8 writes a child's coverage only on a clean exit, and the tests stop the backend with a signal, so its number is a lower bound.

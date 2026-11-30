@@ -51,9 +51,15 @@ test('summarize totals only the files that count', () => {
   assert.deepEqual(total, { lines: 90.91, branches: 71.43, functions: 75 });
 });
 
-test('thresholdsFrom is the baseline minus one, rounded down, never below zero', () => {
+test('thresholdsFrom is exactly one point below the baseline, never below zero', () => {
   assert.deepEqual(thresholdsFrom({ lines: 90.91, branches: 71.43, functions: 0.5 }),
-    { lines: 89, branches: 70, functions: 0 });
+    { lines: 89.91, branches: 70.43, functions: 0 });
+});
+
+test('lowerMetrics names every total that would lower the baseline', async () => {
+  const { lowerMetrics } = await import('../scripts/coverage-report.mjs');
+  assert.deepEqual(lowerMetrics({ lines: 80, branches: 90, functions: 70 }, { lines: 81, branches: 90, functions: 70 }), ['lines']);
+  assert.deepEqual(lowerMetrics({ lines: 80, branches: 90, functions: 70 }, null), []);
 });
 
 test('renderReport orders by risk, then by branch coverage ascending', () => {
@@ -67,7 +73,7 @@ test('renderReport orders by risk, then by branch coverage ascending', () => {
 test('checkAgainstBaseline fails only when a total drops below its floor', async () => {
   const { checkAgainstBaseline } = await import('../scripts/coverage-report.mjs');
   const base = { lines: 90.91, branches: 71.43, functions: 75 };
-  assert.deepEqual(checkAgainstBaseline({ lines: 89, branches: 70, functions: 74 }, base), []);
-  assert.deepEqual(checkAgainstBaseline({ lines: 88.99, branches: 70, functions: 73.5 }, base),
-    ['lines 88.99 % is below the floor of 89 %', 'functions 73.5 % is below the floor of 74 %']);
+  assert.deepEqual(checkAgainstBaseline({ lines: 89.91, branches: 70.43, functions: 74 }, base), []);
+  assert.deepEqual(checkAgainstBaseline({ lines: 89.9, branches: 70.43, functions: 73.99 }, base),
+    ['lines 89.9 % is below the floor of 89.91 %', 'functions 73.99 % is below the floor of 74 %']);
 });

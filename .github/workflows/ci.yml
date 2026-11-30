@@ -62,7 +62,8 @@ jobs:
   coverage:
     # Block 24 phase B: the whole suite once with Node's built-in coverage. The run fails
     # when a total drops more than one point below coverage/baseline.json; raise the
-    # baseline with `npm run coverage && npm run coverage:report` after adding tests.
+    # baseline with `npm run coverage && npm run coverage:report` after adding tests
+    # (the report refuses to lower it unless --allow-lower is passed).
     name: Coverage
     runs-on: ubuntu-latest
     timeout-minutes: 30
