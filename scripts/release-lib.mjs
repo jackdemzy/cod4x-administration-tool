@@ -160,6 +160,16 @@ export function fuseFindings(wire) {
   return RELEASE_FUSES.filter(([, index, on]) => wire[index] !== (on ? 49 : 48)).map(([name, index, on]) => `${name} should be ${on ? 'on' : 'off'} (wire ${wire[index] ?? 'missing'})`);
 }
 
+// npm runs through node itself (no shell on Windows): npm_execpath under `npm run`, otherwise the npm
+// that ships next to this Node (Windows: <node dir>\node_modules\npm; Linux: <prefix>/lib/node_modules/npm).
+export function findNpmCli(env = process.env, execPath = process.execPath) {
+  return [
+    env.npm_execpath,
+    path.join(path.dirname(execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(path.dirname(execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ].find(candidate => candidate && /npm-cli\.js$/.test(candidate) && fs.existsSync(candidate)) || null;
+}
+
 // Block 24 (4.18.32), task A3: CycloneDX SBOM of the production dependencies. npm 10.9 drops packages
 // from `npm sbom --omit dev` (23 of 84 for 4.18.31, among them the direct dependency tar), so the
 // complete SBOM (`npm sbom --sbom-format cyclonedx --package-lock-only`) is filtered here by the lock
