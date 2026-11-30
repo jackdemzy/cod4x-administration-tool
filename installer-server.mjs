@@ -1271,7 +1271,7 @@ app.post("/api/rbac/check", requireAuth, (req, res) => {
 });
 
 app.get("/api/installer/health", (_req, res) => {
-  res.json({ ok: true, service: "cod4x-control-installer", runtimeVersion: "4.18.0", runtimeMode: process.env.COD4X_RUNTIME_MODE || "interactive" });
+  res.json({ ok: true, service: "cod4x-control-installer", runtimeVersion: APP_VERSION, runtimeMode: process.env.COD4X_RUNTIME_MODE || "interactive" });
 });
 
 // ─── 4.10.8 Security Hardening ───────────────────────────────────────────────
