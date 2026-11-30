@@ -121,6 +121,6 @@ test('B3: diagnostics and the security check judge the dedicated server core, no
 
 test('B3 (Codex review): the stored runtime core only answers for its own installation and version', () => {
   const server = read('installer-server.mjs');
-  assert.match(server, /if \(state\.executablePath && sameTarget && \(!state\.cod4x \|\| String\(state\.cod4x\) === String\(cod4x\)\)\) \{/);
+  assert.match(server, /if \(state\.executablePath && sameTarget && \(!state\.cod4x \|\| normalizeCod4xVersion\(state\.cod4x\) === normalizeCod4xVersion\(cod4x\)\)\) \{/);
   assert.match(server, /return \{ \.\.\.await verifiedCoreStatus\(target, cod4x, platform\), platform, checked: "target" \};/);
 });
