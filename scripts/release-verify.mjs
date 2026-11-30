@@ -75,7 +75,8 @@ console.log(`PASS Electron fuses of ${path.basename(appExe)} (RunAsNode, NODE_OP
 
 // Block 24 (4.18.32), task A3: CycloneDX SBOM of the production dependencies from the lock file.
 const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
-const sbom = sbomFromLock(pkg, lock);
+const readInstalled = key => { try { return JSON.parse(fs.readFileSync(path.join(key, 'package.json'), 'utf8')); } catch { return null; } };
+const sbom = sbomFromLock(pkg, lock, { readInstalled });
 const sbomProblems = sbomFindings(sbom, pkg, lock);
 if (sbomProblems.length) fail(`SBOM: ${sbomProblems.join('; ')}`);
 fs.writeFileSync(path.join(dir, SBOM_FILE(platform)), `${JSON.stringify(sbom, null, 2)}\n`);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SBOM_FILE, sbomFindings, sbomFromLock } from '../scripts/release-lib.mjs';
+import { BUNDLED_RUNTIME, SBOM_FILE, sbomFindings, sbomFromLock } from '../scripts/release-lib.mjs';
 
 // Block 24 (4.18.32), task A3: the CycloneDX SBOM shipped with a release lists every production
 // package of the lock file (direct and transitive) at its locked version and no development package.
@@ -52,16 +52,23 @@ test('sbomFromLock lists exactly the production lock entries with purl, hashes, 
     'node_modules/express/node_modules/tar': { version: '6.2.1', license: '(MIT OR ISC)' },
     'node_modules/tar': { version: '7.5.1', license: 'ISC' },
     'node_modules/accepts': { version: '2.0.0', optional: true },
-    'node_modules/@scope/pkg': { version: '1.0.0' },
+    'node_modules/@scope/pkg': { version: '1.0.0', peerDependencies: { express: '^5' } },
+    'node_modules/legacy': { version: '0.1.0' },
     'node_modules/electron': { version: '45.2.3', dev: true },
     'node_modules/linked': { link: true, resolved: 'packages/linked' },
   } };
   const root = { name: 'cod4x-control-installer', version: '4.18.32', license: 'AGPL-3.0-or-later', dependencies: { express: '^5.3.0', tar: '^7.4.3', '@scope/pkg': '^1' } };
-  const bom = sbomFromLock(root, fullLock, { timestamp: '2026-11-30T00:00:00.000Z', serialNumber: 'urn:uuid:00000000-0000-4000-8000-000000000000' });
+  const installed = { 'node_modules/legacy': { licenses: [{ type: 'MIT' }, { type: 'Apache-2.0' }] }, 'node_modules/electron': { license: 'MIT' } };
+  const bom = sbomFromLock(root, fullLock, { timestamp: '2026-11-30T00:00:00.000Z', serialNumber: 'urn:uuid:00000000-0000-4000-8000-000000000000', readInstalled: key => installed[key] ?? null });
   assert.equal(bom.bomFormat, 'CycloneDX');
   assert.equal(bom.specVersion, '1.5');
-  assert.deepEqual(bom.components.map(c => c['bom-ref']), ['node_modules/express', 'node_modules/express/node_modules/tar', 'node_modules/tar', 'node_modules/accepts', 'node_modules/@scope/pkg']);
-  const [express, nestedTar, , accepts, scoped] = bom.components;
+  assert.deepEqual(bom.components.map(c => c['bom-ref']), ['node_modules/express', 'node_modules/express/node_modules/tar', 'node_modules/tar', 'node_modules/accepts', 'node_modules/@scope/pkg', 'node_modules/legacy', 'bundled:electron']);
+  const [express, nestedTar, , accepts, scoped, legacy, electron] = bom.components;
+  assert.deepEqual(legacy.licenses, [{ expression: '(MIT OR Apache-2.0)' }]);
+  assert.deepEqual(accepts.licenses, [{ license: { name: 'NOASSERTION' } }]);
+  assert.deepEqual([electron.type, electron.version, electron.purl, electron.licenses], ['framework', '45.2.3', 'pkg:npm/electron@45.2.3', [{ license: { id: 'MIT' } }]]);
+  assert.deepEqual(electron.properties, [{ name: BUNDLED_RUNTIME, value: 'true' }]);
+  assert.deepEqual(bom.dependencies.find(d => d.ref === 'node_modules/@scope/pkg').dependsOn, ['node_modules/express']);
   assert.equal(express.purl, 'pkg:npm/express@5.3.0');
   assert.deepEqual(express.hashes, [{ alg: 'SHA-512', content: '01'.repeat(64) }]);
   assert.deepEqual(express.licenses, [{ license: { id: 'MIT' } }]);
@@ -70,7 +77,7 @@ test('sbomFromLock lists exactly the production lock entries with purl, hashes, 
   assert.equal(accepts.scope, 'optional');
   assert.equal(scoped.purl, 'pkg:npm/%40scope/pkg@1.0.0');
   assert.equal(scoped.name, '@scope/pkg');
-  assert.deepEqual(bom.dependencies[0], { ref: 'cod4x-control-installer@4.18.32', dependsOn: ['node_modules/express', 'node_modules/tar', 'node_modules/@scope/pkg'] });
+  assert.deepEqual(bom.dependencies[0], { ref: 'cod4x-control-installer@4.18.32', dependsOn: ['node_modules/express', 'node_modules/tar', 'node_modules/@scope/pkg', 'bundled:electron'] });
   assert.deepEqual(bom.dependencies.find(d => d.ref === 'node_modules/express').dependsOn, ['node_modules/accepts', 'node_modules/express/node_modules/tar']);
   assert.deepEqual(sbomFindings(bom, root, fullLock), []);
 });
@@ -80,8 +87,10 @@ test('sbomFromLock on the real lock file covers every production package and pas
   const realPkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const bom = sbomFromLock(realPkg, realLock);
   const production = Object.entries(realLock.packages).filter(([key, entry]) => key.startsWith('node_modules/') && !entry.dev && !entry.link);
-  assert.equal(bom.components.length, production.length);
+  assert.equal(bom.components.length, production.length + 1, 'production packages plus the bundled Electron runtime');
   for (const name of Object.keys(realPkg.dependencies)) assert.ok(bom.components.some(c => c['bom-ref'] === `node_modules/${name}`), name);
-  assert.ok(!bom.components.some(c => c.name === 'electron' || c.name === 'vite'));
+  assert.ok(!bom.components.some(c => c.name === 'vite' || c.name === 'electron-builder'));
+  assert.equal(bom.components.find(c => c.name === 'electron')?.version, realLock.packages['node_modules/electron'].version);
+  assert.ok(bom.dependencies.find(d => d.ref === 'node_modules/express-rate-limit').dependsOn.includes('node_modules/express'), 'peer edge express-rate-limit -> express');
   assert.deepEqual(sbomFindings(bom, realPkg, realLock), []);
 });

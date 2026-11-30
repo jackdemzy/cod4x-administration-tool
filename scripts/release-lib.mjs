@@ -196,7 +196,20 @@ function hashesOf(integrity) {
     .map(([, algorithm, base64]) => ({ alg: algorithms[algorithm], content: Buffer.from(base64, 'base64').toString('hex') }));
 }
 
-export function sbomFromLock(pkg, lock, { timestamp = new Date().toISOString(), serialNumber = `urn:uuid:${crypto.randomUUID()}` } = {}) {
+// License of a lock entry; older packages (ssh2, cpu-features, buildcheck) only declare the legacy
+// `licenses: [{ type }]` in their package.json, which npm does not copy into the lock file, so the
+// installed package.json is read as a fallback. Unknown stays explicit: NOASSERTION.
+function licenseOf(entry, installed) {
+  const legacy = Array.isArray(installed?.licenses) ? installed.licenses.map(item => item?.type || item).filter(item => typeof item === 'string') : [];
+  const text = entry.license || installed?.license?.type || installed?.license || (legacy.length > 1 ? `(${legacy.join(' OR ')})` : legacy[0]);
+  if (typeof text !== 'string' || !text) return [{ license: { name: 'NOASSERTION' } }];
+  return [/^[\w.+-]+$/.test(text) ? { license: { id: text } } : { expression: text }];
+}
+
+// Electron is a devDependency for npm but ships inside every installer and AppImage as the runtime.
+export const BUNDLED_RUNTIME = 'cod4x:bundled-runtime';
+
+export function sbomFromLock(pkg, lock, { timestamp = new Date().toISOString(), serialNumber = `urn:uuid:${crypto.randomUUID()}`, readInstalled = () => null } = {}) {
   const keys = productionLockPaths(lock);
   const keep = new Set(keys);
   const rootRef = `${pkg.name}@${pkg.version}`;
@@ -206,15 +219,21 @@ export function sbomFromLock(pkg, lock, { timestamp = new Date().toISOString(), 
     const component = { 'bom-ref': key, type: 'library', name, version: entry.version, scope: entry.optional ? 'optional' : 'required', purl: purl(name, entry.version) };
     const hashes = hashesOf(entry.integrity);
     if (hashes.length) component.hashes = hashes;
-    if (entry.license) component.licenses = [/^[\w.+-]+$/.test(entry.license) ? { license: { id: entry.license } } : { expression: entry.license }];
+    component.licenses = licenseOf(entry, entry.license ? null : readInstalled(key));
     if (entry.resolved) component.externalReferences = [{ type: 'distribution', url: entry.resolved }];
     component.properties = [{ name: 'cdx:npm:package:path', value: key }];
     return component;
   });
   const edges = (fromKey, deps) => Object.keys(deps || {}).map(dep => resolveDependency(lock, fromKey, dep)).filter(key => key && keep.has(key));
+  const electron = lock.packages?.['node_modules/electron'];
+  if (electron?.version) {
+    components.push({ 'bom-ref': 'bundled:electron', type: 'framework', name: 'electron', version: electron.version, scope: 'required', purl: purl('electron', electron.version),
+      licenses: licenseOf(electron, electron.license ? null : readInstalled('node_modules/electron')), properties: [{ name: BUNDLED_RUNTIME, value: 'true' }] });
+  }
+  // Peer dependencies count when they resolve to a shipped package (express-rate-limit -> express).
   const dependencies = [
-    { ref: rootRef, dependsOn: edges('', pkg.dependencies) },
-    ...keys.map(key => ({ ref: key, dependsOn: edges(key, { ...lock.packages[key].dependencies, ...lock.packages[key].optionalDependencies }) })),
+    { ref: rootRef, dependsOn: [...edges('', pkg.dependencies), ...(electron?.version ? ['bundled:electron'] : [])] },
+    ...keys.map(key => ({ ref: key, dependsOn: [...new Set(edges(key, { ...lock.packages[key].dependencies, ...lock.packages[key].optionalDependencies, ...lock.packages[key].peerDependencies }))] })),
   ];
   return {
     $schema: 'http://cyclonedx.org/schema/bom-1.5.schema.json', bomFormat: 'CycloneDX', specVersion: '1.5', serialNumber, version: 1,
@@ -240,6 +259,7 @@ export function sbomFindings(sbom, pkg, lock) {
   const direct = new Set(Object.keys(pkg.dependencies || {}).map(name => `node_modules/${name}`));
   for (const key of productionLockPaths(lock)) if (!direct.has(key) && !byPath.has(key)) findings.push(`missing ${key}`);
   for (const component of components) {
+    if (component.properties?.some(({ name, value }) => name === BUNDLED_RUNTIME && value === 'true')) continue;
     const entry = lock.packages?.[lockPath(component)] ?? lock.packages?.[`node_modules/${component.name}`];
     if (entry?.dev) findings.push(`dev package ${component.name}`);
   }
