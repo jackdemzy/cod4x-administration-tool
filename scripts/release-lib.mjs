@@ -159,3 +159,31 @@ export function fuseFindings(wire) {
   if (!wire || String(wire.version) !== '1') return ['fuse wire version 1 not found'];
   return RELEASE_FUSES.filter(([, index, on]) => wire[index] !== (on ? 49 : 48)).map(([name, index, on]) => `${name} should be ${on ? 'on' : 'off'} (wire ${wire[index] ?? 'missing'})`);
 }
+
+// Block 24 (4.18.32), task A3: CycloneDX SBOM of the production dependencies, written by
+// `npm sbom --sbom-format cyclonedx --omit dev --package-lock-only` next to the artifacts. One file per
+// platform: npm stamps a timestamp and serial number, so the two builds never produce the same bytes.
+// npm runs through node itself (no shell on Windows): npm_execpath under `npm run`, otherwise the npm
+// that ships next to this Node (Windows: <node dir>\node_modules\npm; Linux: <prefix>/lib/node_modules/npm).
+export function findNpmCli(env = process.env, execPath = process.execPath) {
+  return [
+    env.npm_execpath,
+    path.join(path.dirname(execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(path.dirname(execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ].find(candidate => candidate && /npm-cli\.js$/.test(candidate) && fs.existsSync(candidate)) || null;
+}
+
+export const SBOM_FILE = platform => `sbom-${platform}.cdx.json`;
+
+export function sbomFindings(sbom, pkg, lock) {
+  if (!sbom || sbom.bomFormat !== 'CycloneDX') return ['not a CycloneDX document'];
+  const listed = new Map((Array.isArray(sbom.components) ? sbom.components : []).map(({ name, version }) => [name, version]));
+  const findings = [];
+  for (const name of Object.keys(pkg.dependencies || {})) {
+    const locked = lock.packages?.[`node_modules/${name}`]?.version;
+    if (!listed.has(name)) findings.push(`missing ${name}`);
+    else if (listed.get(name) !== locked) findings.push(`${name} is ${listed.get(name)}, lock file has ${locked}`);
+  }
+  for (const name of listed.keys()) if (lock.packages?.[`node_modules/${name}`]?.dev) findings.push(`dev package ${name}`);
+  return findings;
+}

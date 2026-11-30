@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { PLATFORMS } from './release-lib.mjs';
+import { PLATFORMS, findNpmCli } from './release-lib.mjs';
 
 // Block 23 (4.18.30): the one way to build a release, in the order of the roadmap:
 // Preflight (syntax, runtime, security and block gates) -> full test suite -> Vite build ->
@@ -15,12 +15,7 @@ if (!args.includes('--platform') || !PLATFORMS.includes(platform)) {
 }
 
 // npm and electron-builder run through node itself, so no shell is needed on Windows either.
-// Windows: <node dir>\node_modules\npm; Linux/macOS: <prefix>/lib/node_modules/npm.
-const npmCli = [
-  process.env.npm_execpath,
-  path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-].find(candidate => candidate && /npm-cli\.js$/.test(candidate) && fs.existsSync(candidate));
+const npmCli = findNpmCli();
 if (!npmCli) { console.error('npm-cli.js not found next to this Node.js'); process.exit(2); }
 const builderCli = path.join('node_modules', 'electron-builder', 'cli.js');
 const targets = platform === 'win' ? ['--win', 'nsis', 'portable'] : ['--linux', 'AppImage'];
