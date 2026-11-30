@@ -56,7 +56,7 @@ Get-FileHash .\COD4X-CONTROL-Setup-4.18.30-x64.exe -Algorithm SHA256
 
 ## Herkunft prüfen (Build-Provenance, ab 4.18.32)
 
-Bei einem Tag bestätigt der Workflow „Release“ für jede EXE, das AppImage und die SBOMs mit einer
+Bei einem Tag bestätigt der Workflow „Release“ für jede EXE, das AppImage, die SBOMs, `SHA256SUMS` und die Manifeste mit einer
 signierten Attestierung (SLSA-Provenance über GitHub/Sigstore), aus welchem Commit und welchem
 Workflow-Lauf die Datei stammt:
 

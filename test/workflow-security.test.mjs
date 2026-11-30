@@ -54,7 +54,7 @@ test('provenance: only in the tag-only draft job, with OIDC and attestation righ
   assert.match(draft, /id-token: write/);
   assert.match(draft, /attestations: write/);
   assert.match(draft, /actions\/attest-build-provenance@[0-9a-f]{40}/);
-  for (const subject of ['upload/*.exe', 'upload/*.AppImage', 'upload/sbom-*.cdx.json']) assert.ok(draft.includes(subject), subject);
+  for (const subject of ['upload/*.exe', 'upload/*.AppImage', 'upload/sbom-*.cdx.json', 'upload/SHA256SUMS', 'upload/release-manifest-*.json']) assert.ok(draft.includes(subject), subject);
   assert.ok(draft.indexOf('Attest build provenance') < draft.indexOf('Create draft release'), 'attest before the draft is created');
 });
 

@@ -256,6 +256,8 @@ jobs:
             upload/*.exe
             upload/*.AppImage
             upload/sbom-*.cdx.json
+            upload/SHA256SUMS
+            upload/release-manifest-*.json
 
       - name: Create draft release
         env:
