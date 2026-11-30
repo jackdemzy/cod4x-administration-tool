@@ -2331,7 +2331,7 @@ function SecurityPanel({t,lang}){
       const r=await apiFetch(apiUrl("/api/fpschallenge/anticheat/catalog"));
       const d=await r.json();
       setFpsAcCatalog(d.versions||[]);
-      if(d.latest) setFpsAcVersion(d.latest);
+      if(d.configured||d.latest) setFpsAcVersion(d.configured||d.latest); // the release the server hands out
     }catch(e){setStatus("Download catalog unavailable");}
     finally{setLoading(false);}
   }

@@ -75,7 +75,7 @@ import { isB3PluginCodePath, isB3PluginTextPath, localOnlyGuard, publicBlockers 
 import { isCredentialPath } from "./lib/credential-request.mjs";
 import backendReady from "./lib/backend-ready.cjs";
 import { rateLimit } from "express-rate-limit";
-import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, normalizeCod4xVersion, FPS_PROMOD_VERSIONS, DEFAULT_FPS_PROMOD_VERSION, normalizeFpsPromodVersion, fpsPromodEnvName, FPSAC_VERSION } from "./lib/component-versions.mjs";
+import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, normalizeCod4xVersion, FPS_PROMOD_VERSIONS, DEFAULT_FPS_PROMOD_VERSION, normalizeFpsPromodVersion, fpsPromodEnvName, FPSAC_VERSION, FPSAC_RELEASES, configuredFpsacVersion } from "./lib/component-versions.mjs";
 
 const require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
@@ -910,7 +910,7 @@ function validateProfile(body) {
   if (![...FPS_PROMOD_VERSIONS, "custom"].includes(p.fps)) throw new Error("Unsupported FPS Promod version");
   if (!["none", "fpschallenge", "cod4x", "ruscod"].includes(p.anticheat || "none")) throw new Error("Unsupported anti-cheat provider");
   if (!["native", "b3", "raid"].includes(p.adminIntegration || "native")) throw new Error("Unsupported admin integration");
-  if (p.fpsacVersion && p.fpsacVersion !== FPSAC_VERSION) throw new Error("Unsupported FPSAC version");
+  if (p.fpsacVersion && !FPSAC_RELEASES.includes(String(p.fpsacVersion))) throw new Error("Unsupported FPSAC version");
   if (!policyState.security.targets.includes(String(p.target || "server"))) throw new Error("Unsupported client/server target");
   const relative = normalizeSafeRelativePath(p.path);
   const target = assertSafeChildPath(INSTALL_ROOT, relative);
@@ -1201,12 +1201,15 @@ app.get("/api/fpschallenge/catalog", async (_req, res) => {
   res.json({ ok: true, versions });
 });
 
+// Codex review (#84): the download is the release FPSAC_VERSION names (default 9.2.0), never relabeled.
+const FPSAC_CONFIGURED = configuredFpsacVersion(process.env);
 app.get("/api/fpschallenge/anticheat/catalog", async (_req, res) => {
   const configured = Boolean(process.env.FPSAC_URL);
   res.json({
     ok:true,
     latest:FPSAC_VERSION,
-    versions:[{id:FPSAC_VERSION,name:`FPSAC ${FPSAC_VERSION}`,downloadConfigured:configured}]
+    configured:FPSAC_CONFIGURED,
+    versions:[{id:FPSAC_CONFIGURED,name:`FPSAC ${FPSAC_CONFIGURED}`,downloadConfigured:configured}]
   });
 });
 
@@ -1214,22 +1217,22 @@ app.get("/api/fpschallenge/anticheat/catalog", async (_req, res) => {
 const FPSAC_MAX_BYTES = 128 * 1024 * 1024, FPSAC_TIMEOUT_MS = 120000;
 let fpsacDownloadBusy = false;
 app.get("/api/fpschallenge/anticheat/download/:version", requirePermission("update.execute"), async (req,res) => {
-  if (req.params.version !== FPSAC_VERSION) return res.status(404).json({ok:false,error:"Unsupported FPSAC version"});
+  if (req.params.version !== FPSAC_CONFIGURED) return res.status(404).json({ok:false,error:"Unsupported FPSAC version"});
   const url = process.env.FPSAC_URL;
-  if (!url) return res.status(503).json({ok:false,error:`FPSAC ${FPSAC_VERSION} download is not configured on the server`});
+  if (!url) return res.status(503).json({ok:false,error:`FPSAC ${FPSAC_CONFIGURED} download is not configured on the server`});
   // Audit 4.18.31 (W-6, F-4): pinned like every other artifact. The file is downloaded and checked
   // against FPSAC_SHA256 first and only then handed out, always as a download, never as a page.
   const sha256 = String(process.env.FPSAC_SHA256 || "").trim();
-  if (!/^[a-f0-9]{64}$/i.test(sha256)) return res.status(503).json({ok:false,error:`FPSAC ${FPSAC_VERSION} download needs FPSAC_SHA256 (64 hex characters) on the server`});
+  if (!/^[a-f0-9]{64}$/i.test(sha256)) return res.status(503).json({ok:false,error:`FPSAC ${FPSAC_CONFIGURED} download needs FPSAC_SHA256 (64 hex characters) on the server`});
   if (fpsacDownloadBusy) return res.status(429).json({ok:false,code:"FPSAC_DOWNLOAD_BUSY",error:"An FPSAC download is already running"});
   fpsacDownloadBusy = true;
   let directory = null;
   try {
     directory = await fs.mkdtemp(path.join(os.tmpdir(), "cod4x-fpsac-"));
-    const file = path.join(directory, `fpsac-${FPSAC_VERSION}.zip`);
+    const file = path.join(directory, `fpsac-${FPSAC_CONFIGURED}.zip`);
     await downloadTo(allowedArtifact({url}), file, { maxBytes: FPSAC_MAX_BYTES, timeoutMs: FPSAC_TIMEOUT_MS });
     await verifyArtifact(file, {sha256});
-    res.status(200).set({"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="fpsac-${FPSAC_VERSION}.zip"`,"X-Content-Type-Options":"nosniff"});
+    res.status(200).set({"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="fpsac-${FPSAC_CONFIGURED}.zip"`,"X-Content-Type-Options":"nosniff"});
     await pipeline((await import("node:fs")).createReadStream(file),res);
   } catch(e) {
     if (!res.headersSent) res.status(400).json({ok:false,error:e.message});
@@ -1878,7 +1881,8 @@ app.get("/api/diagnostics", requirePermission("diagnostics.read"), async (req, r
       const manifestPath = assertSafeChildPath(target, "cod4x-control-manifest.json");
       try {
         const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
-        if (String(manifest.cod4x) === cod4x) add("manifest", "Core-Manifest", "pass", `Manifest for CoD4x ${manifest.cod4x} present.`);
+        // Codex review (#84): a manifest of an earlier release (21.4/21.5) counts as its migrated label.
+        if (normalizeCod4xVersion(manifest.cod4x) === cod4x) add("manifest", "Core-Manifest", "pass", `Manifest for CoD4x ${manifest.cod4x} present.`);
         else add("manifest", "Core-Manifest", "warn", `Manifest version ${manifest.cod4x || "unknown"} differs from profile ${cod4x}.`);
       } catch { add("manifest", "Core-Manifest", "warn", "No valid COD4X CONTROL manifest found in the target."); }
 

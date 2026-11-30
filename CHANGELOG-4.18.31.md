@@ -101,7 +101,8 @@ Checked on 2026-11-30 against the official download pages.
 
 - **CoD4x server:** only the released dedicated server versions 21.2 and 21.3 ([GitHub releases](https://github.com/callofduty4x/CoD4x_Server/releases), [cod4x.ovh](https://cod4x.ovh/)) are offered and allowed; the default is 21.3. 21.4 and 21.5 were never server releases (21.5 and 21.8 are CoD4x client versions). Saved instances, core manifests, runtime state, remote instances and a saved policy that name 21.4 or 21.5 keep working: the label is migrated to 21.3, the core file is still checked by its SHA-256 fingerprint.
 - **FPS Promod:** 2.84 to 2.93 as published at [dl.fpschallenge.eu](https://dl.fpschallenge.eu/cod4/mods/) (`FPS_<digits>_URL/_SHA256/_FORMAT`); 3.00 and 3.02 never existed and become "custom".
-- **FPSAC:** 9.4.0 instead of 9.2.0 ([index](https://dl.fpschallenge.eu/anticheat/)).
+- **FPSAC:** 9.4.0 is shown as the newest release ([index](https://dl.fpschallenge.eu/anticheat/)). The download is the release `FPSAC_VERSION` names (9.0.0 to 9.4.0); without it the configured `FPSAC_URL` is still taken as 9.2.0, so an existing artifact is never relabeled.
+- Diagnostics count a core manifest labeled 21.4/21.5 as 21.3, like the verified-core check.
 - **B3:** unchanged, eBc-B3 pinned at 9096624 (B3 1.10.10); the only newer commit d44c05e still fails on start.
 - **App version:** `GET /api/installer/health` reported `runtimeVersion: "4.18.0"`; it now reports the package version.
 - One source for all of this: `lib/component-versions.mjs`. Dependabot also proposes npm updates (weekly, minor and patch grouped).

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { backend } from './support/security-backend.mjs';
 
 // Every place that names the app version names the one in package.json. The health route said
@@ -43,6 +45,7 @@ test('component versions: CoD4x server releases only, legacy labels are migrated
   assert.deepEqual(['3.00', '3.02', '2.85', 'custom'].map(v.normalizeFpsPromodVersion), ['custom', 'custom', '2.85', 'custom']);
   assert.equal(v.fpsPromodEnvName('2.93'), 'FPS_293');
   assert.equal(v.FPSAC_VERSION, '9.4.0');
+  assert.deepEqual([{}, { FPSAC_VERSION: '9.4.0' }, { FPSAC_VERSION: '9.9.9' }].map(v.configuredFpsacVersion), ['9.2.0', '9.4.0', '9.2.0']);
 });
 
 test('component versions: the shipped policy, .env.example and the backend catalogs use the same lists', async t => {
@@ -55,7 +58,9 @@ test('component versions: the shipped policy, .env.example and the backend catal
   const owner = (await call('/api/auth/init', { body: { username: 'owner', password: `${'x'.repeat(12)}Aa9!` } })).json.token;
   assert.deepEqual((await call('/api/fpschallenge/catalog', { token: owner })).json.versions.map(entry => entry.id), v.FPS_PROMOD_VERSIONS);
   const fpsac = (await call('/api/fpschallenge/anticheat/catalog', { token: owner })).json;
-  assert.deepEqual([fpsac.latest, fpsac.versions.map(entry => entry.id)], [v.FPSAC_VERSION, [v.FPSAC_VERSION]]);
+  // Without FPSAC_VERSION the configured artifact is the 9.2.0 of earlier releases, not relabeled as 9.4.0.
+  assert.deepEqual([fpsac.latest, fpsac.configured, fpsac.versions.map(entry => entry.id)], [v.FPSAC_VERSION, '9.2.0', ['9.2.0']]);
+  assert.equal((await call('/api/fpschallenge/anticheat/download/9.4.0', { token: owner })).status, 404);
   assert.deepEqual((await call('/api/policy', { token: owner })).json.policy.security.allowedCod4xVersions, v.COD4X_SERVER_VERSIONS);
   // A saved choice of an earlier release is accepted under its new label.
   const legacy = (await call('/api/security/status?path=./server&cod4x=21.5', { token: owner })).json;
@@ -68,4 +73,14 @@ test('the desktop UI offers no CoD4x 21.4/21.5 server and no FPS Promod 3.00/3.0
     const source = read(file);
     assert.doesNotMatch(source, /["']21\.[45]["']|["']3\.0[02]["']|9\.2\.0/, file);
   }
+});
+
+test('diagnostics count a core manifest of an earlier release (21.5) as 21.3', async t => {
+  const { call, root } = await backend(t);
+  const owner = (await call('/api/auth/init', { body: { username: 'owner', password: `${'x'.repeat(12)}Aa9!` } })).json.token;
+  const target = path.join(root, 'installations', 'server');
+  await fs.mkdir(target, { recursive: true });
+  await fs.writeFile(path.join(target, 'cod4x-control-manifest.json'), JSON.stringify({ cod4x: '21.5', executable: 'cod4x18_dedrun' }));
+  const checks = (await call('/api/diagnostics?path=./server&cod4x=21.3', { token: owner })).json.checks;
+  assert.equal(checks.find(check => check.id === 'manifest')?.status, 'pass', JSON.stringify(checks));
 });

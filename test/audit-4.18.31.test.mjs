@@ -242,7 +242,7 @@ test('W-4: the gateway write limit counts per forwarded client; failed logins do
 test('W-6: the FPSAC download is always an attachment and listed with its real method', async () => {
   const server = await read('installer-server.mjs');
   assert.match(server, /routes: \["GET \/api\/fpschallenge\/anticheat\/download\/:version"\]/);
-  assert.match(server, /"Content-Type":"application\/octet-stream","Content-Disposition":`attachment; filename="fpsac-\$\{FPSAC_VERSION\}\.zip"`,"X-Content-Type-Options":"nosniff"/);
+  assert.match(server, /"Content-Type":"application\/octet-stream","Content-Disposition":`attachment; filename="fpsac-\$\{FPSAC_CONFIGURED\}\.zip"`,"X-Content-Type-Options":"nosniff"/);
   assert.doesNotMatch(server, /Zu viele Anfragen|Einrichtung abgelaufen/, 'backend texts are English');
   assert.match(server, /await downloadTo\(allowedArtifact\(\{url\}\), file, \{ maxBytes: FPSAC_MAX_BYTES, timeoutMs: FPSAC_TIMEOUT_MS \}\);\n    await verifyArtifact\(file, \{sha256\}\);\n    res\.status\(200\)/, 'checked before anything is sent');
 });
@@ -250,7 +250,7 @@ test('W-6: the FPSAC download is always an attachment and listed with its real m
 test('W-6: without FPSAC_SHA256 the FPSAC download is refused before any request goes out', { timeout: 60000 }, async t => {
   const { call } = await backend(t, { FPSAC_URL: 'https://downloads.invalid/fpsac.zip' });
   const admin = (await call('/api/auth/init', { body: { username: 'owner', password: password() } })).json.token;
-  const refused = await call('/api/fpschallenge/anticheat/download/9.4.0', { token: admin });
+  const refused = await call('/api/fpschallenge/anticheat/download/9.2.0', { token: admin });
   assert.equal(refused.status, 503);
   assert.match(refused.json.error, /FPSAC_SHA256/);
 });
