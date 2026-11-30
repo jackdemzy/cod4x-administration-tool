@@ -1,0 +1,13 @@
+{
+  "installedAt": "2026-11-30T23:57:41.853Z",
+  "target": "@@ROOT@@/core",
+  "cod4x": "21.2",
+  "fpsPromod": "custom",
+  "mod": "vanilla",
+  "antiCheat": "none",
+  "antiCheatMode": "balanced",
+  "verification": "operator-adopted",
+  "platform": "linux",
+  "executable": "cod4x18_dedrun",
+  "executableSha256": "c8b65f93404f1cadbd97d5d9943a605f533bd3695f877450cedf88af2e122caa"
+}

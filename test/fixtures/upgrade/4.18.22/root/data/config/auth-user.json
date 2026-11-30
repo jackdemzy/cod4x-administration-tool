@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "username": "upgradeAdmin",
+  "role": "admin",
+  "passwordHash": "scrypt$b7fd3e71c27162997c2db1b0c1ccfdd0$36332e7d188f78d08f0c527651b48c77e5b323cab2e4a33c42fb17116997e351d92b6bbd8a43040fef6a468ab5d2f9e12caaa2a78be9f1db3e959f617e66d1c1$N16384r8p1"
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# upgrade fixture core, never started
+exit 0

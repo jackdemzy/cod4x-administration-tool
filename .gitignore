@@ -37,3 +37,6 @@ Thumbs.db
 # npm run coverage output; only the baseline the CI floor comes from is tracked.
 coverage/*
 !coverage/baseline.json
+# Upgrade fixtures (Block 24 phase D) are saved data roots of old releases: keep all of it.
+!test/fixtures/upgrade/**/
+!test/fixtures/upgrade/**

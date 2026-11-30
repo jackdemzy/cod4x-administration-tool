@@ -21,16 +21,49 @@ const freeTcpPort = async () => {
   return port;
 };
 
+// Block 24 phase D: copy a saved data root (test/fixtures/upgrade/<stand>/root) into `root`.
+// Text files carry @@ROOT@@ for the absolute root of the release that wrote them; JSON files get
+// the path JSON-escaped (Windows backslashes). Returns the relative paths of all copied files.
+export const ROOT_PLACEHOLDER = '@@ROOT@@';
+export async function materializeSeed(from, root, relative = '') {
+  const files = [];
+  for (const entry of await fs.readdir(path.join(from, relative), { withFileTypes: true })) {
+    const rel = path.join(relative, entry.name);
+    // Git keeps no owner-only modes; CONTROL writes its state 0700/0600 and the vault insists on it.
+    if (entry.isDirectory()) { await fs.mkdir(path.join(root, rel), { recursive: true, mode: 0o700 }); await fs.chmod(path.join(root, rel), 0o700); files.push(...await materializeSeed(from, root, rel)); continue; }
+    const bytes = await fs.readFile(path.join(from, rel));
+    const text = bytes.toString('utf8');
+    const isText = !bytes.includes(0) && Buffer.from(text, 'utf8').equals(bytes);
+    const replacement = /\.(json|ndjson)$/.test(entry.name) ? JSON.stringify(root).slice(1, -1) : root;
+    await fs.mkdir(path.dirname(path.join(root, rel)), { recursive: true });
+    await fs.writeFile(path.join(root, rel), isText ? text.split(ROOT_PLACEHOLDER).join(replacement) : bytes);
+    await fs.chmod(path.join(root, rel), entry.name === 'cod4x18_dedrun' ? 0o755 : 0o600);
+    files.push(rel);
+  }
+  return files;
+}
+
 // server: { command, args, env } runs another backend build, e.g. the one packaged in a release
 // (Block 23 installer gate: the packaged binary with --cod4x-backend-only, issue #67).
-export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, server = null } = {}) {
-  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), prefix)));
+// seeded: { from, root?, credentials, vaultPassphrase } starts on a copy of a saved data root
+// instead of a new one, at `root` when given (it must not exist yet or is replaced): no admin init
+// and no vault initialize; it logs in (and unlocks a vault, if given).
+export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, server = null, seeded = null } = {}) {
+  let root;
+  if (seeded?.root) {
+    await fs.rm(seeded.root, { recursive: true, force: true });
+    await fs.mkdir(seeded.root, { recursive: true, mode: 0o700 });
+    root = await fs.realpath(seeded.root);
+  } else {
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), prefix)));
+  }
+  const seededFiles = seeded ? await materializeSeed(seeded.from, root) : null;
   const port = await freeTcpPort();
   const url = `http://127.0.0.1:${port}`;
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^COD4X_/i.test(key)));
   Object.assign(env, { PORT: String(port), HOST: '127.0.0.1', COD4X_DATA_ROOT: path.join(root, 'data'), COD4X_INSTALL_ROOT: path.join(root, 'installations'), COD4X_RUNTIME_ROOT: root, COD4X_DESKTOP_CLIENT_TOKEN: crypto.randomBytes(32).toString('hex'), ...extraEnv, ...(server?.env || {}) });
-  const credentials = { username: 'e2eAdmin', password: `${crypto.randomBytes(16).toString('hex')}Aa9!` };
-  const vaultPassphrase = `E2E vault ${crypto.randomBytes(12).toString('hex')}!`;
+  const credentials = seeded?.credentials || { username: 'e2eAdmin', password: `${crypto.randomBytes(16).toString('hex')}Aa9!` };
+  const vaultPassphrase = seeded ? seeded.vaultPassphrase : `E2E vault ${crypto.randomBytes(12).toString('hex')}!`;
   const state = { child: null, closed: null, diagnostics: '', token: null, corePids: new Set() };
 
   async function start() {
@@ -73,6 +106,7 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
     state.token = response.json.token;
   }
   async function unlockVault() {
+    if (!vaultPassphrase) return;
     const response = await request('/api/credentials/vault/unlock', { passphrase: vaultPassphrase });
     assert.equal(response.status, 200, `vault unlock failed: ${JSON.stringify(response.json)}`);
   }
@@ -100,13 +134,19 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
   });
 
   await start();
+  const handle = { root, url, request, assertAlive, restart, stop, diagnostics: () => state.diagnostics, pid: () => state.child.pid };
+  if (seeded) {
+    await login();
+    await unlockVault();
+    return { ...handle, seededFiles, login, unlockVault };
+  }
   const initialized = await request('/api/auth/init', credentials);
   assert.equal(initialized.status, 201, `admin init failed: ${JSON.stringify(initialized.json)}`);
   state.token = initialized.json.token;
   const vault = await request('/api/credentials/vault/initialize', { passphrase: vaultPassphrase });
   assert.equal(vault.status, 201, `vault init failed: ${JSON.stringify(vault.json)}`);
   if (vault.json.vault?.locked !== false) await unlockVault();
-  return { root, url, request, assertAlive, restart, stop, diagnostics: () => state.diagnostics, pid: () => state.child.pid };
+  return handle;
 }
 
 // Structural base game fixture (main/*.iwd, zone/*.ff), like the runtime HTTP test.

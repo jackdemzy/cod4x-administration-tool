@@ -1,0 +1,6 @@
+{"id":"ad20fe53-8873-4376-8eb1-32e5cf3685d4","timestamp":"2026-11-30T23:57:33.941Z","level":"info","event":"service.started","details":{"service":"cod4x-control-installer"}}
+{"id":"7384e4f0-ba86-4a34-a194-2a1e29c876cf","timestamp":"2026-11-30T23:57:34.091Z","level":"info","event":"undefined","details":{}}
+{"id":"0bd5d671-6e46-4117-af6b-c280f41df26e","timestamp":"2026-11-30T23:57:34.101Z","level":"info","event":"rbac.permission.checked","details":{"username":"upgradeAdmin","role":"admin","permission":"server.manage","allowed":true}}
+{"id":"837510a7-5a9d-4c89-8779-0a14b289c426","timestamp":"2026-11-30T23:57:34.113Z","level":"info","event":"instance.operation","details":{"correlationId":"cfc20d85-16d4-46a8-a4dd-686c2b614acd","method":"POST","route":"/api/instances","actor":"upgradeAdmin","instanceId":"upgrade-a"}}
+{"id":"91207b3f-5f7d-405f-8d1d-40a966396efe","timestamp":"2026-11-30T23:57:34.116Z","level":"info","event":"rbac.permission.checked","details":{"username":"upgradeAdmin","role":"admin","permission":"server.manage","allowed":true}}
+{"id":"60a4cc4c-f136-4c94-99b3-9c137549b6cd","timestamp":"2026-11-30T23:57:34.124Z","level":"info","event":"instance.operation","details":{"correlationId":"17452087-23b0-40eb-9770-06c928388848","method":"POST","route":"/api/instances","actor":"upgradeAdmin","instanceId":"upgrade-b"}}
