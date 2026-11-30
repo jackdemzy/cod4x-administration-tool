@@ -14,7 +14,7 @@ See `docs/SECURITY-ADVISORIES.md` (update 2026-11-30) and `docs/RELEASE.md`.
 
 - Property-based fuzzing with fast-check 4.10.2 (dev dependency only): `test/support/fuzz.js`, targets in `test/fuzz-parsers.test.mjs`. Inputs start from each target's valid seeds and add line breaks, NUL, quotes, `;`, comment markers, `..`, lone surrogates, `__proto__`, random binary text and inputs above 64 KB. Every input has a time limit (1 s by default, 30 s for the full vault open with scrypt) to catch super-linear inputs, and a run fails if a built-in prototype (`Object`, `Array`, `String`, `Function`) gains or changes a property.
 - Targets: `parseStatus` (core and b3hide), the RCON command allowlist, kick and say packets, server answers (`parsePacket`, getinfo, getstatus), the config engine round trip (parse → write → parse), managed config text, B3 plugin ini, xml, code and text gate, archive child paths, the B3 log run section and the credential vault (changed envelopes from a fixed fixture, seal/open round trip, changed salt with the real key derivation).
-- Normal test run: 500 inputs per target (about 2.5 s). Long run once with `FUZZ_RUNS=20000` as a non-root user: 20 of 20 tests passed in 13 s.
+- Normal test run: 500 inputs per target (about 2.5 s). Long run once with `FUZZ_RUNS=20000` as a non-root user: 21 of 21 tests passed in 14 s.
 
 ### Fuzzing findings
 
