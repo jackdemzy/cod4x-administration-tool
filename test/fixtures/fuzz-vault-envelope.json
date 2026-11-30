@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "kdf": "scrypt-N131072-r8-p1",
+  "salt": "iTHa59C7gfRnJah4pHyVXSFAXZXvQiJ2wH8FDNS5LKo=",
+  "nonce": "FWEYVDltC2sHUg8v",
+  "tag": "eTAHFmqjqko+XuC2K29lhg==",
+  "ciphertext": "nfXJ/zun4SpDPmA0tgAYP0eDxzl1LHU="
+}

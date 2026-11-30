@@ -38,12 +38,28 @@ test('an input slower than the limit fails as slow input', () => {
   assert.throws(() => fuzzProperty('slow', [fc.constant('x')], busy, { numRuns: 1, timeLimitMs: 5 }), /slow input/);
 });
 
-test('a change to Object.prototype fails the run', () => {
-  try {
-    assert.throws(() => fuzzProperty('pollution', [fc.constant('x')], () => { Object.prototype.polluted = 1; }, { numRuns: 1 }), /Object\.prototype changed/);
-  } finally {
-    delete Object.prototype.polluted;
-  }
+test('a change to a built-in prototype fails the run and is undone', () => {
+  const original = Array.prototype.includes;
+  assert.throws(() => fuzzProperty('pollution', [fc.constant('x')], () => { Object.prototype.polluted = 1; }, { numRuns: 1 }), /Object\.prototype changed: polluted/);
+  assert.equal(Object.prototype.polluted, undefined);
+  assert.throws(() => fuzzProperty('overwrite', [fc.constant('x')], () => { Array.prototype.includes = () => true; }, { numRuns: 1 }), /changed: includes/);
+  assert.equal(Array.prototype.includes, original);
+  const marker = Symbol('marker');
+  assert.throws(() => fuzzProperty('symbol', [fc.constant('x')], () => { Object.prototype[marker] = 1; }, { numRuns: 1 }), /changed/);
+  assert.equal(Object.prototype[marker], undefined);
+  assert.throws(() => fuzzProperty('pollution then error', [fc.constant('x')], () => { Object.prototype.polluted2 = 1; throw new Error('late'); }, { numRuns: 1 }), /late/);
+  assert.equal(Object.prototype.polluted2, undefined);
+});
+
+test('a sync check that returns a promise is refused', () => {
+  assert.throws(() => fuzzProperty('promise', [fc.constant('x')], () => Promise.resolve(), { numRuns: 1 }), /declare it as an async function/);
+});
+
+test('hugeLength bounds the size-limit inputs and 0 turns them off', () => {
+  const small = fc.sample(hostileText(['ab'], { maxLength: 16, hugeLength: 0 }), { seed: 1, numRuns: 500 });
+  assert.ok(small.every(s => s.length <= 16 * 10 + 64), Math.max(...small.map(s => s.length)));
+  const big = fc.sample(hostileText(['ab'], { hugeLength: 300_000 }), { seed: 1, numRuns: 1000 });
+  assert.ok(big.some(s => s.length > 262_144));
 });
 
 test('async checks are supported', async () => {

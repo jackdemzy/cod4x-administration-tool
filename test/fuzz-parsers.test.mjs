@@ -11,7 +11,7 @@ import { normalizeRconCommand, parsePacket, parseInfoResponse, parseStatusRespon
 import { parseConfigAssignments, writeConfigAssignments } from '../lib/config-engine.mjs';
 import { validateManagedConfigText } from '../lib/instance-config-validator.mjs';
 import { validateB3PluginIni, validateB3PluginXml, validateB3PluginCode, checkB3PluginText, MAX_B3_PLUGIN_TEXT_BYTES } from '../lib/b3-plugin-validate.mjs';
-import { sealVault, openVault, openVaultSession } from '../lib/credential-vault-codec.mjs';
+import { openVault, openVaultSession } from '../lib/credential-vault-codec.mjs';
 import { assertSafeChildPath } from '../lib/archive-install.mjs';
 import { currentRunSection } from '../lib/b3-runtime.mjs';
 
@@ -86,10 +86,20 @@ test('fuzz server answers: parsePacket, getinfo and getstatus never throw', () =
 });
 
 test('fuzz config engine: parsed settings survive a write and a second parse', () => {
-  fuzzProperty('parseConfigAssignments', [hostileText(CONFIG_SEEDS)], text => {
-    const entries = parseConfigAssignments(text);
-    assert.deepEqual(parseConfigAssignments(writeConfigAssignments(entries)), entries);
-  }, { allowed: hasCode('CONFIG_PARSE_INVALID') });
+  const MAX_CONFIG_BYTES = 256 * 1024;
+  fuzzProperty('parseConfigAssignments', [hostileText(CONFIG_SEEDS, { hugeLength: 300_000 })], text => {
+    let entries;
+    try { entries = parseConfigAssignments(text); } catch (error) { if (error.code === 'CONFIG_PARSE_INVALID') return; throw error; }
+    // The writer quotes every value, so a file near the size limit can grow past it; the
+    // writer must then refuse (fail closed) instead of writing something else.
+    const written = entries.map(entry => `${entry.command} ${entry.name} "${entry.value}"`).join('\n') + '\n';
+    if (Buffer.byteLength(written, 'utf8') > MAX_CONFIG_BYTES) {
+      assert.throws(() => writeConfigAssignments(entries), { code: 'CONFIG_PARSE_INVALID' });
+      return;
+    }
+    assert.equal(writeConfigAssignments(entries), written);
+    assert.deepEqual(parseConfigAssignments(written), entries);
+  });
 });
 
 test('fuzz managed config text: only INSTANCE_CONFIG_INVALID, never a protected setting', () => {
@@ -127,24 +137,31 @@ test('fuzz B3 plugin code and text gate: only the named errors, always an error 
 test('fuzz archive paths: a path is either rejected or stays inside the root', () => {
   const root = path.join(os.tmpdir(), 'cod4x-fuzz-root');
   const seeds = ['main/mod.ff', '../escape', '..\\escape', '/etc/passwd', 'C:\\Windows', 'a/../../b', 'a/./b', '\\\\server\\share', ''];
-  fuzzProperty('assertSafeChildPath', [hostileText(seeds, { maxLength: 512 })], child => {
+  fuzzProperty('assertSafeChildPath', [hostileText(seeds, { maxLength: 512, hugeLength: 0 })], child => {
     const resolved = assertSafeChildPath(root, child);
-    assert.equal(resolved, path.resolve(root, child));
-    assert.ok(resolved === path.resolve(root) || resolved.startsWith(path.resolve(root) + path.sep), resolved);
+    // Independent of the implementation's own startsWith check.
+    const relative = path.relative(root, resolved);
+    assert.ok(relative === '' || (!path.isAbsolute(relative) && relative.split(path.sep)[0] !== '..'), `${child} -> ${resolved}`);
   }, { allowed: error => error instanceof Error && error.message === 'Unsafe path rejected' && error.code === undefined });
 });
 
-test('fuzz B3 log run section: never throws, always a suffix of the log', () => {
-  const seeds = ['100101 00:00:01\tBOT\tStarting Cod4xParser v1.2.3 for server\nline\n', 'no start line\n', ''];
+test('fuzz B3 log run section: starts at the last start line, or is the whole log', () => {
+  const start = '100101 00:00:01\tBOT\tStarting Cod4xParser v1.2.3 for server';
+  const seeds = [`${start}\nline\n`, `old\n${start}\nrun 1\n${start} 2\nrun 2\n`, 'no start line\n', ''];
+  const START_LINE = /^.*Starting \w+Parser v[\w.]+ for server.*$/gm;
   fuzzProperty('currentRunSection', [hostileText(seeds)], log => {
     const section = currentRunSection(log);
-    assert.ok(log.endsWith(section));
+    const starts = [...log.matchAll(START_LINE)];
+    if (!starts.length) { assert.equal(section, log); return; }
+    assert.equal(section, log.slice(starts.at(-1).index));
+    assert.equal([...section.matchAll(START_LINE)].length, 1);
   });
 });
 
 test('fuzz credential vault: a changed envelope never opens, sealed data always does', async () => {
+  // A fixed envelope (sealed once with this test-only passphrase) keeps runs repeatable with FUZZ_SEED.
   const passphrase = 'Disposable fuzz passphrase only!';
-  const envelope = await sealVault(Buffer.from('{"rcon":"secret value"}'), passphrase);
+  const envelope = JSON.parse(fixture('fuzz-vault-envelope.json'));
   const session = await openVaultSession(envelope, passphrase);
   try {
     const fields = Object.keys(envelope);

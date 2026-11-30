@@ -9,7 +9,9 @@ import fc from 'fast-check';
 export { fc };
 export const FUZZ_RUNS = Number(process.env.FUZZ_RUNS) || 500;
 export const FUZZ_SEED = Number(process.env.FUZZ_SEED) || 0x24c0d4;
-export const FUZZ_TIME_LIMIT_MS = Number(process.env.FUZZ_TIME_LIMIT_MS) || 100;
+// Generous on purpose: the clock also counts GC pauses and a busy CI runner. The limit is
+// there to catch catastrophic (super-linear) inputs, which take seconds, not milliseconds.
+export const FUZZ_TIME_LIMIT_MS = Number(process.env.FUZZ_TIME_LIMIT_MS) || 1000;
 
 const SPECIAL = ['\n', '\r', '\r\n', '\0', '\t', ' ', '"', "'", ';', '/', '//', '/*', '*', '\\', '^', '=', ':', '[', ']', '<', '>', '&', '#', '..', '~', '%', 'ÿ', '\ud800', '__proto__', 'constructor'];
 
@@ -23,43 +25,67 @@ function splice(seed, edits) {
 }
 
 // Strings that start from valid inputs and break them in the ways parsers get wrong.
-export function hostileText(seeds, { maxLength = 2048 } = {}) {
+// `maxLength` bounds the random parts; `hugeLength` is the size of the repeated-seed inputs
+// that probe size limits (0 turns them off).
+export function hostileText(seeds, { maxLength = 2048, hugeLength = 70_000 } = {}) {
   const seed = fc.constantFrom(...seeds);
   const piece = fc.oneof(fc.constantFrom(...SPECIAL), fc.string({ unit: 'binary', maxLength: 8 }));
+  const huge = fc.tuple(seed, fc.integer({ min: 1, max: Math.max(1, hugeLength) }))
+    .map(([s, n]) => (s || 'x').repeat(Math.ceil(n / Math.max(1, s.length)) + 1));
   return fc.oneof(
     { arbitrary: seed, weight: 2 },
     { arbitrary: fc.tuple(seed, fc.array(fc.tuple(fc.nat(), fc.nat(8), piece), { minLength: 1, maxLength: 6 })).map(([s, e]) => splice(s, e)), weight: 8 },
     { arbitrary: fc.array(fc.oneof(piece, seed), { maxLength: 16 }).map(parts => parts.join('')), weight: 4 },
     { arbitrary: fc.string({ unit: 'binary', maxLength }), weight: 3 },
-    { arbitrary: fc.tuple(seed, fc.integer({ min: 1, max: 70_000 })).map(([s, n]) => (s || 'x').repeat(Math.ceil(n / Math.max(1, s.length)) + 1)), weight: 1 },
+    ...(hugeLength > 0 ? [{ arbitrary: huge, weight: 1 }] : []),
   );
 }
 
-const protoNames = () => Object.getOwnPropertyNames(Object.prototype);
+// Snapshot of the built-in prototypes: every own key (strings and symbols) and its value.
+const PROTOTYPES = [Object.prototype, Array.prototype, String.prototype, Function.prototype];
+const snapshot = () => PROTOTYPES.map(proto => new Map(Reflect.ownKeys(proto).map(key => [key, Object.getOwnPropertyDescriptor(proto, key)])));
+const sameDescriptor = (a, b) => a.value === b.value && a.get === b.get && a.set === b.set;
+
+function restorePrototypes(before) {
+  const changed = [];
+  PROTOTYPES.forEach((proto, index) => {
+    const saved = before[index];
+    for (const key of Reflect.ownKeys(proto)) {
+      const now = Object.getOwnPropertyDescriptor(proto, key);
+      if (!saved.has(key)) { delete proto[key]; changed.push(String(key)); }
+      else if (!sameDescriptor(saved.get(key), now)) { Object.defineProperty(proto, key, saved.get(key)); changed.push(String(key)); }
+    }
+  });
+  return changed;
+}
 
 function guard(name, check, { allowed, timeLimitMs }) {
-  const before = new Set(protoNames());
-  const after = () => {
-    const added = protoNames().filter(key => !before.has(key));
-    for (const key of added) delete Object.prototype[key];
-    if (added.length) throw new Error(`Object.prototype changed: ${added.join(', ')}`);
-  };
+  const before = snapshot();
   const rejectUnless = error => { if (!allowed(error)) throw error; };
-  const slow = started => {
+  const finish = (started, failure) => {
+    // Restore first, so one polluting input does not fail every later one.
+    const changed = restorePrototypes(before);
+    if (failure) throw failure;
+    if (changed.length) throw new Error(`Object.prototype changed: ${changed.join(', ')}`);
     const ms = Date.now() - started;
     if (ms > timeLimitMs) throw new Error(`slow input (${ms} ms, limit ${timeLimitMs} ms)`);
   };
   if (check.constructor.name === 'AsyncFunction') {
     return async (...args) => {
       const started = Date.now();
-      try { await check(...args); } catch (error) { rejectUnless(error); }
-      slow(started); after();
+      let failure = null;
+      try { await check(...args); } catch (error) { try { rejectUnless(error); } catch (thrown) { failure = thrown; } }
+      finish(started, failure);
     };
   }
   return (...args) => {
     const started = Date.now();
-    try { check(...args); } catch (error) { rejectUnless(error); }
-    slow(started); after();
+    let failure = null;
+    try {
+      const result = check(...args);
+      if (result && typeof result.then === 'function') failure = new Error('check returned a promise; declare it as an async function');
+    } catch (error) { try { rejectUnless(error); } catch (thrown) { failure = thrown; } }
+    finish(started, failure);
   };
 }
 
