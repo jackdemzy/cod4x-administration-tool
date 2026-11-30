@@ -77,3 +77,14 @@ test('checkAgainstBaseline fails only when a total drops below its floor', async
   assert.deepEqual(checkAgainstBaseline({ lines: 89.9, branches: 70.43, functions: 73.99 }, base),
     ['lines 89.9 % is below the floor of 89.91 %', 'functions 73.99 % is below the floor of 74 %']);
 });
+
+test('missingSources reports source files without a record, except the ones measured elsewhere', async () => {
+  const { missingSources, sourceFiles } = await import('../scripts/coverage-report.mjs');
+  const files = [{ file: 'lib/a.mjs' }];
+  assert.deepEqual(missingSources(files, ['lib/a.mjs', 'lib/b.mjs', 'electron-main.cjs']), ['lib/b.mjs']);
+  const real = sourceFiles();
+  assert.ok(real.includes('lib/credential-vault-codec.mjs'));
+  assert.ok(real.includes('electron-main.cjs'));
+  assert.ok(real.includes('scripts/release-lib.mjs'));
+  assert.ok(!real.some(f => f.endsWith('.jsx')));
+});

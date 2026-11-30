@@ -8,7 +8,8 @@ CI floor (baseline minus one point): lines 83.77 %, branches 85.94 %, functions 
 
 Measurement limits:
 - `installer-server.mjs` runs mostly as a child process in the E2E tests (`test/support/e2e-backend.mjs`). V8 writes a child's coverage only on a clean exit, and the tests stop the backend with a signal, so its number is a lower bound.
-- `electron-main.cjs` needs Electron and is only checked as text (`test/security-electron.test.mjs`), so it has no line numbers here. Phase J runs it natively.
+- `electron-main.cjs` is not measured: needs Electron; checked as text by test/security-electron.test.mjs and natively in phase J.
+- Every other source file must have a record; `npm run coverage:check` fails when one is missing, so an unloaded module cannot drop out of the totals.
 
 Risk: 0 = guards secrets, saved data or parses untrusted input; 1 = backend logic; 2 = wording, constants, catalogues.
 Sorted by risk, then by branch coverage (lowest first).

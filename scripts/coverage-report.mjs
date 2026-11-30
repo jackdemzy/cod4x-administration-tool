@@ -73,6 +73,34 @@ export function lowerMetrics(next, previous) {
   return ['lines', 'branches', 'functions'].filter(k => next[k] < previous[k]);
 }
 
+// Files that cannot load under `node --test` and are checked another way. Every other
+// source file must have a coverage record, so a module no test loads cannot drop out of
+// the totals unnoticed.
+export const NOT_MEASURED = new Map([
+  ['electron-main.cjs', 'needs Electron; checked as text by test/security-electron.test.mjs and natively in phase J'],
+]);
+
+// The measured source set, the same as the --test-coverage-include patterns of `npm run coverage`.
+export function sourceFiles(root = ROOT) {
+  const out = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.(mjs|cjs)$/.test(entry.name)) out.push(rel);
+    }
+  };
+  walk('lib');
+  for (const name of ['installer-server.mjs', 'electron-main.cjs']) if (fs.existsSync(path.join(root, name))) out.push(name);
+  for (const name of fs.readdirSync(path.join(root, 'scripts'))) if (/^release.*\.mjs$/.test(name)) out.push(`scripts/${name}`);
+  return out.sort();
+}
+
+export function missingSources(files, sources, notMeasured = NOT_MEASURED) {
+  const seen = new Set(files.map(f => f.file));
+  return sources.filter(f => !seen.has(f) && !notMeasured.has(f));
+}
+
 export function checkAgainstBaseline(total, baseline) {
   const floor = thresholdsFrom(baseline);
   return ['lines', 'branches', 'functions']
@@ -99,7 +127,8 @@ export function renderReport(files, { version }) {
     '',
     'Measurement limits:',
     '- `installer-server.mjs` runs mostly as a child process in the E2E tests (`test/support/e2e-backend.mjs`). V8 writes a child\'s coverage only on a clean exit, and the tests stop the backend with a signal, so its number is a lower bound.',
-    '- `electron-main.cjs` needs Electron and is only checked as text (`test/security-electron.test.mjs`), so it has no line numbers here. Phase J runs it natively.',
+    ...[...NOT_MEASURED].map(([file, why]) => `- \`${file}\` is not measured: ${why}.`),
+    '- Every other source file must have a record; `npm run coverage:check` fails when one is missing, so an unloaded module cannot drop out of the totals.',
     '',
     'Risk: 0 = guards secrets, saved data or parses untrusted input; 1 = backend logic; 2 = wording, constants, catalogues.',
     'Sorted by risk, then by branch coverage (lowest first).',
@@ -118,7 +147,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (files.length === 0) throw new Error(`No coverage records in ${lcovPath}`);
   const total = summarize(files);
   if (process.argv[2] === '--check') {
-    const problems = checkAgainstBaseline(total, JSON.parse(fs.readFileSync(baselinePath, 'utf8')));
+    const problems = [
+      ...missingSources(files, sourceFiles(ROOT)).map(f => `${f} has no coverage record (no test loads it)`),
+      ...checkAgainstBaseline(total, JSON.parse(fs.readFileSync(baselinePath, 'utf8'))),
+    ];
     console.log(`Coverage ${JSON.stringify(total)}`);
     for (const p of problems) console.error(p);
     process.exitCode = problems.length ? 1 : 0;
