@@ -100,7 +100,10 @@ export function fuzzProperty(name, arbitraries, check, { numRuns = FUZZ_RUNS, se
   const wrapped = guard(name, check, { allowed, timeLimitMs });
   const params = { numRuns, seed };
   if (check.constructor.name === 'AsyncFunction') {
-    return fc.assert(fc.asyncProperty(...arbitraries, wrapped), params).catch(error => { throw explain(name, seed, error); });
+    // fast-check's own watchdog fails an async run that does not settle in time. A sync check
+    // that never returns cannot be stopped from inside the thread; the CI job timeout is the
+    // backstop for that, and the time limit flags anything that returns late.
+    return fc.assert(fc.asyncProperty(...arbitraries, wrapped), { ...params, timeout: timeLimitMs }).catch(error => { throw explain(name, seed, error); });
   }
   try { fc.assert(fc.property(...arbitraries, wrapped), params); } catch (error) { throw explain(name, seed, error); }
   return undefined;

@@ -87,19 +87,28 @@ test('fuzz server answers: parsePacket, getinfo and getstatus never throw', () =
 
 test('fuzz config engine: parsed settings survive a write and a second parse', () => {
   const MAX_CONFIG_BYTES = 256 * 1024;
-  fuzzProperty('parseConfigAssignments', [hostileText(CONFIG_SEEDS, { hugeLength: 300_000 })], text => {
+  const MAX_COMMAND_BYTES = 4096;
+  const boundary = [`set x ${'a'.repeat(4090)}`, `set x ${'a'.repeat(4088)}`, `set x "${'a'.repeat(4086)}"`];
+  fuzzProperty('parseConfigAssignments', [fc.oneof(hostileText(CONFIG_SEEDS, { hugeLength: 300_000 }), hostileText(boundary, { hugeLength: 0 }))], text => {
     let entries;
     try { entries = parseConfigAssignments(text); } catch (error) { if (error.code === 'CONFIG_PARSE_INVALID') return; throw error; }
-    // The writer quotes every value, so a file near the size limit can grow past it; the
-    // writer must then refuse (fail closed) instead of writing something else.
-    const written = entries.map(entry => `${entry.command} ${entry.name} "${entry.value}"`).join('\n') + '\n';
-    if (Buffer.byteLength(written, 'utf8') > MAX_CONFIG_BYTES) {
+    // The writer quotes every value, so a file or a command near its size limit can grow
+    // past it; the writer must then refuse (fail closed) instead of writing something else.
+    const lines = entries.map(entry => `${entry.command} ${entry.name} "${entry.value}"`);
+    const written = lines.join('\n') + '\n';
+    if (Buffer.byteLength(written, 'utf8') > MAX_CONFIG_BYTES || lines.some(line => Buffer.byteLength(line, 'utf8') > MAX_COMMAND_BYTES)) {
       assert.throws(() => writeConfigAssignments(entries), { code: 'CONFIG_PARSE_INVALID' });
       return;
     }
     assert.equal(writeConfigAssignments(entries), written);
     assert.deepEqual(parseConfigAssignments(written), entries);
   });
+  // Boundary cases (Codex review): a 4096-byte unquoted command parses, but quoting makes
+  // it 4098 bytes, so the writer refuses; 2 bytes shorter round-trips.
+  assert.equal(parseConfigAssignments(boundary[0])[0].value.length, 4090);
+  assert.throws(() => writeConfigAssignments(parseConfigAssignments(boundary[0])), { code: 'CONFIG_PARSE_INVALID' });
+  const shorter = parseConfigAssignments(boundary[1]);
+  assert.deepEqual(parseConfigAssignments(writeConfigAssignments(shorter)), shorter);
 });
 
 test('fuzz managed config text: only INSTANCE_CONFIG_INVALID, never a protected setting', () => {

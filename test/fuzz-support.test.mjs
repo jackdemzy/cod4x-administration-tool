@@ -62,6 +62,10 @@ test('hugeLength bounds the size-limit inputs and 0 turns them off', () => {
   assert.ok(big.some(s => s.length > 262_144));
 });
 
+test('an async check that never settles fails at the time limit', async () => {
+  await assert.rejects(fuzzProperty('hang', [fc.constant('a')], async () => { await new Promise(() => {}); }, { numRuns: 1, timeLimitMs: 50 }), /hang/);
+});
+
 test('async checks are supported', async () => {
   await fuzzProperty('async', [fc.string()], async () => {}, { numRuns: 5 });
   await assert.rejects(fuzzProperty('async fail', [fc.constant('a')], async () => { throw new Error('late'); }, { numRuns: 1 }), /async fail/);
