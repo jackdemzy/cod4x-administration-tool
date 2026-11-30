@@ -79,3 +79,24 @@ As of 4.18.19, `npm audit` lists 6 entries; all of them inherit this one advisor
 - **`ssh2` 1.17.0** is a production dependency since 4.18.23 (remote Linux servers over SSH, roadmap block 18). It ships with the app. `npm audit --omit=dev` reports 0 vulnerabilities on 2026-11-13. It was missing from this document (security audit 4.18.26, finding A6-5).
 - **`express-rate-limit` 8.7.1** (MIT; dependencies `debug`, `ip-address`) is new in 4.18.29: it rate-limits changing requests to the admin API (issue #49). Pinned exactly; 8.7.1 was published on 2026-10-06, the newer 8.7.2 to 8.7.4 were less than two weeks old. `npm audit --omit=dev` reports 0 vulnerabilities after the install.
 - **minimatch (issue #21):** re-checked on 2026-11-13. `electron-builder` `latest` (26.18.0), `v26` (26.18.1) and `next` (27.0.0-alpha.14) all still pull `app-builder-lib` with `minimatch` ^10.2.5. The decision above stands until `electron-builder` moves to `minimatch` ≥ 11.0.1, or until 2026-11-19.
+
+## Update 2026-11-30: workflow audit (zizmor) and OpenSSF Scorecard (Block 24, 4.18.32)
+
+- **zizmor** (pinned version, job "Workflow audit (zizmor)" in `ci.yml`) audits every workflow on each
+  push and pull request; findings of severity medium or higher fail the job, all findings go to the
+  Security tab (category `zizmor`). First run: one high finding, `cache-poisoning` in `release.yml`
+  (`setup-node` with `cache: npm` in the job that builds release artifacts); fixed with
+  `package-manager-cache: false`. With the stricter `auditor` persona four medium findings remain,
+  all `secrets-outside-env` (SignPath token and IDs used without a GitHub environment). Moving them
+  into a protected environment `release` with required reviewers is a repository setting for the
+  owner; the release job keeps working unchanged until then.
+- **OpenSSF Scorecard** (`scorecard.yml`, weekly and on push to `main`) publishes its result. Checks
+  that are expected to stay low, with the reason:
+  - *Branch-Protection*: `main` has no protection rule yet (owner setting).
+  - *Signed-Releases*: needs a published release with signatures or provenance; provenance comes with
+    the next tag (Block 24), Authenticode with the SignPath application (owner).
+  - *Fuzzing*: the seeded fuzz tests of Block 24 phase C run in the normal suite; Scorecard only
+    detects OSS-Fuzz, ClusterFuzzLite or language-native fuzzers, so it may still report 0.
+  - *Code-Review*, *Contributors*, *Maintained*: one-person project; not changeable by code.
+  - Any further check at 0 is added here with a fix or a reason.
+- **Build provenance and SBOM**: see `docs/RELEASE.md` ("Herkunft prüfen", "Artefakte").

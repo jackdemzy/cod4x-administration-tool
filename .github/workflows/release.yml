@@ -89,7 +89,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
+          # Block 24 (zizmor cache-poisoning): a release build never restores a cache that another
+          # workflow run could have written.
+          package-manager-cache: false
 
       # The packaged Electron binary needs these libraries even when it runs as Node.
       - name: Install Linux libraries
@@ -212,6 +214,7 @@ jobs:
             dist-installer/*.AppImage
             dist-installer/SHA256SUMS
             dist-installer/release-manifest.json
+            dist-installer/sbom-*.cdx.json
 
   draft-release:
     name: Draft GitHub release
@@ -220,6 +223,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Block 24 (4.18.32): build provenance of the uploaded files (Sigstore via GitHub OIDC).
+      id-token: write
+      attestations: write
     env:
       # Same condition as SIGN_WINDOWS in the build job (on a tag): the build has failed unless signed.
       SIGNED: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
@@ -238,7 +244,20 @@ jobs:
           cp release-win/release-manifest.json ../upload/release-manifest-win.json
           cp release-linux/release-manifest.json ../upload/release-manifest-linux.json
           cp release-win/*.exe release-linux/*.AppImage ../upload/
+          cp release-win/sbom-win.cdx.json release-linux/sbom-linux.cdx.json ../upload/
           (cd ../upload && sha256sum -c SHA256SUMS)
+
+      # Block 24 (4.18.32): signed build provenance (SLSA) for every file of the draft release; check a
+      # download with: gh attestation verify <file> -R jackdemzy/cod4x-administration-tool
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            upload/*.exe
+            upload/*.AppImage
+            upload/sbom-*.cdx.json
+            upload/SHA256SUMS
+            upload/release-manifest-*.json
 
       - name: Create draft release
         env:

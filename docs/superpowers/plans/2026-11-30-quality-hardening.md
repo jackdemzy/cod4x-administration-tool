@@ -28,7 +28,7 @@
 2. **Upgrade-Stand mit fehlenden optionalen Dateien** (z. B. kein Tresor, keine Policy) → Backend startet, Instanzen bleiben, nichts wird angelegt, was vorher fehlte, außer Standarddateien (Fixture `4.18.0-minimal` in Task D2).
 3. **Lasttest auf langsamer Maschine** → Leckgrenze hängt an GC-bereinigtem Heap und Steigung, nicht an absoluter Zeit; p95-Grenze nur im langen Lauf, nicht im Rauchtest (Task E1).
 4. **Lazy geladener UI-Bereich lädt nicht (CSP, Pfad im asar)** → a11y-/Rauchtest öffnet jeden Bereich im gebauten Paket, nicht im Dev-Server (Task G2, H1).
-5. **IPC-Aufruf aus einem Unterframe oder nach Navigation** → abgelehnt mit festem Fehler, Test je Kanal (Task F1).
+5. **IPC-Aufruf mit unerwarteten Argumenten** (falscher Typ, zu lang, zusätzliche Argumente) → abgelehnt mit festem Fehler, Test je Kanal (Task F1).
 
 ---
 
@@ -75,6 +75,7 @@
 
 **Interfaces:** Produces: `sbomFindings(sbom: object, pkg: object, lock: object) -> string[]` in `scripts/release-lib.mjs` (leer = OK); Datei `dist-installer/sbom.cdx.json`.
 
+- Umgesetzt in Phase A (Abweichung vom ersten Entwurf, nach Codex-Review von #85 und einem echten Lauf): die SBOM entsteht in `release-verify.mjs`, nicht als eigener Schritt in `release.mjs`, damit auch der gestufte Windows-Signierweg (`--stage installers`, danach `release:verify`) sie schreibt; je Plattform `sbom-win.cdx.json`/`sbom-linux.cdx.json`; `npm sbom --omit dev` lässt in npm 10.9 und 11 Produktionspakete aus (23 von 84, darunter `tar`), ohne `--omit dev` bricht npm 11 (Node 24 in CI) wegen der `minimatch`-Overrides ab; deshalb erzeugt `sbomFromLock` die SBOM direkt aus der Lock-Datei (gegengeprüft: gleiche 84 Pakete wie npm 10.9 voll + Filter). Upload und Release-Entwurf nehmen die SBOMs mit.
 - [ ] **Step 1: Failing tests:** `sbomFindings` mit Fake-SBOM: fehlt `express` → Fund `missing express`; Version weicht von Lock ab → Fund; enthält `electron` oder `vite` → Fund `dev package electron`; `bomFormat !== 'CycloneDX'` → Fund. `release.mjs --dry-run` listet Schritt `sbom` zwischen `electron-builder` und `release-verify`.
 - [ ] **Step 2:** Tests → FAIL.
 - [ ] **Step 3:** Schritt `sbom`: `npm sbom --sbom-format cyclonedx --omit dev --package-lock-only` → `dist-installer/sbom.cdx.json`. `release-verify` ruft `sbomFindings`, nimmt die SBOM in `SHA256SUMS` und Manifest auf.
@@ -133,13 +134,14 @@ Ziele und Invarianten (je ein `test()`; Startwerte aus den bestehenden Tests der
 
 | Ziel | Aufruf | erlaubt | Zusatz |
 |---|---|---|---|
-| `parseStatus` (`lib/rcon-status.mjs`) | String | kein Fehler | Ergebnis ist Array, jede Zeile hat `num` als Zahl |
+| `parseStatus` (`lib/rcon-status.mjs`) | String | kein Fehler | Rückgabe `{ map, header, players, format }`, `players` ist Array, jedes `slot` ist eine Zahl |
 | `normalizeRconCommand` (`lib/rcon-protocol.mjs`) | String | nur Fehler mit `code` | Ergebnis ohne `\n`, `\r`, `\0` |
 | `parseConfigAssignments` → `writeConfigAssignments` (`lib/config-engine.mjs`) | String | nur Fehler mit `code` | erneutes Parsen der Ausgabe = gleiche Zuweisungen |
-| `validateManagedConfigText` (`lib/instance-config-validator.mjs`) | String | kein Fehler | Rückgabe hat `ok` boolean |
-| `validateB3PluginIni`/`Xml`/`Code`, `checkB3PluginText` (`lib/b3-plugin-validate.mjs`) | String bis `MAX_B3_PLUGIN_TEXT_BYTES`+1 | kein Fehler | Rückgabe Fundliste |
+| `validateManagedConfigText` (`lib/instance-config-validator.mjs`) | String, mit Instanz aus der Test-Fixture (für `net_port` u. a.) | nur `INSTANCE_CONFIG_INVALID` | bei Erfolg Rückgabe `{ assignments }` (Array) |
+| `validateB3PluginIni`/`Xml` (`lib/b3-plugin-validate.mjs`) | String | kein Fehler | Rückgabe `{ ok: boolean, line }` |
+| `validateB3PluginCode`, `checkB3PluginText` (`lib/b3-plugin-validate.mjs`) | String bis `MAX_B3_PLUGIN_TEXT_BYTES`+1 | nur die benannten Validierungsfehler der Datei | bei Erfolg `undefined`; über dem Limit immer Fehler |
 | `openVault` (`lib/credential-vault-codec.mjs`) | Bytes eines echten Tresors, mutiert | nur benannte Tresor-Fehler | nie Erfolg bei veränderten Bytes; `sealVault`→`openVault` Rundreise mit Zufallseinträgen |
-| `assertSafeChildPath` (`lib/archive-install.mjs`) | Pfad-String | nur `code`-Fehler | bei Erfolg liegt `path.resolve(root, p)` unter `root` |
+| `assertSafeChildPath` (`lib/archive-install.mjs`) | Pfad-String | nur `Error('Unsafe path rejected')` (Nachricht exakt) | bei Erfolg liegt `path.resolve(root, p)` unter `root` |
 | Spiel-Log-Zeilen (B3-Parser in `lib/b3-runtime.mjs` bzw. Log-Leser, Funktion beim Umsetzen bestimmen) | Zeile | kein Fehler | — |
 
 - [ ] **Step 1:** Tests schreiben; `node --test test/fuzz-parsers.test.mjs`.
@@ -160,14 +162,14 @@ Ziele und Invarianten (je ein `test()`; Startwerte aus den bestehenden Tests der
 - [ ] **Step 1:** Commits der Stände bestimmen (Version in `package.json` je Commit: 4.18.0, 4.18.22, 4.18.25, 4.18.27, 4.18.31 vor #84) und im Skript als feste SHAs festhalten.
 - [ ] **Step 2:** Skript: je SHA `git worktree add --detach`, `npm ci --omit dev --ignore-scripts` im Worktree, dort die Store-Module (`lib/server-instance-store.mjs`, Tresor, Restore-Points, Remote-Store, soweit im Stand vorhanden) mit festen Test-Daten aufrufen, Ausgabe nach `test/fixtures/upgrade/<version>/` kopieren, Worktree entfernen. Tresor-Passwort `upgrade-fixture-only`.
 - [ ] **Step 3:** Zusätzlich `4.18.0-minimal` (nur Instanzen, kein Tresor, keine Policy).
-- [ ] **Step 4:** `git grep` in den Fixtures nach `BEGIN .*PRIVATE KEY` und echten Hostnamen → leer.
+- [ ] **Step 4:** `git grep --untracked` in `test/fixtures/upgrade/` nach `BEGIN .*PRIVATE KEY` und echten Hostnamen → leer (die Fixtures sind vor dem Commit noch nicht versioniert).
 - [ ] **Step 5:** Commit `test: add upgrade fixtures generated from old releases`.
 
 ### Task D2: Upgrade-Test
 
 **Files:** Create: `test/upgrade.test.mjs`; Modify (nur bei Fund): Migrationscode im Backend.
 
-**Interfaces:** Consumes: `e2eBackend(t, { extraEnv })` aus `test/support/e2e-backend.mjs`, Fixtures aus D1.
+**Interfaces:** Consumes: `e2eBackend(t, { extraEnv, seeded })` aus `test/support/e2e-backend.mjs` – neue Option `seeded: { root, adminCredentials }`: kopiert den Stand nach `root`, überspringt `/api/auth/init` und `/api/credentials/vault/initialize` und meldet sich mit den Fixture-Zugangsdaten an (Standard unverändert); Fixtures aus D1.
 
 - [ ] **Step 1: Tests** je Stand (Kopie in Temp-Ordner): Login klappt; `GET` Instanzliste = `expected.instances` (id, port, path); Tresor mit `upgrade-fixture-only` entsperrbar, Einträge = `expected.vaultEntries`; Restore-Points-Zahl ≥ `expected.restorePoints`; Stand 4.18.31: Kern-Label 21.4/21.5 → `21.3`, FPS 3.00 → `custom`, SHA-256 des Kerns unverändert; keine Datei des Stands gelöscht (Dateiliste vorher ⊆ nachher); zweiter Start → Dateien byte-gleich zum ersten Start (idempotent); `4.18.0-minimal` → kein Tresor angelegt.
 - [ ] **Step 2:** `node --test test/upgrade.test.mjs` → rote Fälle sind Funde: kleinster Fix, Regressionstest, Eintrag im Changelog. Legt die Migration keine Sicherung an, als Fund notieren (nicht im Block beheben, Issue anlegen).
@@ -198,11 +200,11 @@ Ziele und Invarianten (je ein `test()`; Startwerte aus den bestehenden Tests der
 
 **Files:** Modify: `electron-main.cjs`, `lib/electron-navigation-policy.cjs`, `test/security-electron.test.mjs`
 
-**Interfaces:** Produces: `ipcSenderAllowed(frameUrl: string, isMainFrame: boolean, appIndexUrl: string) -> boolean` und `denyAllPermissions(session)` in `lib/electron-navigation-policy.cjs`.
+**Interfaces:** Produces: `IPC_SCHEMAS` (je Kanal Typ und Höchstlänge der Argumente) und `ipcArgsAllowed(channel: string, args: unknown[]) -> boolean` in `lib/electron-navigation-policy.cjs`. Bestehend und unverändert: `permissionAllowed` (nur `clipboard-sanitized-write` auf der Hauptseite), `will-attach-webview` gesperrt, Absenderprüfung `IPC_SENDER_REFUSED` in `handle()`.
 
-- [ ] **Step 1: Failing tests:** `ipcSenderAllowed` → `true` nur für exakt `appIndexUrl` im Hauptframe; `false` für Unterframe, `https://…`, `file:///anders/index.html`, URL mit Query/Hash-Trick; `electron-main.cjs` ruft `setPermissionRequestHandler` und `setPermissionCheckHandler` (immer ablehnen) und registriert `will-attach-webview` mit `preventDefault`; die `handle()`-Hülle prüft `ipcSenderAllowed` vor jedem Kanal (statische Prüfung des Quelltexts wie in den bestehenden Tests); jeder der 5 Kanäle prüft seine Eingabe (Typ, Länge) – je Kanal ein Fall mit falscher Eingabe → abgelehnt.
+- [ ] **Step 1: Failing tests:** jeder registrierte Kanal hat einen Eintrag in `IPC_SCHEMAS` (statische Prüfung von `electron-main.cjs`); je Kanal ein Fall mit falscher Eingabe (falscher Typ, zu lang, zusätzliche Argumente) → `ipcArgsAllowed` `false`, gültige Eingabe → `true`; `handle()` wirft `IPC_ARGS_REFUSED` vor dem Listener. Regression: `permissionAllowed` erlaubt weiterhin `clipboard-sanitized-write` nur auf der Hauptseite und lehnt alles andere ab (Kopier-Knöpfe und RCON-Konsole bleiben nutzbar).
 - [ ] **Step 2:** Test → FAIL; implementieren → PASS.
-- [ ] **Step 3:** Commit `electron: deny permissions and webviews, check every IPC sender`.
+- [ ] **Step 3:** Commit `electron: check the arguments of every IPC channel`.
 
 ### Task F2: Paketprüfungen
 

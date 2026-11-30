@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { PLATFORMS, WINDOWS_APP_EXE, asarPolicy, authenticodeOfFile, checkSums, formatSums, fuseFindings, manifest, matchArtifacts, sha256File, unpackedDir } from './release-lib.mjs';
+import { PLATFORMS, SBOM_FILE, WINDOWS_APP_EXE, asarPolicy, authenticodeOfFile, checkSums, formatSums, fuseFindings, manifest, matchArtifacts, sbomFromLock, sbomFindings, sha256File, unpackedDir } from './release-lib.mjs';
 
 // Block 23 (4.18.30): artifact verification of a release build.
 //   node scripts/release-verify.mjs --platform win|linux [--dir dist-installer]
@@ -73,7 +73,16 @@ const fuses = fuseFindings(await createRequire(import.meta.url)('@electron/fuses
 if (fuses.length) fail(`Electron fuses of ${path.basename(appExe)}: ${fuses.join('; ')}`);
 console.log(`PASS Electron fuses of ${path.basename(appExe)} (RunAsNode, NODE_OPTIONS and --inspect off; asar integrity and only app.asar on)`);
 
-const entriesWithHash = files.map(name => ({ name, size: fs.statSync(path.join(dir, name)).size, sha256: sha256File(path.join(dir, name)) }));
+// Block 24 (4.18.32), task A3: CycloneDX SBOM of the production dependencies from the lock file.
+const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+const readInstalled = key => { try { return JSON.parse(fs.readFileSync(path.join(key, 'package.json'), 'utf8')); } catch { return null; } };
+const sbom = sbomFromLock(pkg, lock, { readInstalled });
+const sbomProblems = sbomFindings(sbom, pkg, lock);
+if (sbomProblems.length) fail(`SBOM: ${sbomProblems.join('; ')}`);
+fs.writeFileSync(path.join(dir, SBOM_FILE(platform)), `${JSON.stringify(sbom, null, 2)}\n`);
+console.log(`PASS SBOM ${SBOM_FILE(platform)} (CycloneDX ${sbom.specVersion}, ${sbom.components.length} production components)`);
+
+const entriesWithHash = [...files, SBOM_FILE(platform)].map(name => ({ name, size: fs.statSync(path.join(dir, name)).size, sha256: sha256File(path.join(dir, name)) }));
 const commit = (spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout || '').trim() || process.env.GITHUB_SHA || null;
 let electron = null;
 try { electron = JSON.parse(fs.readFileSync('node_modules/electron/package.json', 'utf8')).version; } catch {}

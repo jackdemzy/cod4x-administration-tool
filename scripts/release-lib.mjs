@@ -159,3 +159,109 @@ export function fuseFindings(wire) {
   if (!wire || String(wire.version) !== '1') return ['fuse wire version 1 not found'];
   return RELEASE_FUSES.filter(([, index, on]) => wire[index] !== (on ? 49 : 48)).map(([name, index, on]) => `${name} should be ${on ? 'on' : 'off'} (wire ${wire[index] ?? 'missing'})`);
 }
+
+// npm runs through node itself (no shell on Windows): npm_execpath under `npm run`, otherwise the npm
+// that ships next to this Node (Windows: <node dir>\node_modules\npm; Linux: <prefix>/lib/node_modules/npm).
+export function findNpmCli(env = process.env, execPath = process.execPath) {
+  return [
+    env.npm_execpath,
+    path.join(path.dirname(execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(path.dirname(execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ].find(candidate => candidate && /npm-cli\.js$/.test(candidate) && fs.existsSync(candidate)) || null;
+}
+
+// Block 24 (4.18.32), task A3: CycloneDX 1.5 SBOM of the production dependencies, built from
+// package-lock.json. `npm sbom` is not used: with --omit dev it drops production packages (npm 10.9
+// and 11.21: 23 of 84, among them the direct dependency tar), and without it npm 11 refuses the tree
+// (ESBOMPROBLEMS) because of the minimatch overrides for electron-builder. One file per platform.
+export const SBOM_FILE = platform => `sbom-${platform}.cdx.json`;
+
+const lockPath = component => component?.properties?.find(({ name }) => name === 'cdx:npm:package:path')?.value;
+const productionLockPaths = lock => Object.entries(lock.packages || {}).filter(([key]) => key.startsWith('node_modules/')).filter(([, entry]) => !entry.dev && !entry.link).map(([key]) => key);
+const nameOf = (key, entry) => entry.name || key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length);
+const purl = (name, version) => `pkg:npm/${name.startsWith('@') ? `%40${name.slice(1)}` : name}@${version}`;
+
+// Node's lookup: <dir>/node_modules/<dep>, then each parent package's node_modules, then the root.
+function resolveDependency(lock, fromKey, dep) {
+  for (let base = fromKey; base; base = base.includes('/node_modules/') ? base.slice(0, base.lastIndexOf('/node_modules/')) : '') {
+    const candidate = `${base}/node_modules/${dep}`;
+    if (lock.packages?.[candidate]) return candidate;
+  }
+  return lock.packages?.[`node_modules/${dep}`] ? `node_modules/${dep}` : null;
+}
+
+function hashesOf(integrity) {
+  const algorithms = { sha512: 'SHA-512', sha384: 'SHA-384', sha256: 'SHA-256', sha1: 'SHA-1' };
+  return String(integrity || '').split(/\s+/).map(item => /^(sha\d+)-(.+)$/.exec(item)).filter(match => match && algorithms[match[1]])
+    .map(([, algorithm, base64]) => ({ alg: algorithms[algorithm], content: Buffer.from(base64, 'base64').toString('hex') }));
+}
+
+// License of a lock entry; older packages (ssh2, cpu-features, buildcheck) only declare the legacy
+// `licenses: [{ type }]` in their package.json, which npm does not copy into the lock file, so the
+// installed package.json is read as a fallback. Unknown stays explicit: NOASSERTION.
+function licenseOf(entry, installed) {
+  const legacy = Array.isArray(installed?.licenses) ? installed.licenses.map(item => item?.type || item).filter(item => typeof item === 'string') : [];
+  const text = entry.license || installed?.license?.type || installed?.license || (legacy.length > 1 ? `(${legacy.join(' OR ')})` : legacy[0]);
+  if (typeof text !== 'string' || !text) return [{ license: { name: 'NOASSERTION' } }];
+  return [/^[\w.+-]+$/.test(text) ? { license: { id: text } } : { expression: text }];
+}
+
+// Electron is a devDependency for npm but ships inside every installer and AppImage as the runtime.
+export const BUNDLED_RUNTIME = 'cod4x:bundled-runtime';
+
+export function sbomFromLock(pkg, lock, { timestamp = new Date().toISOString(), serialNumber = `urn:uuid:${crypto.randomUUID()}`, readInstalled = () => null } = {}) {
+  const keys = productionLockPaths(lock);
+  const keep = new Set(keys);
+  const rootRef = `${pkg.name}@${pkg.version}`;
+  const components = keys.map(key => {
+    const entry = lock.packages[key];
+    const name = nameOf(key, entry);
+    const component = { 'bom-ref': key, type: 'library', name, version: entry.version, scope: entry.optional ? 'optional' : 'required', purl: purl(name, entry.version) };
+    const hashes = hashesOf(entry.integrity);
+    if (hashes.length) component.hashes = hashes;
+    component.licenses = licenseOf(entry, entry.license ? null : readInstalled(key));
+    if (entry.resolved) component.externalReferences = [{ type: 'distribution', url: entry.resolved }];
+    component.properties = [{ name: 'cdx:npm:package:path', value: key }];
+    return component;
+  });
+  const edges = (fromKey, deps) => Object.keys(deps || {}).map(dep => resolveDependency(lock, fromKey, dep)).filter(key => key && keep.has(key));
+  const electron = lock.packages?.['node_modules/electron'];
+  if (electron?.version) {
+    components.push({ 'bom-ref': 'bundled:electron', type: 'framework', name: 'electron', version: electron.version, scope: 'required', purl: purl('electron', electron.version),
+      licenses: licenseOf(electron, electron.license ? null : readInstalled('node_modules/electron')), properties: [{ name: BUNDLED_RUNTIME, value: 'true' }] });
+  }
+  // Peer dependencies count when they resolve to a shipped package (express-rate-limit -> express).
+  const dependencies = [
+    { ref: rootRef, dependsOn: [...edges('', pkg.dependencies), ...(electron?.version ? ['bundled:electron'] : [])] },
+    ...keys.map(key => ({ ref: key, dependsOn: [...new Set(edges(key, { ...lock.packages[key].dependencies, ...lock.packages[key].optionalDependencies, ...lock.packages[key].peerDependencies }))] })),
+  ];
+  return {
+    $schema: 'http://cyclonedx.org/schema/bom-1.5.schema.json', bomFormat: 'CycloneDX', specVersion: '1.5', serialNumber, version: 1,
+    metadata: { timestamp, tools: { components: [{ type: 'application', name: 'cod4x-control release-verify' }] }, component: { 'bom-ref': rootRef, type: 'application', name: pkg.name, version: pkg.version, purl: purl(pkg.name, pkg.version), licenses: pkg.license ? [{ expression: pkg.license }] : undefined } },
+    components, dependencies,
+  };
+}
+
+export function sbomFindings(sbom, pkg, lock) {
+  if (!sbom || sbom.bomFormat !== 'CycloneDX') return ['not a CycloneDX document'];
+  const components = Array.isArray(sbom.components) ? sbom.components : [];
+  const byPath = new Map(components.map(component => [lockPath(component), component]));
+  const findings = [];
+  for (const name of Object.keys(pkg.dependencies || {})) {
+    const key = `node_modules/${name}`;
+    const locked = lock.packages?.[key]?.version;
+    // By lock path, not by name: a nested copy of the same package (node_modules/x/node_modules/tar)
+    // must not stand in for the direct dependency.
+    const listed = byPath.get(key);
+    if (!listed) findings.push(`missing ${name}`);
+    else if (listed.version !== locked) findings.push(`${name} is ${listed.version}, lock file has ${locked}`);
+  }
+  const direct = new Set(Object.keys(pkg.dependencies || {}).map(name => `node_modules/${name}`));
+  for (const key of productionLockPaths(lock)) if (!direct.has(key) && !byPath.has(key)) findings.push(`missing ${key}`);
+  for (const component of components) {
+    if (component.properties?.some(({ name, value }) => name === BUNDLED_RUNTIME && value === 'true')) continue;
+    const entry = lock.packages?.[lockPath(component)] ?? lock.packages?.[`node_modules/${component.name}`];
+    if (entry?.dev) findings.push(`dev package ${component.name}`);
+  }
+  return findings;
+}

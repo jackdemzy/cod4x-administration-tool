@@ -29,6 +29,13 @@ Preflight → volle Testsuite → Build (Vite) → electron-builder → SHA-256 
 | `COD4X-CONTROL-<v>-x86_64.AppImage` | Linux-Desktop-App |
 | `SHA256SUMS` | SHA-256 jeder Datei, Format von `sha256sum` |
 | `release-manifest.json` | Version, Commit, Größe, SHA-256, Node- und Electron-Version |
+| `sbom-win.cdx.json`, `sbom-linux.cdx.json` | Stückliste (SBOM, CycloneDX) der Produktionsabhängigkeiten, ab 4.18.32 |
+
+Die SBOM schreibt `release-verify` selbst aus `package-lock.json` (CycloneDX 1.5: alle Einträge ohne
+`dev`-Markierung mit Version, purl, SHA-512 und Lizenz sowie die Abhängigkeitskanten). `npm sbom` wird nicht
+verwendet: mit `--omit dev` fehlen in npm 10.9 und 11 Produktionspakete (darunter `tar`), ohne bricht npm 11
+wegen der `minimatch`-Overrides mit `ESBOMPROBLEMS` ab. Die Prüfung bricht ab, wenn eine Abhängigkeit aus `package.json` fehlt, ihre Version nicht zur Lock-Datei passt
+oder ein Entwicklungspaket darin steht. Sie steht mit in `SHA256SUMS` und im Manifest.
 
 Die Artefaktprüfung bricht ab, wenn eine Datei fehlt, doppelt da ist oder kleiner als 1 MiB ist, und wenn
 `app.asar` eine Pflichtdatei nicht enthält (Backend, Electron-Einstieg, `dist/index.html`,
@@ -46,6 +53,19 @@ node scripts/release-verify.mjs --check .   # überall mit Node
 ```powershell
 Get-FileHash .\COD4X-CONTROL-Setup-4.18.30-x64.exe -Algorithm SHA256
 ```
+
+## Herkunft prüfen (Build-Provenance, ab 4.18.32)
+
+Bei einem Tag bestätigt der Workflow „Release“ für jede EXE, das AppImage, die SBOMs, `SHA256SUMS` und die Manifeste mit einer
+signierten Attestierung (SLSA-Provenance über GitHub/Sigstore), aus welchem Commit und welchem
+Workflow-Lauf die Datei stammt:
+
+```bash
+gh attestation verify COD4X-CONTROL-4.18.32-x86_64.AppImage -R jackdemzy/cod4x-administration-tool
+```
+
+Die Attestierung ersetzt die Authenticode-Signatur (SignPath) nicht; sie entsteht nur bei Tags, nicht bei
+manuellen Läufen oder Pull Requests.
 
 ## Veröffentlichen
 
