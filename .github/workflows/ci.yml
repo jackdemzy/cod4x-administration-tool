@@ -59,6 +59,35 @@ jobs:
       - name: Build
         run: npm run build
 
+  coverage:
+    # Block 24 phase B: the whole suite once with Node's built-in coverage. The run fails
+    # when a total drops more than one point below coverage/baseline.json; raise the
+    # baseline with `npm run coverage && npm run coverage:report` after adding tests
+    # (the report refuses to lower it unless --allow-lower is passed).
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests with coverage
+        run: npm run coverage
+
+      - name: Compare with the baseline
+        run: npm run coverage:check
+
   zizmor:
     # Block 24 (4.18.32): static audit of the workflows (template injection, cache poisoning, excessive
     # rights, credential persistence, unpinned actions). Findings of severity medium or higher fail the

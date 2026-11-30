@@ -34,3 +34,6 @@ Thumbs.db
 
 # Local Claude Code permissions (per user)
 .claude/settings.local.json
+# npm run coverage output; only the baseline the CI floor comes from is tracked.
+coverage/*
+!coverage/baseline.json

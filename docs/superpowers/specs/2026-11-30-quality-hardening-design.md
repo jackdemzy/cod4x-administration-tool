@@ -133,7 +133,7 @@ nach jeder Phase erneut.
 
 - Messung mit dem eingebauten `node --test --experimental-test-coverage` (Node 22, kein neues
   Paket), `--test-coverage-include` für `lib/**`, `installer-server.mjs`, `scripts/release*.mjs`.
-- Ergebnis als Bericht `docs/COVERAGE-4.18.32.md`: Zeilen-, Zweig- und Funktionsabdeckung je Datei,
+- Ergebnis als Bericht `docs/COVERAGE.md`: Zeilen-, Zweig- und Funktionsabdeckung je Datei,
   sortiert nach Risiko (Sicherheit, Speicherung, Parser zuerst).
 - CI misst auf Ubuntu/Node 24 und setzt die Schwelle auf den gemessenen Stand minus 1 Punkt
   (`--test-coverage-lines` usw.), damit die Abdeckung nicht sinkt. Kein Zielwert wie „80 %“.
