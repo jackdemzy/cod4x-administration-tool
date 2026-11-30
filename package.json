@@ -11,7 +11,10 @@
     "dist:linux": "npm run build && electron-builder --linux AppImage --publish never",
     "release:win": "node scripts/release.mjs --platform win",
     "release:linux": "node scripts/release.mjs --platform linux",
-    "release:verify": "node scripts/release-verify.mjs"
+    "release:verify": "node scripts/release-verify.mjs",
+    "coverage": "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=dot --test-reporter-destination=stdout \"--test-coverage-include=lib/**/*.mjs\" \"--test-coverage-include=lib/**/*.cjs\" --test-coverage-include=installer-server.mjs --test-coverage-include=electron-main.cjs \"--test-coverage-include=scripts/release*.mjs\" \"test/*.test.mjs\"",
+    "coverage:report": "node scripts/coverage-report.mjs",
+    "coverage:check": "node scripts/coverage-report.mjs --check"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
