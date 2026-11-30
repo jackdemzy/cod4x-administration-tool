@@ -56,8 +56,11 @@ unten kurz nachgeprüft.
 - **Electron:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, Navigation und
   `window.open` gesperrt (`lib/electron-navigation-policy.cjs`), CSP über `lib/desktop-csp.mjs`,
   Fuses geprüft (Issue #67), Backend als Utility-Prozess. IPC: 5 Kanäle über eine `handle()`-Hülle.
-  Nicht geprüft: Berechtigungsanfragen (`setPermissionRequestHandler`), `will-attach-webview`,
-  Absenderprüfung jedes IPC-Aufrufs per Test, CSP der Remote-Seite im Paket.
+  Schon vorhanden und in `test/security-electron.test.mjs` geprüft (Korrektur 2026-11-30 nach
+  Codex-Review von #85): Berechtigungen nur `clipboard-sanitized-write` für die eigene Hauptseite
+  (`permissionAllowed`), `will-attach-webview` gesperrt, Absenderprüfung jedes IPC-Aufrufs
+  (`IPC_SENDER_REFUSED`). Nicht geprüft: Eingaben der IPC-Kanäle nach festem Schema, CSP der
+  Remote-Seite im Paket, Electron-Supportfenster.
 - **Workflows:** `ci.yml`, `release.yml`; Actions per SHA gepinnt, `persist-credentials: false`,
   `permissions: contents: read` oben. Dependabot für Actions und npm. Kein zizmor, kein Scorecard.
 - **Release:** `scripts/release.mjs` → `release-verify.mjs` (SHA256SUMS, Manifest, asar-Policy,
@@ -186,9 +189,9 @@ nach jeder Phase erneut.
 
 - Abgleich mit der Electron-Sicherheitsliste; was schon erfüllt ist, bekommt einen Test, falls es
   keinen gibt (`test/security-electron.test.mjs` erweitern).
-- Neu: alle Berechtigungsanfragen ablehnen (`session.setPermissionRequestHandler`,
-  `setPermissionCheckHandler`), `will-attach-webview` sperren, Absender jedes IPC-Aufrufs prüfen
-  (nur die eigene `file://`-Hauptseite, Test je Kanal), Eingaben der IPC-Kanäle mit festem Schema,
+- Bestehende Berechtigungs-, Webview- und Absenderregeln bleiben, wie sie sind (die
+  Zwischenablage-Ausnahme für die Hauptseite wird für die Kopier-Knöpfe und die RCON-Konsole
+  gebraucht). Neu: Eingaben der IPC-Kanäle mit festem Schema,
   CSP der Remote-Seite (`remote.html`) im gebauten Paket prüfen, Electron-Version in
   `release-verify` gegen das unterstützte Fenster (drei neueste Hauptversionen) prüfen.
 - Fuse-Prüfung mit `@electron/fuses` 2.x nach #83 einmal am echten AppImage gegenprüfen.
