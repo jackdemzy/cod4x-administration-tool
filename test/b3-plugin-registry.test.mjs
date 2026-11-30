@@ -47,7 +47,7 @@ test('store round-trip', async t => {
   const options = { root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} };
   const store = new ServerInstanceStore(options);
   await store.load();
-  const created = await store.create({ id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.5' }, basePath, port: 28960 });
+  const created = await store.create({ id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 });
   assert.deepEqual(created.b3Plugins, []);
   assert.equal(created.b3PluginsRevision, 0);
   const one = await store.setB3Plugins('public-01', [record()]);

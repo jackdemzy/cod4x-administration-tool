@@ -19,7 +19,7 @@ async function fixture(t) {
   const options = { root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} };
   const store = new ServerInstanceStore(options);
   await store.load();
-  const input = { id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.5' }, basePath, port: 28960 };
+  const input = { id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 };
   return { store, input, options };
 }
 

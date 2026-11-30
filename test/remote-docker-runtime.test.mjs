@@ -220,7 +220,7 @@ test('a core that ends shortly after the container was seen running is a failed 
   const instance = await f.install('public-01');
   await fs.writeFile(instance.core.path, '#!/bin/sh\necho gone early\nsleep 0.15\nexit 3\n');
   const sha256 = (await import('node:crypto')).createHash('sha256').update(await fs.readFile(instance.core.path)).digest('hex');
-  await f.instances.setCore('public-01', { version: '21.5', sha256 });
+  await f.instances.setCore('public-01', { version: '21.3', sha256 });
   await rejects(f.manager.start('public-01'), 'REMOTE_START_FAILED');
   const saved = await f.state.read('public-01');
   assert.deepEqual([saved.status, saved.exitReason], ['FAILED', 'EXITED_ON_START']);
@@ -309,11 +309,11 @@ test('updateCore, writeConfig and restoreBackup are refused while the container 
   const f = await createDockerFixture(t);
   await f.install('public-01');
   await f.manager.start('public-01');
-  await rejects(f.manager.updateCore('public-01', { corePath: f.corePath, coreVersion: '21.5', expectedCoreSha256: f.coreSha256 }), 'REMOTE_INSTANCE_RUNNING');
+  await rejects(f.manager.updateCore('public-01', { corePath: f.corePath, coreVersion: '21.3', expectedCoreSha256: f.coreSha256 }), 'REMOTE_INSTANCE_RUNNING');
   const config = await f.manager.readConfig('public-01');
   await rejects(f.manager.writeConfig('public-01', { text: config.text, expectedSha256: config.sha256 }), 'REMOTE_INSTANCE_RUNNING');
   await f.manager.stop('public-01');
-  await f.manager.updateCore('public-01', { corePath: f.corePath, coreVersion: '21.5', expectedCoreSha256: f.coreSha256 });
+  await f.manager.updateCore('public-01', { corePath: f.corePath, coreVersion: '21.3', expectedCoreSha256: f.coreSha256 });
 });
 
 test('statusAll reports docker and native instances of one host over one connection', { skip }, async t => {

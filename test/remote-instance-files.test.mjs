@@ -213,7 +213,7 @@ test('restore refuses unknown or odd backup ids, a running instance, and a confi
   const body = Buffer.from(`set sv_hostname "x"\nset net_port "${other.port}"\n`);
   const record = Buffer.from(JSON.stringify({ id: 'public-01' }));
   await fs.writeFile(path.join(wrong, 'server.cfg'), body); await fs.writeFile(path.join(wrong, 'instance.json'), record);
-  await fs.writeFile(path.join(wrong, 'manifest.json'), JSON.stringify({ version: 1, instanceId: 'public-01', backupId: '20260102T000000Z-bbbbbbbb', createdAt: '2026-01-02T00:00:00.000Z', core: { version: '21.5', sha256: instance.core.sha256 },
+  await fs.writeFile(path.join(wrong, 'manifest.json'), JSON.stringify({ version: 1, instanceId: 'public-01', backupId: '20260102T000000Z-bbbbbbbb', createdAt: '2026-01-02T00:00:00.000Z', core: { version: '21.3', sha256: instance.core.sha256 },
     files: [{ name: 'server.cfg', sha256: sha256(body), bytes: body.length }, { name: 'instance.json', sha256: sha256(record), bytes: record.length }] }));
   await rejects(f.manager.restoreBackup('public-01', '20260102T000000Z-bbbbbbbb'), 'INSTANCE_CONFIG_INVALID');
   await f.manager.start('public-01');

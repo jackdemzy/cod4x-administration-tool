@@ -9,12 +9,12 @@ Version 4.18.26 · development source, not a release
 ## Servers
 
 - **Version Manager**
-  - CoD4x **server**: latest official release 21.2 (May 2022)
+  - CoD4x **server**: official releases 21.2 (May 2022) and 21.3 (November 2026)
   - CoD4x **client**: latest release 21.8 (players only, not needed for the server)
-  - Server profiles 21.3–21.5 selectable, but not official server releases
+  - Only the official server releases are selectable; 21.4/21.5 labels of earlier versions are migrated to 21.3
   - SHA-256 verified downloads
 - **Promod builds and rulesets**
-  - FPSChallenge.eu: FPS Promod 2.85 (plus 2.86, 3.00, 3.02 if configured)
+  - FPSChallenge.eu: FPS Promod 2.84 to 2.93 (each one if configured)
   - eBc Promod (live-server ruleset)
   - Promod LIVE 2.20 / V2, or a custom build
   - Bot Warfare
@@ -218,7 +218,7 @@ A native Electron desktop shell around the COD4X CONTROL React UI and the local 
 
 ## Included
 
-- CoD4x profiles 21.2–21.5
+- CoD4x server profiles 21.2 and 21.3
 - FPS Promod profiles
 - FPSChallenge.eu FPSAC profile
 - CoD4x anti-cheat settings profile

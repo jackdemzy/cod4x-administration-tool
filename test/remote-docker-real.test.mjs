@@ -106,7 +106,7 @@ test('a core that exits at once is reported as a failed start with its output ke
   const instance = await f.install('real-04', { port: 28993 });
   // a "core" that prints one line and exits with 3
   await fs.writeFile(instance.core.path, '#!/bin/sh\necho gone early\nexit 3\n');
-  await f.instances.setCore('real-04', { version: '21.5', sha256: await hash(instance.core.path) });
+  await f.instances.setCore('real-04', { version: '21.3', sha256: await hash(instance.core.path) });
   await assert.rejects(f.manager.start('real-04'), error => error.code === 'REMOTE_START_FAILED');
   const saved = await f.state.read('real-04');
   assert.deepEqual([saved.status, saved.exitReason], ['FAILED', 'EXITED_ON_START']);

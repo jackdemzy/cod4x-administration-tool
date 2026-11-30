@@ -18,14 +18,14 @@ async function setup(t) {
   await fs.writeFile(path.join(basePath, 'main', 'pak0.iwd'), 'fixture');
   await fs.writeFile(path.join(basePath, 'zone', 'common.ff'), 'fixture');
   await fs.writeFile(executablePath, 'core', { mode: 0o755 });
-  const created = await server.call('/api/instances', { body: { id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.5' }, basePath, port: 28960 }, token: admin });
+  const created = await server.call('/api/instances', { body: { id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 }, token: admin });
   assert.equal(created.status, 201, JSON.stringify(created.json));
   return { ...server, admin, operator, executablePath };
 }
 
 test('operator without server.code gets 403 on /core and RESTORE_POINT_CODE_PERMISSION on a plugin restore', { timeout: 60000 }, async t => {
   const { call, admin, operator, executablePath } = await setup(t);
-  const core = await call('/api/instances/alpha/core', { body: { executablePath, version: '21.4' }, token: operator });
+  const core = await call('/api/instances/alpha/core', { body: { executablePath, version: '21.2' }, token: operator });
   assert.deepEqual([core.status, core.json.permission], [403, 'server.code']);
   const point = await call('/api/instances/alpha/restore-points', { body: {}, token: operator });
   assert.equal(point.status, 201, JSON.stringify(point.json));

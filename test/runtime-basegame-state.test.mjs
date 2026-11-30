@@ -14,13 +14,13 @@ test("initializes BaseGame state without inventing a path", () => {
 test("normalizes a stored relative BaseGame path while preserving runtime fields", () => {
   const merged = mergeBaseGameState(
     { status: "STOPPED", baseGamePath: null, platform: "windows" },
-    { baseGamePath: ".\\shared\\game", cod4x: "21.5" },
+    { baseGamePath: ".\\shared\\game", cod4x: "21.3" },
   );
 
   assert.equal(merged.baseGamePath, path.resolve(".\\shared\\game"));
   assert.equal(merged.status, "STOPPED");
   assert.equal(merged.platform, "windows");
-  assert.equal(merged.cod4x, "21.5");
+  assert.equal(merged.cod4x, "21.3");
 });
 
 test("normalizes a stored absolute BaseGame path", () => {

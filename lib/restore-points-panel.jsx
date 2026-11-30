@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, normalizeCod4xVersion } from './component-versions.mjs';
 
 // Block 21 (4.18.27): restore points of one subject (a local instance or the standard server).
 // basePath: "/api/instances/<id>" or "/api/runtime". Server error text is never shown, only a fixed
@@ -101,7 +102,7 @@ export function RestorePointsPanel({ de, basePath, request, allowB3Database = fa
 // Local core change (admin only, server.code): with a restore point and rollback when the check fails.
 export function InstanceCoreChange({ de, instance, request }) {
   const [executablePath, setExecutablePath] = useState(instance.serverCore?.executablePath || '');
-  const [version, setVersion] = useState(instance.serverCore?.version || '21.5');
+  const [version, setVersion] = useState(normalizeCod4xVersion(instance.serverCore?.version || DEFAULT_COD4X_VERSION));
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const submit = async event => {
@@ -116,7 +117,7 @@ export function InstanceCoreChange({ de, instance, request }) {
     <summary>{text(de, 'Core wechseln', 'Change core')}</summary>
     <form onSubmit={submit}>
       <label>{text(de, 'Pfad zur Core-Datei', 'Core file path')} <input type="text" value={executablePath} onChange={event => setExecutablePath(event.target.value)} disabled={busy} autoComplete="off" /></label>
-      <label> Version <select value={version} onChange={event => setVersion(event.target.value)} disabled={busy}>{['21.2', '21.3', '21.4', '21.5'].map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+      <label> Version <select value={version} onChange={event => setVersion(event.target.value)} disabled={busy}>{COD4X_SERVER_VERSIONS.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       <button type="submit" disabled={busy || !executablePath}>{text(de, 'Core wechseln (nur gestoppt)', 'Change core (stopped only)')}</button>
     </form>
     {result && (result.ok ? <p role="status">{text(de, `Core gewechselt (Version ${result.version}). Der alte Stand liegt als Wiederherstellungspunkt bereit.`, `Core changed (version ${result.version}). The old state is kept as a restore point.`)}</p>

@@ -24,7 +24,7 @@ async function setup(t) {
   await fs.writeFile(executablePath, 'fixture');
   const store = new ServerInstanceStore({ root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} });
   await store.load();
-  const instance = await store.create({ id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.5' }, basePath, port: 28960 });
+  const instance = await store.create({ id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 });
   const b3Path = path.join(root, 'ebc');
   await fs.mkdir(path.join(b3Path, 'b3', 'plugins', 'welcome'), { recursive: true });
   await fs.mkdir(path.join(b3Path, 'b3', 'conf'), { recursive: true });

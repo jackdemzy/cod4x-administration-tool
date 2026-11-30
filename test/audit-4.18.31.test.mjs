@@ -242,7 +242,7 @@ test('W-4: the gateway write limit counts per forwarded client; failed logins do
 test('W-6: the FPSAC download is always an attachment and listed with its real method', async () => {
   const server = await read('installer-server.mjs');
   assert.match(server, /routes: \["GET \/api\/fpschallenge\/anticheat\/download\/:version"\]/);
-  assert.match(server, /"Content-Type":"application\/octet-stream","Content-Disposition":'attachment; filename="fpsac-9\.2\.0\.zip"',"X-Content-Type-Options":"nosniff"/);
+  assert.match(server, /"Content-Type":"application\/octet-stream","Content-Disposition":`attachment; filename="fpsac-\$\{FPSAC_CONFIGURED\}\.zip"`,"X-Content-Type-Options":"nosniff"/);
   assert.doesNotMatch(server, /Zu viele Anfragen|Einrichtung abgelaufen/, 'backend texts are English');
   assert.match(server, /await downloadTo\(allowedArtifact\(\{url\}\), file, \{ maxBytes: FPSAC_MAX_BYTES, timeoutMs: FPSAC_TIMEOUT_MS \}\);\n    await verifyArtifact\(file, \{sha256\}\);\n    res\.status\(200\)/, 'checked before anything is sent');
 });

@@ -50,7 +50,7 @@ export async function createRemoteFixture(t, { ignoreTerm = false, timing = {}, 
   let nextPort = 28960;
   const install = (id, overrides = {}) => manager.install({
     id, name: `Server ${id}`, hostId: 'lab-1', port: nextPort++, remoteRoot: loopback.path('servers'), basePath: loopback.path('game'),
-    corePath, coreVersion: '21.5', expectedCoreSha256: coreSha256, ...overrides,
+    corePath, coreVersion: '21.3', expectedCoreSha256: coreSha256, ...overrides,
   });
   return { loopback, local, corePath, coreSha256, hostStore, instances, state, manager, install, connects, closes, audits, control };
 }
