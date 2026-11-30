@@ -58,3 +58,36 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  zizmor:
+    # Block 24 (4.18.32): static audit of the workflows (template injection, cache poisoning, excessive
+    # rights, credential persistence, unpinned actions). Findings of severity medium or higher fail the
+    # job; all findings go to the Security tab. Accepted low findings are listed in .github/zizmor.yml.
+    name: Workflow audit (zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Audit workflows (SARIF)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run zizmor==1.33.1 --format sarif --no-exit-codes .github/workflows > zizmor.sarif
+
+      - name: Upload findings to the Security tab
+        # Pull requests from forks get a read-only token; the gate below still runs for them.
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: zizmor.sarif
+          category: zizmor
+
+      - name: Gate (severity medium or higher)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run zizmor==1.33.1 --min-severity medium .github/workflows
