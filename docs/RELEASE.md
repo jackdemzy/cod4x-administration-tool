@@ -31,9 +31,10 @@ Preflight → volle Testsuite → Build (Vite) → electron-builder → SHA-256 
 | `release-manifest.json` | Version, Commit, Größe, SHA-256, Node- und Electron-Version |
 | `sbom-win.cdx.json`, `sbom-linux.cdx.json` | Stückliste (SBOM, CycloneDX) der Produktionsabhängigkeiten, ab 4.18.32 |
 
-Die SBOM schreibt `release-verify`: volle SBOM mit `npm sbom --sbom-format cyclonedx --package-lock-only`,
-gefiltert nach den `dev`-Markierungen der Lock-Datei (`npm sbom --omit dev` lässt in npm 10.9 Produktionspakete
-aus, darunter `tar`). Die Prüfung bricht ab, wenn eine Abhängigkeit aus `package.json` fehlt, ihre Version nicht zur Lock-Datei passt
+Die SBOM schreibt `release-verify` selbst aus `package-lock.json` (CycloneDX 1.5: alle Einträge ohne
+`dev`-Markierung mit Version, purl, SHA-512 und Lizenz sowie die Abhängigkeitskanten). `npm sbom` wird nicht
+verwendet: mit `--omit dev` fehlen in npm 10.9 und 11 Produktionspakete (darunter `tar`), ohne bricht npm 11
+wegen der `minimatch`-Overrides mit `ESBOMPROBLEMS` ab. Die Prüfung bricht ab, wenn eine Abhängigkeit aus `package.json` fehlt, ihre Version nicht zur Lock-Datei passt
 oder ein Entwicklungspaket darin steht. Sie steht mit in `SHA256SUMS` und im Manifest.
 
 Die Artefaktprüfung bricht ab, wenn eine Datei fehlt, doppelt da ist oder kleiner als 1 MiB ist, und wenn

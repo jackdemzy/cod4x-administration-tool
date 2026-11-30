@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SBOM_FILE, productionSbom, sbomFindings } from '../scripts/release-lib.mjs';
+import fs from 'node:fs';
+import { SBOM_FILE, sbomFindings, sbomFromLock } from '../scripts/release-lib.mjs';
 
 // Block 24 (4.18.32), task A3: the CycloneDX SBOM shipped with a release lists every production
 // package of the lock file (direct and transitive) at its locked version and no development package.
@@ -43,15 +44,44 @@ test('a nested copy of a direct dependency neither hides nor replaces it', () =>
   assert.deepEqual(sbomFindings(sbom([component('express', '5.3.0'), component('accepts', '2.0.0'), nested]), pkg, nestedLock), ['missing tar']);
 });
 
-test('productionSbom keeps the lock file production packages and prunes dependency edges to dropped ones', () => {
-  const full = sbom([...good().components, component('electron', '45.2.3'), component('vite', '8.3.5')]);
-  full.dependencies = [
-    { ref: 'root@1', dependsOn: ['express@5.3.0', 'tar@7.5.1', 'electron@45.2.3'] },
-    { ref: 'express@5.3.0', dependsOn: ['accepts@2.0.0'] },
-    { ref: 'electron@45.2.3', dependsOn: [] },
-  ];
-  const prod = productionSbom(full, lock);
-  assert.deepEqual(prod.components.map(({ name }) => name), ['express', 'tar', 'accepts']);
-  assert.deepEqual(prod.dependencies, [{ ref: 'root@1', dependsOn: ['express@5.3.0', 'tar@7.5.1'] }, { ref: 'express@5.3.0', dependsOn: ['accepts@2.0.0'] }]);
-  assert.deepEqual(sbomFindings(prod, pkg, lock), []);
+test('sbomFromLock lists exactly the production lock entries with purl, hashes, licenses and resolved edges', () => {
+  const sha = Buffer.alloc(64, 1).toString('base64');
+  const fullLock = { packages: {
+    '': { name: 'cod4x-control-installer', version: '4.18.32' },
+    'node_modules/express': { version: '5.3.0', integrity: `sha512-${sha}`, license: 'MIT', resolved: 'https://registry.npmjs.org/express/-/express-5.3.0.tgz', dependencies: { accepts: '^2.0.0', tar: '^6' } },
+    'node_modules/express/node_modules/tar': { version: '6.2.1', license: '(MIT OR ISC)' },
+    'node_modules/tar': { version: '7.5.1', license: 'ISC' },
+    'node_modules/accepts': { version: '2.0.0', optional: true },
+    'node_modules/@scope/pkg': { version: '1.0.0' },
+    'node_modules/electron': { version: '45.2.3', dev: true },
+    'node_modules/linked': { link: true, resolved: 'packages/linked' },
+  } };
+  const root = { name: 'cod4x-control-installer', version: '4.18.32', license: 'AGPL-3.0-or-later', dependencies: { express: '^5.3.0', tar: '^7.4.3', '@scope/pkg': '^1' } };
+  const bom = sbomFromLock(root, fullLock, { timestamp: '2026-11-30T00:00:00.000Z', serialNumber: 'urn:uuid:00000000-0000-4000-8000-000000000000' });
+  assert.equal(bom.bomFormat, 'CycloneDX');
+  assert.equal(bom.specVersion, '1.5');
+  assert.deepEqual(bom.components.map(c => c['bom-ref']), ['node_modules/express', 'node_modules/express/node_modules/tar', 'node_modules/tar', 'node_modules/accepts', 'node_modules/@scope/pkg']);
+  const [express, nestedTar, , accepts, scoped] = bom.components;
+  assert.equal(express.purl, 'pkg:npm/express@5.3.0');
+  assert.deepEqual(express.hashes, [{ alg: 'SHA-512', content: '01'.repeat(64) }]);
+  assert.deepEqual(express.licenses, [{ license: { id: 'MIT' } }]);
+  assert.deepEqual(nestedTar.licenses, [{ expression: '(MIT OR ISC)' }]);
+  assert.equal(nestedTar.name, 'tar');
+  assert.equal(accepts.scope, 'optional');
+  assert.equal(scoped.purl, 'pkg:npm/%40scope/pkg@1.0.0');
+  assert.equal(scoped.name, '@scope/pkg');
+  assert.deepEqual(bom.dependencies[0], { ref: 'cod4x-control-installer@4.18.32', dependsOn: ['node_modules/express', 'node_modules/tar', 'node_modules/@scope/pkg'] });
+  assert.deepEqual(bom.dependencies.find(d => d.ref === 'node_modules/express').dependsOn, ['node_modules/accepts', 'node_modules/express/node_modules/tar']);
+  assert.deepEqual(sbomFindings(bom, root, fullLock), []);
+});
+
+test('sbomFromLock on the real lock file covers every production package and passes its own check', () => {
+  const realLock = JSON.parse(fs.readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'));
+  const realPkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const bom = sbomFromLock(realPkg, realLock);
+  const production = Object.entries(realLock.packages).filter(([key, entry]) => key.startsWith('node_modules/') && !entry.dev && !entry.link);
+  assert.equal(bom.components.length, production.length);
+  for (const name of Object.keys(realPkg.dependencies)) assert.ok(bom.components.some(c => c['bom-ref'] === `node_modules/${name}`), name);
+  assert.ok(!bom.components.some(c => c.name === 'electron' || c.name === 'vite'));
+  assert.deepEqual(sbomFindings(bom, realPkg, realLock), []);
 });

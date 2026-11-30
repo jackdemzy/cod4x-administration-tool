@@ -170,22 +170,57 @@ export function findNpmCli(env = process.env, execPath = process.execPath) {
   ].find(candidate => candidate && /npm-cli\.js$/.test(candidate) && fs.existsSync(candidate)) || null;
 }
 
-// Block 24 (4.18.32), task A3: CycloneDX SBOM of the production dependencies. npm 10.9 drops packages
-// from `npm sbom --omit dev` (23 of 84 for 4.18.31, among them the direct dependency tar), so the
-// complete SBOM (`npm sbom --sbom-format cyclonedx --package-lock-only`) is filtered here by the lock
-// file: a component stays when its lock entry (property cdx:npm:package:path) is not marked dev.
-// One file per platform: npm stamps a timestamp and serial number, so two builds never match.
+// Block 24 (4.18.32), task A3: CycloneDX 1.5 SBOM of the production dependencies, built from
+// package-lock.json. `npm sbom` is not used: with --omit dev it drops production packages (npm 10.9
+// and 11.21: 23 of 84, among them the direct dependency tar), and without it npm 11 refuses the tree
+// (ESBOMPROBLEMS) because of the minimatch overrides for electron-builder. One file per platform.
 export const SBOM_FILE = platform => `sbom-${platform}.cdx.json`;
 
 const lockPath = component => component?.properties?.find(({ name }) => name === 'cdx:npm:package:path')?.value;
-const productionLockPaths = lock => Object.entries(lock.packages || {}).filter(([key]) => key.startsWith('node_modules/') || key.includes('/node_modules/')).filter(([, entry]) => !entry.dev && !entry.link).map(([key]) => key);
+const productionLockPaths = lock => Object.entries(lock.packages || {}).filter(([key]) => key.startsWith('node_modules/')).filter(([, entry]) => !entry.dev && !entry.link).map(([key]) => key);
+const nameOf = (key, entry) => entry.name || key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length);
+const purl = (name, version) => `pkg:npm/${name.startsWith('@') ? `%40${name.slice(1)}` : name}@${version}`;
 
-export function productionSbom(sbom, lock) {
-  const keep = new Set(productionLockPaths(lock));
-  const components = (sbom.components || []).filter(component => keep.has(lockPath(component)));
-  const refs = new Set([sbom.metadata?.component?.['bom-ref'], ...components.map(component => component['bom-ref'])]);
-  const dependencies = (sbom.dependencies || []).filter(({ ref }) => refs.has(ref)).map(entry => ({ ...entry, dependsOn: (entry.dependsOn || []).filter(ref => refs.has(ref)) }));
-  return { ...sbom, components, dependencies };
+// Node's lookup: <dir>/node_modules/<dep>, then each parent package's node_modules, then the root.
+function resolveDependency(lock, fromKey, dep) {
+  for (let base = fromKey; base; base = base.includes('/node_modules/') ? base.slice(0, base.lastIndexOf('/node_modules/')) : '') {
+    const candidate = `${base}/node_modules/${dep}`;
+    if (lock.packages?.[candidate]) return candidate;
+  }
+  return lock.packages?.[`node_modules/${dep}`] ? `node_modules/${dep}` : null;
+}
+
+function hashesOf(integrity) {
+  const algorithms = { sha512: 'SHA-512', sha384: 'SHA-384', sha256: 'SHA-256', sha1: 'SHA-1' };
+  return String(integrity || '').split(/\s+/).map(item => /^(sha\d+)-(.+)$/.exec(item)).filter(match => match && algorithms[match[1]])
+    .map(([, algorithm, base64]) => ({ alg: algorithms[algorithm], content: Buffer.from(base64, 'base64').toString('hex') }));
+}
+
+export function sbomFromLock(pkg, lock, { timestamp = new Date().toISOString(), serialNumber = `urn:uuid:${crypto.randomUUID()}` } = {}) {
+  const keys = productionLockPaths(lock);
+  const keep = new Set(keys);
+  const rootRef = `${pkg.name}@${pkg.version}`;
+  const components = keys.map(key => {
+    const entry = lock.packages[key];
+    const name = nameOf(key, entry);
+    const component = { 'bom-ref': key, type: 'library', name, version: entry.version, scope: entry.optional ? 'optional' : 'required', purl: purl(name, entry.version) };
+    const hashes = hashesOf(entry.integrity);
+    if (hashes.length) component.hashes = hashes;
+    if (entry.license) component.licenses = [/^[\w.+-]+$/.test(entry.license) ? { license: { id: entry.license } } : { expression: entry.license }];
+    if (entry.resolved) component.externalReferences = [{ type: 'distribution', url: entry.resolved }];
+    component.properties = [{ name: 'cdx:npm:package:path', value: key }];
+    return component;
+  });
+  const edges = (fromKey, deps) => Object.keys(deps || {}).map(dep => resolveDependency(lock, fromKey, dep)).filter(key => key && keep.has(key));
+  const dependencies = [
+    { ref: rootRef, dependsOn: edges('', pkg.dependencies) },
+    ...keys.map(key => ({ ref: key, dependsOn: edges(key, { ...lock.packages[key].dependencies, ...lock.packages[key].optionalDependencies }) })),
+  ];
+  return {
+    $schema: 'http://cyclonedx.org/schema/bom-1.5.schema.json', bomFormat: 'CycloneDX', specVersion: '1.5', serialNumber, version: 1,
+    metadata: { timestamp, tools: { components: [{ type: 'application', name: 'cod4x-control release-verify' }] }, component: { 'bom-ref': rootRef, type: 'application', name: pkg.name, version: pkg.version, purl: purl(pkg.name, pkg.version), licenses: pkg.license ? [{ expression: pkg.license }] : undefined } },
+    components, dependencies,
+  };
 }
 
 export function sbomFindings(sbom, pkg, lock) {
