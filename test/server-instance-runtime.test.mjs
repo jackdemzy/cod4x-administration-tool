@@ -38,7 +38,7 @@ async function fixture(t) {
     resolveServerTarget: async target => ({ target: path.resolve(target), root, checks: [] }),
     resolveRuntimeExecutable: async ({ executablePath: value }) => value,
     verifiedRuntimeCoreStatus: async () => ({ verified: true, reasons: [] }),
-    policyState: { security: { allowedCod4xVersions: ['21.5'] } },
+    policyState: { security: { allowedCod4xVersions: ['21.3'] } },
     mergeBaseGameState, resolveRuntimeLayout, selectRuntimeBaseGamePath, assertWindowsInstanceOwnership,
     onRuntimeEvent: event => events.push(event),
     spawn: (executable, args, options) => {
@@ -64,7 +64,7 @@ async function fixture(t) {
     },
   }, options) });
   await manager.load();
-  const input = { name: 'Test', platform: 'windows', serverCore: { executablePath, version: '21.5' }, basePath };
+  const input = { name: 'Test', platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath };
   await manager.create({ ...input, id: 'public-01', port: 28960 });
   await manager.create({ ...input, id: 'public-02', port: 28961 });
   return { root, manager, children, kills, events };

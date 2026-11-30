@@ -7,7 +7,7 @@
     "maxRotated": 7
   },
   "security": {
-    "allowedCod4xVersions": ["21.2", "21.3", "21.4", "21.5"],
+    "allowedCod4xVersions": ["21.2", "21.3"],
     "targets": ["server", "client"],
     "portMin": 1,
     "portMax": 65535

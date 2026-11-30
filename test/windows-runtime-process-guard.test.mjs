@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import * as redaction from '../lib/runtime-secret-redaction.mjs';
 import * as coreLaunchArgs from '../lib/core-launch-args.mjs';
+import * as componentVersions from '../lib/component-versions.mjs';
 
 // Execute the production Runtime Manager; replace only OS/file I/O.
 // This is an audit harness, not proof of a native CoD4X lifecycle.
@@ -20,7 +21,7 @@ function harness({ queryFails = false, imagePath = 'C:\\core\\cod4x18_dedrun.exe
   let terminated = false;
   let firstStop = false;
   const context = vm.createContext({
-    stateFile: null, seedState: {}, fixedConfiguration: null, ownership: null, dependencies: {}, ...redaction, ...coreLaunchArgs,
+    stateFile: null, seedState: {}, fixedConfiguration: null, ownership: null, dependencies: {}, ...redaction, ...coreLaunchArgs, ...componentVersions,
     path: { ...path.win32, win32: path.win32 }, crypto, Buffer, console, setTimeout, process: { platform: 'win32', pid: 123, env: {} },
     SERVER_CORE_DEFINITIONS: { windows: { executable: 'cod4x18_dedrun.exe' } },
     dataPath: (...parts) => path.join('C:\\isolated-audit', ...parts),
@@ -33,7 +34,7 @@ function harness({ queryFails = false, imagePath = 'C:\\core\\cod4x18_dedrun.exe
     verifiedRuntimeCoreStatus: async () => ({ verified, reasons: [] }),
     selectRuntimeBaseGamePath: (value, state) => value || state.baseGamePath || '',
     resolveRuntimeLayout: async () => { commands.push({ file: 'layout' }); return { coreWorkingDirectory: 'C:\\core', filesystemBasePath: 'C:\\game', filesystemHomePath: 'C:\\isolated-audit\\server' }; },
-    policyState: { security: { allowedCod4xVersions: ['21.5'] } },
+    policyState: { security: { allowedCod4xVersions: ['21.3'] } },
     spawn: (executable, args, options) => {
       const child = new EventEmitter();
       child.launch = { executable, args, options };

@@ -20,7 +20,7 @@ async function fixture(t) {
   const options = { root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} };
   const store = new ServerInstanceStore(options);
   await store.load();
-  const input = { id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.5' }, basePath, port: 28960 };
+  const input = { id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 };
   return { root, store, input, options };
 }
 
@@ -48,16 +48,18 @@ test('Linux Core filename is exact and case-sensitive even when configured on Wi
   await assert.rejects(store.create({ ...linux, serverCore: { ...linux.serverCore, executablePath: path.join(path.dirname(input.serverCore.executablePath), 'COD4X18_DEDRUN') } }), { code: 'INSTANCE_CORE_INVALID' });
 });
 
-test('Core 21.2 is additional and all existing version identities survive registry reload', async t => {
+test('the official server versions survive a registry reload; labels of earlier releases are migrated', async t => {
   const { store, input, options } = await fixture(t);
-  const versions = ['21.2', '21.3', '21.4', '21.5'];
+  // 21.2 and 21.3 are CoD4x server releases; 21.4 and 21.5 were offered by earlier releases of CONTROL
+  // (21.5 is a client version) and are stored as 21.3, the newest server release.
+  const versions = ['21.2', '21.3', '21.4', '21.5'], stored = ['21.2', '21.3', '21.3', '21.3'];
   for (const [index, version] of versions.entries()) {
     const instance = await store.create({ ...input, id: `version-${index}`, port: 29000 + index, serverCore: { ...input.serverCore, version } });
-    assert.equal(instance.serverCore.version, version);
+    assert.equal(instance.serverCore.version, stored[index]);
   }
   const loaded = new ServerInstanceStore(options);
   await loaded.load();
-  assert.deepEqual(loaded.list().map(instance => instance.serverCore.version), versions);
+  assert.deepEqual(loaded.list().map(instance => instance.serverCore.version), stored);
   await assert.rejects(loaded.create({ ...input, id: 'unsupported', serverCore: { ...input.serverCore, version: '99.0' } }), { code: 'INSTANCE_CORE_VERSION_INVALID' });
 });
 
@@ -168,11 +170,11 @@ test('Block 21: setCore accepts only the platform core file and keeps the record
   const other = path.join(root, 'core2', 'cod4x18_dedrun.exe');
   await fs.mkdir(path.dirname(other));
   await fs.writeFile(other, 'second core');
-  const updated = await store.setCore('public-01', { executablePath: other, version: '21.4' });
+  const updated = await store.setCore('public-01', { executablePath: other, version: '21.2' });
   assert.equal(updated.serverCore.executablePath, other);
-  assert.equal(updated.serverCore.version, '21.4');
-  await assert.rejects(store.setCore('public-01', { executablePath: path.join(root, 'core2', 'evil.exe'), version: '21.5' }), { code: 'INSTANCE_CORE_INVALID' });
-  await assert.rejects(store.setCore('public-01', { executablePath: path.join(root, 'missing', 'cod4x18_dedrun.exe'), version: '21.5' }), { code: 'ENOENT' });
+  assert.equal(updated.serverCore.version, '21.2');
+  await assert.rejects(store.setCore('public-01', { executablePath: path.join(root, 'core2', 'evil.exe'), version: '21.3' }), { code: 'INSTANCE_CORE_INVALID' });
+  await assert.rejects(store.setCore('public-01', { executablePath: path.join(root, 'missing', 'cod4x18_dedrun.exe'), version: '21.3' }), { code: 'ENOENT' });
   assert.equal(store.get('public-01').serverCore.executablePath, other);
 });
 

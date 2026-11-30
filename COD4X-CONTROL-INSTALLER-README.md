@@ -17,7 +17,7 @@ The backend resolves the requested server release dynamically from the official
 `callofduty4x/CoD4x_Server` GitHub Releases API and selects a suitable server asset.
 The GitHub asset's SHA-256 digest is used when the release provides one.
 
-The UI still exposes 21.2–21.5 as profiles, but the live availability endpoint
+The UI offers the official server releases 21.2 and 21.3; the live availability endpoint
 marks versions that are not present in the official server release feed as unavailable.
 
 ### Bot Warfare
@@ -66,7 +66,7 @@ http://127.0.0.1:8787
 
 `GET /api/installer/releases`
 
-Returns live availability for CoD4x 21.2–21.5 and Bot Warfare.
+Returns live availability for CoD4x 21.2 and 21.3 and Bot Warfare.
 
 ### Prepare/install
 

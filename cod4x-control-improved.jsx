@@ -15,9 +15,10 @@ import { InstanceB3Admin } from "./lib/instance-b3-admin.jsx";
 import { InstanceOnlinePlayers } from "./lib/instance-online-players.jsx";
 import { MonitorDashboard } from "./lib/monitor-dashboard.jsx";
 import { RemoteAccessPanel } from "./lib/remote-access-panel.jsx";
+import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FPS_PROMOD_RELEASES, DEFAULT_FPS_PROMOD_VERSION, FPSAC_VERSION, normalizeCod4xVersion } from "./lib/component-versions.mjs";
 
 /**
- * COD4X CONTROL — CoD4x 21.5 Admin Panel
+ * COD4X CONTROL — CoD4x Admin Panel
  *
  * Frontend-only build:
  * - Server Config Builder
@@ -96,23 +97,17 @@ const ANTI_CHEAT_PROFILES = [
   { id:"ruscod", name:"RUSCOD Anti-Cheat", source:"ruscod.com" },
 ];
 
-const COD4X_VERSIONS = [
-  { id: "21.5", name: "CoD4x 21.5", note: "Latest target in this panel" },
-  { id: "21.4", name: "CoD4x 21.4", note: "Compatibility profile" },
-  { id: "21.3", name: "CoD4x 21.3", note: "Compatibility profile" },
-  { id: "21.2", name: "CoD4x 21.2", note: "Compatibility profile" },
-];
+// Dedicated server releases only (lib/component-versions.mjs); 21.5 and 21.8 are CoD4x client versions.
+const COD4X_VERSIONS = [...COD4X_SERVER_VERSIONS].reverse().map(id => ({ id, name: `CoD4x ${id}`, note: id === DEFAULT_COD4X_VERSION ? "Latest official server release" : "Earlier server release" }));
 
 const FPS_PROMOD_VERSIONS = [
-  { id: "2.85", name: "FPS Promod 2.85 — FPSChallenge.eu", note: "Official FPSChallenge.eu hosted package" },
+  ...[...FPS_PROMOD_RELEASES].reverse().map(id => ({ id, name: `FPS Promod ${id} — FPSChallenge.eu`, note: "Official FPSChallenge.eu hosted package" })),
   { id: "custom", name: "FPS Promod — Custom/Other", note: "Manually installed release" },
 ];
 
 const COD4X_VERSION_MATRIX = [
   {version:"21.2",releaseVerified:true,source:"callofduty4x/CoD4x_Server",status:"verified-release"},
-  {version:"21.3",releaseVerified:false,source:"callofduty4x/CoD4x_Server",status:"not-verified"},
-  {version:"21.4",releaseVerified:false,source:"callofduty4x/CoD4x_Server",status:"not-verified"},
-  {version:"21.5",releaseVerified:false,source:"callofduty4x/CoD4x_Server",status:"not-verified"}
+  {version:"21.3",releaseVerified:false,source:"callofduty4x/CoD4x_Server",status:"not-verified"}
 ];
 
 const PROMOD_COMPATIBILITY_RULES = [
@@ -162,7 +157,7 @@ const ANTICHEAT_PROFILES = [
   {
     id:"fpschallenge",
     name:"FPSChallenge Anti-Cheat (FPSAC)",
-    version:"9.2.0",
+    version:FPSAC_VERSION,
     note:"FPSChallenge.eu — current published package in the anti-cheat download index"
   },
   {
@@ -503,9 +498,9 @@ const QUICK_PROMPTS = [
 
 const I18N = {
   de: {
-    code:"de", all:"Alle", dvarCatalogNote:"COD4 Stock-DVAR-Katalog: dokumentierte Legacy-CoD4-DVARs sind enthalten. Client-, Developer- und Server-DVARs werden getrennt gekennzeichnet; nicht jede Legacy-DVAR ist in CoD4x 21.5 serverseitig verfügbar.",
+    code:"de", all:"Alle", dvarCatalogNote:"COD4 Stock-DVAR-Katalog: dokumentierte Legacy-CoD4-DVARs sind enthalten. Client-, Developer- und Server-DVARs werden getrennt gekennzeichnet; nicht jede Legacy-DVAR ist in CoD4x serverseitig verfügbar.",
     config:"Server Config", rotation:"Map Rotation", rcon:"RCON Referenz", dvars:"Dvar Browser", gsc:"GSC Assistent", versionManager:"Version Manager", antiCheat:"Anti-Cheat",
-    subtitle:"CoD4x 21.5 Admin Panel", configTitle:"Server Config Builder", configSub:"Erzeugt eine server.cfg aus validierten Eingaben",
+    subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Erzeugt eine server.cfg aus validierten Eingaben",
     identity:"Server Identity", network:"Netzwerk", gameplay:"Gameplay", security:"Sicherheit", logging:"Logging",
     hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"sv_password", rconPassword:"RCON-Passwort",
     port:"net_port", fps:"sv_fps", maxrate:"sv_maxRate", mod:"Mod / fs_game", customMod:"Benutzerdefinierter Mod-Pfad",
@@ -520,15 +515,15 @@ const I18N = {
     commandSearch:"Befehl oder Beschreibung suchen…", command:"Befehl", args:"Argumente", description:"Beschreibung",
     dvarTitle:"Dvar Browser", dvarSub:"Lokale Referenz der im Panel hinterlegten CoD4x-Dvars.", dvarSearch:"Dvar-Name oder Beschreibung suchen…",
     name:"Name", default:"Default", subsystem:"Subsystem",
-    gscTitle:"GSC Script-Assistent", gscSub:"KI-gestützte GSC-Scripting-Hilfe für CoD4x 21.5",
+    gscTitle:"GSC Script-Assistent", gscSub:"KI-gestützte GSC-Scripting-Hilfe für CoD4x",
     ask:"GSC-Frage stellen, Code beschreiben oder Fehler einfügen…", send:"Senden", analyzing:"analysiere",
     apiHint:"Der Assistent nutzt /api/gsc. Der Anthropic-API-Key bleibt dadurch im Backend.",
     anticheat:"Anti-Cheat", anticheatProvider:"Anti-Cheat Anbieter", fpsacVersion:"FPSAC Version",
     enforce:"Enforce / Pflicht", autoUpdate:"Auto-Update", screenshots:"Screenshots / Beweissicherung",
     strict:"Strikter CoD4x-Modus", logs:"Anti-Cheat Logging", ruscodMode:"RusCOD Modus",
     ruscodNote:"RusCOD ist als Community-Profil verfügbar. Ein konkretes Anti-Cheat-Paket wird nur installiert, wenn eine verifizierte Quelle angegeben ist.",
-    acInstallNote:"FPSChallenge.eu veröffentlicht aktuell FPSAC 9.2.0 sowie FPSCACInstaller.msi/setup.exe. Der Installer lädt nichts von einer unbekannten Quelle.",
-    anticheatNote:"Auswahl des Anti-Cheat-Profils. FPSAC 9.2.0 ist im offiziellen FPSChallenge.eu-Downloadindex gelistet.",
+    acInstallNote:`FPSChallenge.eu veröffentlicht aktuell FPSAC ${FPSAC_VERSION} sowie FPSCACInstaller.msi/setup.exe. Der Installer lädt nichts von einer unbekannten Quelle.`,
+    anticheatNote:`Auswahl des Anti-Cheat-Profils. FPSAC ${FPSAC_VERSION} ist im offiziellen FPSChallenge.eu-Downloadindex gelistet.`,
     cod4xVersion:"CoD4x Version", fpsVersion:"FPSChallenge.eu Promod Version", botWarfare:"Offline Bot Warfare",
     botWarfareDesc:"LAN/Offline-Bots über Bot Warfare. Die Mod fügt KI-Bots für CoD4-Multiplayer hinzu.",
     botCount:"Bot-Anzahl", botFillMode:"Fill-Modus", botDifficulty:"Bot-Skill", botHost:"First player is host",
@@ -542,9 +537,9 @@ const I18N = {
     vanilla:"Vanilla / Basisspiel", custom:"Custom", modInstalled:"Mod-Preset",
   },
   en: {
-    code:"en", all:"All", dvarCatalogNote:"COD4 stock dvar catalog: documented legacy CoD4 dvars are included. Client, developer and server dvars are marked separately; not every legacy dvar is available server-side in CoD4x 21.5.",
+    code:"en", all:"All", dvarCatalogNote:"COD4 stock dvar catalog: documented legacy CoD4 dvars are included. Client, developer and server dvars are marked separately; not every legacy dvar is available server-side in CoD4x.",
     config:"Server Config", rotation:"Map Rotation", rcon:"RCON Reference", dvars:"Dvar Browser", gsc:"GSC Assistant", versionManager:"Version Manager", antiCheat:"Anti-Cheat",
-    subtitle:"CoD4x 21.5 Admin Panel", configTitle:"Server Config Builder", configSub:"Generate a server.cfg from validated inputs",
+    subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Generate a server.cfg from validated inputs",
     identity:"Server Identity", network:"Network", gameplay:"Gameplay", security:"Security", logging:"Logging",
     hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"sv_password", rconPassword:"RCON password",
     port:"net_port", fps:"sv_fps", maxrate:"sv_maxRate", mod:"Mod / fs_game", customMod:"Custom mod path",
@@ -559,15 +554,15 @@ const I18N = {
     commandSearch:"Search command or description…", command:"Command", args:"Arguments", description:"Description",
     dvarTitle:"Dvar Browser", dvarSub:"Local reference of CoD4x dvars included in this panel.", dvarSearch:"Search dvar or description…",
     name:"Name", default:"Default", subsystem:"Subsystem",
-    gscTitle:"GSC Script Assistant", gscSub:"AI-assisted CoD4x 21.5 GSC scripting help",
+    gscTitle:"GSC Script Assistant", gscSub:"AI-assisted CoD4x GSC scripting help",
     ask:"Ask a GSC question, describe code or paste an error…", send:"Send", analyzing:"analyzing",
     apiHint:"The assistant uses /api/gsc. The Anthropic API key stays on the backend.",
     anticheat:"Anti-Cheat", anticheatProvider:"Anti-Cheat provider", fpsacVersion:"FPSAC version",
     enforce:"Enforce / required", autoUpdate:"Auto-update", screenshots:"Screenshots / evidence",
     strict:"Strict CoD4x mode", logs:"Anti-cheat logging", ruscodMode:"RusCOD mode",
     ruscodNote:"RusCOD is exposed as a community profile. A concrete anti-cheat package is installed only when a verified source is supplied.",
-    acInstallNote:"FPSChallenge.eu currently publishes FPSAC 9.2.0 plus FPSCACInstaller.msi/setup.exe. The installer never downloads from an unknown source.",
-    anticheatNote:"Select the anti-cheat profile. FPSAC 9.2.0 is listed in the official FPSChallenge.eu download index.",
+    acInstallNote:`FPSChallenge.eu currently publishes FPSAC ${FPSAC_VERSION} plus FPSCACInstaller.msi/setup.exe. The installer never downloads from an unknown source.`,
+    anticheatNote:`Select the anti-cheat profile. FPSAC ${FPSAC_VERSION} is listed in the official FPSChallenge.eu download index.`,
     cod4xVersion:"CoD4x version", fpsVersion:"FPSChallenge.eu Promod version", botWarfare:"Offline Bot Warfare",
     botWarfareDesc:"LAN/offline bots through Bot Warfare. The mod adds AI bots to CoD4 multiplayer.",
     botCount:"Bot count", botFillMode:"Fill mode", botDifficulty:"Bot skill", botHost:"First player is host",
@@ -659,15 +654,15 @@ function ConfigBuilder({t,lang}) {
   const [showRcon,setShowRcon]=useState(false);
   const [customMod,setCustomMod]=useState("");
   const [modPreset,setModPreset]=useState("");
-  const [cod4xVersion,setCod4xVersion]=useState("21.5");
-  const [fpsVersion,setFpsVersion]=useState("2.85");
+  const [cod4xVersion,setCod4xVersion]=useState(DEFAULT_COD4X_VERSION);
+  const [fpsVersion,setFpsVersion]=useState(DEFAULT_FPS_PROMOD_VERSION);
   const [botEnabled,setBotEnabled]=useState(false);
   const [botCount,setBotCount]=useState("10");
   const [botFillMode,setBotFillMode]=useState("0");
   const [botDifficulty,setBotDifficulty]=useState("medium");
   const [botFirstIsHost,setBotFirstIsHost]=useState("1");
   const [anticheat,setAnticheat]=useState("none");
-  const [fpsacVersion,setFpsacVersion]=useState("9.2.0");
+  const [fpsacVersion,setFpsacVersion]=useState(FPSAC_VERSION);
   const [fpsacEnforce,setFpsacEnforce]=useState(true);
   const [fpsacAutoUpdate,setFpsacAutoUpdate]=useState(false);
   const [fpsacScreenshots,setFpsacScreenshots]=useState(false);
@@ -799,7 +794,7 @@ set g_log "${cfg.g_log}"
         </Field>
         {anticheat==="fpschallenge" && <Field label={t.fpsacVersion || "FPSAC Version"}>
           <select style={selectStyle} value={fpsacVersion} onChange={e=>setFpsacVersion(e.target.value)}>
-            <option value="9.2.0">9.2.0</option>
+            <option value={FPSAC_VERSION}>{FPSAC_VERSION}</option>
           </select>
         </Field>}
         <div style={{marginBottom:10,display:"flex",gap:6,flexWrap:"wrap"}}>
@@ -927,7 +922,7 @@ set g_log "${cfg.g_log}"
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:10}}>
             <Field label={t.fpsacVersion}>
               <select style={selectStyle} value={fpsacVersion} onChange={e=>setFpsacVersion(e.target.value)}>
-                <option value="9.2.0">FPSAC 9.2.0</option>
+                <option value={FPSAC_VERSION}>FPSAC {FPSAC_VERSION}</option>
               </select>
             </Field>
             <label style={{display:"flex",gap:8,alignItems:"center",fontSize:11,color:C.text}}>
@@ -1080,7 +1075,7 @@ function MsgContent({content,t}) {
 }
 
 function GSCAssistant({t,lang}) {
-  const [messages,setMessages]=useState([{role:"assistant",content:lang==="de"?"Hallo! Ich bin dein CoD4x 21.5 GSC-Assistent. Stelle eine Frage oder füge Code/Fehler ein.":"Hello! I am your CoD4x 21.5 GSC assistant. Ask a question or paste code/an error."}]);
+  const [messages,setMessages]=useState([{role:"assistant",content:lang==="de"?"Hallo! Ich bin dein CoD4x GSC-Assistent. Stelle eine Frage oder füge Code/Fehler ein.":"Hello! I am your CoD4x GSC assistant. Ask a question or paste code/an error."}]);
   const [input,setInput]=useState(""),[loading,setLoading]=useState(false),[error,setError]=useState("");
   const bottomRef=useRef(null),inputRef=useRef(null),abortRef=useRef(null);
   // Debug phase (4.18.31): braces, so the effect returns nothing. scrollIntoView returns a Promise in current
@@ -1172,8 +1167,8 @@ function UpdateManager({t,lang,cod4xVersion}) {
 }
 
 function VersionManager({t,lang}) {
-  const [cod4x,setCod4x]=useState("21.5");
-  const [fps,setFps]=useState("2.85");
+  const [cod4x,setCod4x]=useState(DEFAULT_COD4X_VERSION);
+  const [fps,setFps]=useState(DEFAULT_FPS_PROMOD_VERSION);
   const [mod,setMod]=useState("");
   const [path,setPath]=useState("./server");
   const [dryRun,setDryRun]=useState(true);
@@ -1191,7 +1186,7 @@ function VersionManager({t,lang}) {
 
   const compatibilityStatus = useMemo(()=>{
     if(fps==="custom") return "LOCAL_CUSTOM";
-    if(fps==="2.85" && cod4x==="21.5") return "SUPPORTED_CUSTOM_CLIENT";
+    if(fps===DEFAULT_FPS_PROMOD_VERSION && cod4x===DEFAULT_COD4X_VERSION) return "SUPPORTED_CUSTOM_CLIENT";
     return "VERSION_UNVERIFIED";
   },[fps,cod4x]);
 
@@ -1237,8 +1232,8 @@ dry_run=${dryRun ? "true" : "false"}`;
 
     <div style={{background:"rgba(245,158,11,.07)",border:`1px solid ${C.accent}33`,borderRadius:8,padding:12,marginBottom:18,fontSize:12,color:C.muted,lineHeight:1.6}}>
       {lang==="de"
-        ? "Der Manager trennt Auswahl und Installation. FPS Promod 2.85 wird direkt vom FPSChallenge.eu-Downloadserver bezogen. Für den benutzerdefinierten CoD4x-21.5-Client wird die Quelle separat behandelt; es werden keine fremden oder erfundenen Binärdateien installiert."
-        : "The manager separates selection and installation. FPS Promod 2.85 is sourced directly from the FPSChallenge.eu download server. The custom CoD4x 21.5 client is handled as a separate source; no invented or unrelated binaries are installed."}
+        ? "Der Manager trennt Auswahl und Installation. FPS Promod wird direkt vom FPSChallenge.eu-Downloadserver bezogen. Für den benutzerdefinierten CoD4x-21.5-Client wird die Quelle separat behandelt; es werden keine fremden oder erfundenen Binärdateien installiert."
+        : "The manager separates selection and installation. FPS Promod is sourced directly from the FPSChallenge.eu download server. The custom CoD4x 21.5 client is handled as a separate source; no invented or unrelated binaries are installed."}
     </div>
 
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:20}}>
@@ -1320,8 +1315,8 @@ dry_run=${dryRun ? "true" : "false"}`;
 }
 
 function DiagnosticsPanel({t,lang}){
-  const [cod4x,setCod4x]=useState("21.5");
-  const [fps,setFps]=useState("2.85");
+  const [cod4x,setCod4x]=useState(DEFAULT_COD4X_VERSION);
+  const [fps,setFps]=useState(DEFAULT_FPS_PROMOD_VERSION);
   const [mod,setMod]=useState("");
   const [path,setPath]=useState("./server");
   const [rconHost,setRconHost]=useState("127.0.0.1");
@@ -1427,13 +1422,13 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x})
 }
 
 function ProductionRuntimePanel({lang}){
-  const [runtime,setRuntime]=useState(null),[preflight,setPreflight]=useState(null),[path,setPath]=useState("./server"),[baseGamePath,setBaseGamePath]=useState(""),[executablePath,setExecutablePath]=useState(""),[platform,setPlatform]=useState("windows"),[cod4x,setCod4x]=useState("21.5"),[busy,setBusy]=useState(false),[searching,setSearching]=useState(false),[candidates,setCandidates]=useState([]),[error,setError]=useState(""),[message,setMessage]=useState("");
+  const [runtime,setRuntime]=useState(null),[preflight,setPreflight]=useState(null),[path,setPath]=useState("./server"),[baseGamePath,setBaseGamePath]=useState(""),[executablePath,setExecutablePath]=useState(""),[platform,setPlatform]=useState("windows"),[cod4x,setCod4x]=useState(DEFAULT_COD4X_VERSION),[busy,setBusy]=useState(false),[searching,setSearching]=useState(false),[candidates,setCandidates]=useState([]),[error,setError]=useState(""),[message,setMessage]=useState("");
   const loadGeneration=useRef(0),seeded=useRef(false);
   const de=lang==="de";
   // Debug pass 4.18.31 (B9): the stored runtime (platform, core, folders) is read before the first
   // preflight, which otherwise went out with the "windows" default and failed for a Linux core.
-  const seed=async generation=>{const sr=await apiFetch(apiUrl("/api/runtime/status"));const sd=await sr.json().catch(()=>({}));if(generation!==loadGeneration.current)return false;if(!sr.ok)throw new Error(sd?.error||`HTTP ${sr.status}`);seeded.current=true;setRuntime(sd.runtime);const r=sd.runtime||{};let changed=false;if(r.baseGamePath&&!baseGamePath){setBaseGamePath(r.baseGamePath);changed=true}if(r.target&&path==="./server"&&r.target!==path){setPath(r.target);changed=true}if(r.executablePath&&!executablePath){setExecutablePath(r.executablePath);changed=true}if(r.cod4x&&cod4x==="21.5"&&r.cod4x!==cod4x){setCod4x(r.cod4x);changed=true}if(r.platform&&platform==="windows"&&r.platform!==platform){setPlatform(r.platform);changed=true}return !changed};
-  const load=async()=>{const generation=++loadGeneration.current;try{if(!seeded.current&&!(await seed(generation)))return;const q=`/api/runtime/preflight?path=${encodeURIComponent(path)}&executablePath=${encodeURIComponent(executablePath)}&platform=${encodeURIComponent(platform)}&cod4x=${encodeURIComponent(cod4x)}&baseGamePath=${encodeURIComponent(baseGamePath)}`;const [sr,pr]=await Promise.all([apiFetch(apiUrl("/api/runtime/status")),apiFetch(apiUrl(q))]);const sd=await sr.json().catch(()=>({}));const pd=await pr.json().catch(()=>({}));if(generation!==loadGeneration.current)return;if(!sr.ok)throw new Error(sd?.error||`HTTP ${sr.status}`);setRuntime(sd.runtime);setPreflight(pd);if(sd.runtime?.baseGamePath&&!baseGamePath)setBaseGamePath(sd.runtime.baseGamePath);if(sd.runtime?.target&&path==="./server")setPath(sd.runtime.target);if(sd.runtime?.executablePath&&!executablePath)setExecutablePath(sd.runtime.executablePath);if(sd.runtime?.cod4x&&cod4x==="21.5")setCod4x(sd.runtime.cod4x);if(sd.runtime?.platform&&platform==="windows")setPlatform(sd.runtime.platform)}catch(e){setError(e.message)}};
+  const seed=async generation=>{const sr=await apiFetch(apiUrl("/api/runtime/status"));const sd=await sr.json().catch(()=>({}));if(generation!==loadGeneration.current)return false;if(!sr.ok)throw new Error(sd?.error||`HTTP ${sr.status}`);seeded.current=true;setRuntime(sd.runtime);const r=sd.runtime||{};let changed=false;if(r.baseGamePath&&!baseGamePath){setBaseGamePath(r.baseGamePath);changed=true}if(r.target&&path==="./server"&&r.target!==path){setPath(r.target);changed=true}if(r.executablePath&&!executablePath){setExecutablePath(r.executablePath);changed=true}if(r.cod4x&&cod4x===DEFAULT_COD4X_VERSION&&normalizeCod4xVersion(r.cod4x)!==cod4x){setCod4x(normalizeCod4xVersion(r.cod4x));changed=true}if(r.platform&&platform==="windows"&&r.platform!==platform){setPlatform(r.platform);changed=true}return !changed};
+  const load=async()=>{const generation=++loadGeneration.current;try{if(!seeded.current&&!(await seed(generation)))return;const q=`/api/runtime/preflight?path=${encodeURIComponent(path)}&executablePath=${encodeURIComponent(executablePath)}&platform=${encodeURIComponent(platform)}&cod4x=${encodeURIComponent(cod4x)}&baseGamePath=${encodeURIComponent(baseGamePath)}`;const [sr,pr]=await Promise.all([apiFetch(apiUrl("/api/runtime/status")),apiFetch(apiUrl(q))]);const sd=await sr.json().catch(()=>({}));const pd=await pr.json().catch(()=>({}));if(generation!==loadGeneration.current)return;if(!sr.ok)throw new Error(sd?.error||`HTTP ${sr.status}`);setRuntime(sd.runtime);setPreflight(pd);if(sd.runtime?.baseGamePath&&!baseGamePath)setBaseGamePath(sd.runtime.baseGamePath);if(sd.runtime?.target&&path==="./server")setPath(sd.runtime.target);if(sd.runtime?.executablePath&&!executablePath)setExecutablePath(sd.runtime.executablePath);if(sd.runtime?.cod4x&&cod4x===DEFAULT_COD4X_VERSION)setCod4x(normalizeCod4xVersion(sd.runtime.cod4x));if(sd.runtime?.platform&&platform==="windows")setPlatform(sd.runtime.platform)}catch(e){setError(e.message)}};
   useEffect(()=>{load();const id=setInterval(load,2500);return()=>{clearInterval(id);loadGeneration.current++}},[path,executablePath,platform,cod4x,baseGamePath]);
   async function saveConfig(nextPath=path,nextExecutable=executablePath,nextPlatform=platform,nextCod4x=cod4x){setBusy(true);setError("");try{const r=await apiFetch(apiUrl("/api/runtime/config"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:nextPath,executablePath:nextExecutable,platform:nextPlatform,cod4x:nextCod4x,baseGamePath})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error||`HTTP ${r.status}`);setRuntime(d.runtime);setMessage(de?"Runtime-Konfiguration gespeichert.":"Runtime configuration saved.");await load()}catch(e){setError(e.message)}finally{setBusy(false)}}
   async function action(kind){setBusy(true);setError("");setMessage("");try{const r=await apiFetch(apiUrl(`/api/runtime/${kind}`),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path,executablePath,platform,cod4x,baseGamePath})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error||`HTTP ${r.status}`);setRuntime(d.runtime);setMessage(kind==="start"?(de?"Runtime gestartet.":"Runtime started."):kind==="stop"?(de?"Runtime gestoppt.":"Runtime stopped."):(de?"Runtime neu gestartet.":"Runtime restarted."));await load()}catch(e){setError(e.message);await load()}finally{setBusy(false)}}
@@ -1491,7 +1486,7 @@ function ProductionRuntimePanel({lang}){
 
         <Field label="CoD4x">
           <select style={selectStyle} value={cod4x} onChange={e=>setCod4x(e.target.value)} disabled={state==="RUNNING"}>
-            {["21.5","21.4","21.3","21.2"].map(v=><option key={v}>{v}</option>)}
+            {[...COD4X_SERVER_VERSIONS].reverse().map(v=><option key={v}>{v}</option>)}
           </select>
         </Field>
       </div>
@@ -2303,12 +2298,12 @@ export function loginErrorText(d,status,de){
 function SecurityPanel({t,lang}){
   const de=lang==="de";
   const [fpsAcCatalog,setFpsAcCatalog]=useState([]);
-  const [securityCod4x,setSecurityCod4x]=useState("21.5");
+  const [securityCod4x,setSecurityCod4x]=useState(DEFAULT_COD4X_VERSION);
   const [securityTarget,setSecurityTarget]=useState("server");
   const [securityPath,setSecurityPath]=useState("./server");
   const [securityCheck,setSecurityCheck]=useState(null);
   const [securityBusy,setSecurityBusy]=useState(false);
-  const [fpsAcVersion,setFpsAcVersion]=useState("9.2.0");
+  const [fpsAcVersion,setFpsAcVersion]=useState(FPSAC_VERSION);
   const [loading,setLoading]=useState(false);
   const [status,setStatus]=useState("");
   const [anticheat,setAnticheat]=useState("fpschallenge");
@@ -2345,7 +2340,7 @@ function SecurityPanel({t,lang}){
     <Header title={lang==="de"?"Sicherheit":"Security"} sub={lang==="de"?"Security Hardening, Anti-Cheat und Serverzugriff":"Security hardening, anti-cheat and server access"}/>
     <Section title={lang==="de"?"Security Hardening":"Security Hardening"}>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 2fr",gap:10}}>
-        <Field label="CoD4x"><select style={selectStyle} value={securityCod4x} onChange={e=>setSecurityCod4x(e.target.value)}><option value="21.2">21.2</option><option value="21.3">21.3</option><option value="21.4">21.4</option><option value="21.5">21.5</option></select></Field>
+        <Field label="CoD4x"><select style={selectStyle} value={securityCod4x} onChange={e=>setSecurityCod4x(e.target.value)}>{COD4X_SERVER_VERSIONS.map(v=><option key={v} value={v}>{v}</option>)}</select></Field>
         <Field label={lang==="de"?"Ziel":"Target"}><select style={selectStyle} value={securityTarget} onChange={e=>setSecurityTarget(e.target.value)}><option value="server">Server</option><option value="client">Client</option></select></Field>
         <Field label={lang==="de"?"Installationspfad":"Installation path"}><input style={inputStyle} value={securityPath} onChange={e=>setSecurityPath(e.target.value)} placeholder="./server"/></Field>
       </div>
@@ -2370,14 +2365,14 @@ function SecurityPanel({t,lang}){
       {anticheat==="fpschallenge" && <>
         <Field label="FPSAC Version">
           <select style={selectStyle} value={fpsAcVersion} onChange={e=>setFpsAcVersion(e.target.value)}>
-            <option value="9.2.0">9.2.0</option>
-            {fpsAcCatalog.filter(v=>v.id!=="9.2.0").map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
+            <option value={FPSAC_VERSION}>{FPSAC_VERSION}</option>
+            {fpsAcCatalog.filter(v=>v.id!==FPSAC_VERSION).map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
         </Field>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
           <button style={buttonStyle} disabled={loading} onClick={loadCatalog}>{loading?(de?"Laden…":"Loading…"):(de?"FPSAC-Versionen laden":"Load FPSAC versions")}</button>
           {/* Audit 4.18.31 (W-6): a plain link carries no bearer token (401); fetch it and save the file. */}
-          <button style={buttonStyle} disabled={loading} onClick={async()=>{setStatus("");try{const r=await apiFetch(apiUrl("/api/fpschallenge/anticheat/download/9.2.0"));if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d?.error||`HTTP ${r.status}`);}const url=URL.createObjectURL(await r.blob());const link=document.createElement("a");link.href=url;link.download="fpsac-9.2.0.zip";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(e){setStatus(e.message);}}}>{de?"FPSAC 9.2.0 herunterladen":"Download FPSAC 9.2.0"}</button>
+          <button style={buttonStyle} disabled={loading} onClick={async()=>{setStatus("");try{const r=await apiFetch(apiUrl(`/api/fpschallenge/anticheat/download/${encodeURIComponent(fpsAcVersion)}`));if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d?.error||`HTTP ${r.status}`);}const url=URL.createObjectURL(await r.blob());const link=document.createElement("a");link.href=url;link.download=`fpsac-${fpsAcVersion}.zip`;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(e){setStatus(e.message);}}}>{de?`FPSAC ${fpsAcVersion} herunterladen`:`Download FPSAC ${fpsAcVersion}`}</button>
         </div>
         <div style={{display:"flex",gap:18,fontSize:11,color:C.muted}}>
           <label><input type="checkbox" checked={enforce} onChange={e=>setEnforce(e.target.checked)}/> Enforce</label>
@@ -2595,14 +2590,14 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
     <aside className="app-sidebar" style={{width:228,minHeight:"100vh",background:C.surface,borderRight:`1px solid ${C.border}`,display:"flex",flexDirection:"column",flexShrink:0}}>
       <div className="brand-block">
         <div className="brand-row"><span className="brand-mark">C4X</span><div><div className="brand-title">COD4X CONTROL</div><div className="brand-sub">SERVER MANAGEMENT TOOL</div></div></div>
-        <div className="brand-meta"><span>COD4X 21.5</span><span className="status-dot"></span><span>READY</span></div>
+        <div className="brand-meta"><span>COD4X {DEFAULT_COD4X_VERSION}</span><span className="status-dot"></span><span>READY</span></div>
       </div>
       <div className="sidebar-caption">CONTROL PANEL</div>
       <nav style={{flex:1}}>{TABS.map(([id,icon])=>{const active=tab===id;return <button className={`nav-item ${active?"active":""}`} key={id} onClick={()=>setTab(id)} aria-current={active?"page":undefined} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"11px 16px",cursor:"pointer",background:active?C.accentDim:"transparent",border:0,borderLeft:`3px solid ${active?C.accent:"transparent"}`,color:active?C.accent:C.muted,fontSize:13,textAlign:"left"}}><span className="nav-icon" style={{fontFamily:"monospace",fontSize:15,minWidth:20}}>{icon}</span><span>{labels[id]}</span>{active&&<span className="nav-arrow">›</span>}</button>})}</nav>
       <div className="sidebar-footer" style={{padding:"12px 14px",borderTop:`1px solid ${C.border}`}}>
         <div className="sidebar-caption" style={{padding:"0 0 6px"}}>{de?"SPRACHE":"LANGUAGE"}</div>
         <div role="group" aria-label={de?"Sprache":"Language"} style={{display:"flex",gap:5,marginBottom:9}}><button onClick={()=>setLang("en")} aria-pressed={!de} style={langBtn(!de)}>EN · English</button><button onClick={()=>setLang("de")} aria-pressed={de} style={langBtn(de)}>DE · Deutsch</button></div>
-        <div className="sidebar-version">CoD4x 21.5 · iw3mp<br/>RCON: UDP / 28960</div>
+        <div className="sidebar-version">CoD4x {DEFAULT_COD4X_VERSION} · iw3mp<br/>RCON: UDP / 28960</div>
       </div>
     </aside>
     <main className="app-main" style={{flex:1,padding:"0 30px 30px",overflow:"auto",maxWidth:"calc(100vw - 228px)"}}>

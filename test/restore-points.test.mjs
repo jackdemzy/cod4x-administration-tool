@@ -18,7 +18,7 @@ const entries = [
 ];
 
 test('capture then read returns identical bytes and manifest hashes', () => fixture(async store => {
-  const { pointId, manifest } = await store.capture('local:alpha', { action: 'config.change', actor: 'admin', entries, data: { record: { id: 'alpha' } }, refs: { core: { version: '21.5' } } });
+  const { pointId, manifest } = await store.capture('local:alpha', { action: 'config.change', actor: 'admin', entries, data: { record: { id: 'alpha' } }, refs: { core: { version: '21.3' } } });
   assert.match(pointId, /^\d{8}T\d{6}Z-[0-9a-f]{8}$/);
   assert.deepEqual(manifest.parts, ['config', 'core', 'plugins', 'record']);
   const point = await store.read('local:alpha', pointId);

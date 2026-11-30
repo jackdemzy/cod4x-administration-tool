@@ -95,7 +95,7 @@ export REMOTE_TEST_HOST=127.0.0.1
 export REMOTE_TEST_USER="$USER"
 export REMOTE_TEST_KEY="$HOME/.ssh/cod4x_remote_test"
 export REMOTE_TEST_ROOT="$HOME/remote-gate"      # absolut, wird angelegt
-# optional: REMOTE_TEST_PORT=22, REMOTE_TEST_KEY_PASSPHRASE=..., COD4X_CORE_VERSION=21.5
+# optional: REMOTE_TEST_PORT=22, REMOTE_TEST_KEY_PASSPHRASE=..., COD4X_CORE_VERSION=21.3
 node scripts/verify-4.18.23-remote-linux-native.mjs
 ```
 

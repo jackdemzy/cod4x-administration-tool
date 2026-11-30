@@ -46,7 +46,7 @@ async function pluginService(t) {
   await fs.writeFile(executablePath, 'fixture');
   const store = new ServerInstanceStore({ root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} });
   await store.load();
-  await store.create({ id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.5' }, basePath, port: 28960 });
+  await store.create({ id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 });
   const b3Path = path.join(root, 'ebc');
   const moduleDir = path.join(b3Path, 'b3', 'plugins', 'chatlogger');
   await fs.mkdir(moduleDir, { recursive: true });

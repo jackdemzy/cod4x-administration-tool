@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEFAULT_COD4X_VERSION } from './component-versions.mjs';
 import { InstanceRconConsole } from './instance-rcon-console.jsx';
 import { InstanceOnlinePlayers } from './instance-online-players.jsx';
 import { InstanceCredentialEditor } from './instance-credential-editor.jsx';
@@ -178,7 +179,7 @@ export function RemoteInstanceTools({ de, entry, request }) {
 }
 
 const EMPTY_HOST = { id: '', label: '', host: '', port: '22', username: '' };
-const EMPTY_INSTALL = { id: '', name: '', hostId: '', port: '28960', remoteRoot: '', basePath: '', corePath: '', coreVersion: '21.5', expectedCoreSha256: '', deployment: 'native' };
+const EMPTY_INSTALL = { id: '', name: '', hostId: '', port: '28960', remoteRoot: '', basePath: '', corePath: '', coreVersion: DEFAULT_COD4X_VERSION, expectedCoreSha256: '', deployment: 'native' };
 
 export function RemoteHostsPanel({ de, request }) {
   const [hosts, setHosts] = useState([]), [instances, setInstances] = useState([]);
@@ -339,7 +340,7 @@ export function RemoteHostsPanel({ de, request }) {
     <div className="rl-card">
       <div className="rl-card-title">{text(de, 'Server installieren', 'Install a server')}</div>
       <p className="rl-text">{text(de, 'Das BaseGame muss auf dem Server schon vorhanden sein (nur gelesen). Hochgeladen werden nur der CoD4x-Linux-Core (Datei „cod4x18_dedrun“ auf diesem PC, SHA-256 bestätigen) und das Instanzverzeichnis.', 'The base game must already exist on the server (read only). Only the CoD4x Linux core (file “cod4x18_dedrun” on this PC, confirm its SHA-256) and the instance directory are uploaded.')}</p>
-      <p className="rl-text">{text(de, 'Die Core-Datei wird nur aus dem Import-Ordner von CONTROL gelesen. Lege „cod4x18_dedrun“ dort ab (Unterordner sind erlaubt, z. B. „21.5/cod4x18_dedrun“) und gib den Namen relativ zu diesem Ordner an.', 'The core file is read from the import folder of CONTROL only. Put “cod4x18_dedrun” there (subfolders are allowed, for example “21.5/cod4x18_dedrun”) and give its name relative to that folder.')} {coreImportRoot ? <code>{coreImportRoot}</code> : text(de, '(Ordner wird nach „Laden / aktualisieren“ angezeigt)', '(the folder is shown after “Load / refresh”)')}</p>
+      <p className="rl-text">{text(de, 'Die Core-Datei wird nur aus dem Import-Ordner von CONTROL gelesen. Lege „cod4x18_dedrun“ dort ab (Unterordner sind erlaubt, z. B. „21.3/cod4x18_dedrun“) und gib den Namen relativ zu diesem Ordner an.', 'The core file is read from the import folder of CONTROL only. Put “cod4x18_dedrun” there (subfolders are allowed, for example “21.3/cod4x18_dedrun”) and give its name relative to that folder.')} {coreImportRoot ? <code>{coreImportRoot}</code> : text(de, '(Ordner wird nach „Laden / aktualisieren“ angezeigt)', '(the folder is shown after “Load / refresh”)')}</p>
       <form onSubmit={install}>
         <div className="rl-grid">
           {[['id', 'ID', 'ID'], ['name', 'Name', 'Name'], ['hostId', 'Host-ID', 'Host ID'], ['port', 'Server-Port', 'Server port'], ['remoteRoot', 'Zielverzeichnis (Server)', 'Target directory (server)'], ['basePath', 'BaseGame-Pfad (Server)', 'Base game path (server)'], ['corePath', 'Core-Datei: Name oder Pfad im Import-Ordner', 'Core file name or path inside the import folder'], ['coreVersion', 'Core-Version', 'Core version'], ['expectedCoreSha256', 'Core SHA-256', 'Core SHA-256']].map(([field, german, english]) =>

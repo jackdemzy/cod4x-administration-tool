@@ -19,7 +19,7 @@ async function fixture(t) {
   await fs.writeFile(executablePath, 'core');
   const store = new ServerInstanceStore({ root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} });
   await store.load();
-  const instance = await store.create({ id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.5' }, basePath, port: 28960 });
+  const instance = await store.create({ id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 });
   const home = instance.homePath;
   await fs.mkdir(path.join(home, 'b3', 'plugins'), { recursive: true });
   await fs.mkdir(path.join(home, 'b3', 'extplugins'), { recursive: true });

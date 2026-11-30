@@ -46,7 +46,7 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
     resolveServerTarget: async target => ({ target: path.resolve(target), root, checks: [] }),
     resolveRuntimeExecutable: async ({ executablePath: value }) => value,
     verifiedRuntimeCoreStatus: async () => ({ verified: true, reasons: [] }),
-    policyState: { security: { allowedCod4xVersions: ['21.5'] } },
+    policyState: { security: { allowedCod4xVersions: ['21.3'] } },
     mergeBaseGameState, resolveRuntimeLayout, selectRuntimeBaseGamePath, assertWindowsInstanceOwnership,
     onRuntimeEvent: event => runtimeEvents.push(event),
     spawn: (executable, args, options) => {
@@ -92,7 +92,7 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
     },
   }, options) });
   await manager.load();
-  const create = async (id, port) => manager.create({ id, name: `RCON ${id}`, platform: 'windows', serverCore: { executablePath, version: '21.5' }, basePath, port: port ?? await freeUdpPort() });
+  const create = async (id, port) => manager.create({ id, name: `RCON ${id}`, platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath, port: port ?? await freeUdpPort() });
   async function setCredential(id, kind, value) {
     const status = await credentialService.status();
     if (!status.initialized) await credentialService.initialize(VAULT_PASSPHRASE);

@@ -20,7 +20,7 @@ async function fixture(t, { busy = false } = {}) {
   await fs.writeFile(executablePath, 'core one');
   const store = new ServerInstanceStore({ root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} });
   await store.load();
-  const instance = await store.create({ id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.5' }, basePath, port: 28960 });
+  const instance = await store.create({ id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 });
   const restorePoints = new RestorePointStore({ root: path.join(root, 'points') });
   const events = [];
   const runtime = { busy, state: { status: busy ? 'RUNNING' : 'STOPPED' }, async loadRuntimeState() {}, async reconcileRuntimeState() {}, async persistRuntimeState() {} };
@@ -68,17 +68,17 @@ test('core change: refused for a wrong file, rolled back on a failed verify, app
   const other = path.join(root, 'core2', 'cod4x18_dedrun');
   await fs.mkdir(path.dirname(other));
   await fs.writeFile(other, 'core two');
-  await assert.rejects(manager.changeCore('alpha', { executablePath: path.join(root, 'core2', 'evil'), version: '21.5' }), { code: 'INSTANCE_CORE_INVALID', rolledBack: true });
-  await assert.rejects(manager.changeCore('alpha', { executablePath, version: '21.5' }), { code: 'INSTANCE_CORE_UNCHANGED' });
+  await assert.rejects(manager.changeCore('alpha', { executablePath: path.join(root, 'core2', 'evil'), version: '21.3' }), { code: 'INSTANCE_CORE_INVALID', rolledBack: true });
+  await assert.rejects(manager.changeCore('alpha', { executablePath, version: '21.3' }), { code: 'INSTANCE_CORE_UNCHANGED' });
   await assert.rejects(manager.changeCore('alpha', { executablePath: other, version: '20.1' }), { code: 'INSTANCE_CORE_VERSION_INVALID' });
-  await assert.rejects(manager.changeCore('alpha', { executablePath: other, version: '21.5', extra: 1 }), { code: 'INSTANCE_CORE_INVALID' });
-  manager.allowedCoreVersions = ['21.5'];
+  await assert.rejects(manager.changeCore('alpha', { executablePath: other, version: '21.3', extra: 1 }), { code: 'INSTANCE_CORE_INVALID' });
+  manager.allowedCoreVersions = ['21.3'];
   const realSet = store.setCore.bind(store);
-  store.setCore = async (id, core) => realSet(id, { ...core, version: '21.4' }); // the saved version is not allowed -> verify fails
-  await assert.rejects(manager.changeCore('alpha', { executablePath: other, version: '21.5' }), { code: 'INSTANCE_CORE_VERSION_INVALID', rolledBack: true });
+  store.setCore = async (id, core) => realSet(id, { ...core, version: '21.2' }); // the saved version is not allowed -> verify fails
+  await assert.rejects(manager.changeCore('alpha', { executablePath: other, version: '21.3' }), { code: 'INSTANCE_CORE_VERSION_INVALID', rolledBack: true });
   assert.equal(store.get('alpha').serverCore.executablePath, executablePath);
   store.setCore = realSet;
-  const result = await manager.changeCore('alpha', { executablePath: other, version: '21.5' });
+  const result = await manager.changeCore('alpha', { executablePath: other, version: '21.3' });
   assert.equal(result.serverCore.executablePath, other);
   assert.equal(result.previous.executablePath, executablePath);
 });
@@ -164,7 +164,7 @@ test('an operator cannot bring back an older core or plugin approval through a c
   const other = path.join(root, 'core2', 'cod4x18_dedrun');
   await fs.mkdir(path.dirname(other));
   await fs.writeFile(other, 'core two');
-  await manager.changeCore('alpha', { executablePath: other, version: '21.5' });
+  await manager.changeCore('alpha', { executablePath: other, version: '21.3' });
   await assert.rejects(manager.restoreRestorePoint('alpha', restorePointId, {}, { canCode: false }), { code: 'RESTORE_POINT_CODE_PERMISSION' });
   assert.equal(store.get('alpha').serverCore.executablePath, other);
   const admin = await manager.restoreRestorePoint('alpha', restorePointId, {}, { canCode: true });
@@ -182,7 +182,7 @@ test('a restore whose record no longer fits writes nothing; one that fails half-
   const other = path.join(root, 'core2', 'cod4x18_dedrun');
   await fs.mkdir(path.dirname(other));
   await fs.writeFile(other, 'core two');
-  await manager.changeCore('alpha', { executablePath: other, version: '21.5' });
+  await manager.changeCore('alpha', { executablePath: other, version: '21.3' });
   await fs.rename(executablePath, `${executablePath}.gone`);
   const refused = await manager.restoreRestorePoint('alpha', pointId, {}, { canCode: true }).catch(error => error);
   assert.ok(refused.beforeWrite);
@@ -207,7 +207,7 @@ test('a core that changed since the point is not switched to', async t => {
   const other = path.join(root, 'core2', 'cod4x18_dedrun');
   await fs.mkdir(path.dirname(other));
   await fs.writeFile(other, 'core two');
-  await manager.changeCore('alpha', { executablePath: other, version: '21.5' });
+  await manager.changeCore('alpha', { executablePath: other, version: '21.3' });
   await fs.writeFile(executablePath, 'replaced core');
   await assert.rejects(manager.restoreRestorePoint('alpha', pointId, {}, { canCode: true }), { code: 'RESTORE_POINT_CORE_CHANGED' });
   assert.equal(store.get('alpha').serverCore.executablePath, other);

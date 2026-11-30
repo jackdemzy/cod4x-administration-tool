@@ -57,7 +57,7 @@ test('authenticated runtime/instance APIs persist isolated definitions across ba
       const response = await fetch(`${url}${route}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(5000) });
       return { status: response.status, json: await response.json() };
     };
-    const configuration = { path: home, executablePath: core, baseGamePath: baseGame, cod4x: '21.5', platform };
+    const configuration = { path: home, executablePath: core, baseGamePath: baseGame, cod4x: '21.3', platform };
     const saved = await request('/api/runtime/config', configuration);
     assert.equal(saved.status, 200, saved.json.error);
     assert.equal(saved.json.runtime.baseGamePath, baseGame);
@@ -68,7 +68,7 @@ test('authenticated runtime/instance APIs persist isolated definitions across ba
     assert.equal(unverified212.status, 400);
     assert.match(unverified212.json.error, /Verified-Core gate/);
     // An explicit older selection is retained, never silently migrated to 21.2.
-    assert.equal((await request('/api/runtime/config', configuration)).json.runtime.cod4x, '21.5');
+    assert.equal((await request('/api/runtime/config', configuration)).json.runtime.cod4x, '21.3');
     const denied = await request('/api/runtime/config', { ...configuration, baseGamePath: path.join(root, 'missing') });
     assert.equal(denied.status, 400);
     const status = await request('/api/runtime/status');
@@ -357,7 +357,7 @@ test('authenticated runtime/instance APIs persist isolated definitions across ba
     assert.equal((await request('/api/instances/public-01/config')).json.configuration.sha256, viewerConfigBefore.json.configuration.sha256);
     assert.equal((await request('/api/instances')).json.instances.length, 2);
     assert.equal((await request('/api/runtime/status')).json.runtime.baseGamePath, baseGame);
-    assert.equal((await request('/api/runtime/status')).json.runtime.cod4x, '21.5');
+    assert.equal((await request('/api/runtime/status')).json.runtime.cod4x, '21.3');
     assert.equal((await request('/api/instances/public-02')).json.instance.serverCore.version, '21.2');
     const archived = await request('/api/instances/public-01', undefined, 'DELETE');
     assert.equal(archived.status, 200, archived.json.error);
@@ -369,7 +369,7 @@ test('authenticated runtime/instance APIs persist isolated definitions across ba
     const policy = (await request('/api/policy')).json.policy;
     assert.ok(policy.security.allowedCod4xVersions.includes('21.2'));
     const restricted = structuredClone(policy);
-    restricted.security.allowedCod4xVersions = ['21.5'];
+    restricted.security.allowedCod4xVersions = ['21.3'];
     // Emulate a pre-existing explicit operator restriction, not a new default.
     child.kill(); await closed;
     await fs.writeFile(path.join(root, 'data', 'config', 'policy.json'), JSON.stringify(restricted));
@@ -377,11 +377,11 @@ test('authenticated runtime/instance APIs persist isolated definitions across ba
     const restrictedLogin = await fetch(`${url}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'runtimeAuditAdmin', password }), signal: AbortSignal.timeout(5000) });
     assert.equal(restrictedLogin.status, 200);
     ({ token } = await restrictedLogin.json());
-    assert.deepEqual((await request('/api/policy')).json.policy.security.allowedCod4xVersions, ['21.5']);
+    assert.deepEqual((await request('/api/policy')).json.policy.security.allowedCod4xVersions, ['21.3']);
     const restrictedSelection = await request('/api/runtime/config', { ...configuration, cod4x: '21.2' });
     assert.equal(restrictedSelection.status, 400);
     assert.match(restrictedSelection.json.error, /Unsupported CoD4x version/);
-    assert.equal((await request('/api/runtime/status')).json.runtime.cod4x, '21.5');
+    assert.equal((await request('/api/runtime/status')).json.runtime.cod4x, '21.3');
   } finally {
     if (child && child.exitCode === null) child.kill();
     if (closed) await Promise.race([closed, delay(5000).then(() => { throw new Error('Isolated backend did not stop; fixtures retained'); })]);

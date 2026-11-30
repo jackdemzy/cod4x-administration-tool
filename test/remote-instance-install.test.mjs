@@ -54,7 +54,7 @@ async function fixture(t, { state = null, backups = false } = {}) {
     ...(backups ? { backupRoot: path.join(local, 'backups'), restorePoints } : {}) });
   const request = overrides => ({
     id: 'public-01', name: 'Public 01', hostId: 'lab-1', port: 28960, remoteRoot: loopback.path('servers'), basePath: loopback.path('game'),
-    corePath, coreVersion: '21.5', expectedCoreSha256: sha(CORE_BYTES), ...overrides,
+    corePath, coreVersion: '21.3', expectedCoreSha256: sha(CORE_BYTES), ...overrides,
   });
   return { loopback, local, corePath, instances, hosts, manager, request, connects, closes, audits, control, restorePoints };
 }
@@ -76,7 +76,7 @@ test('install creates the private layout, the core with mode 0755 and a valid se
   assert.equal(config, '// Generated initial configuration; no credentials.\nset sv_hostname "Public 01"\nset net_port "28960"\nset g_log "logs/games_mp.log"\n');
   assert.equal(validateManagedConfigText(config, { port: 28960, network: { scope: 'LOOPBACK', publicAddress: null } }).assignments, 3);
   assert.equal(await mode(`${home}/main/server.cfg`), 0o600);
-  assert.deepEqual(instances.get('public-01').core, { path: `${home}/core/cod4x18_dedrun`, version: '21.5', sha256: sha(CORE_BYTES) });
+  assert.deepEqual(instances.get('public-01').core, { path: `${home}/core/cod4x18_dedrun`, version: '21.3', sha256: sha(CORE_BYTES) });
   assert.deepEqual(audits.filter(entry => entry.event === 'remote.instance.installed').map(entry => [entry.instanceId, entry.hostId]), [['public-01', 'lab-1']]);
   assert.deepEqual(closes, ['lab-1'], 'the connection is closed');
 });
@@ -210,16 +210,16 @@ test('updateCore replaces the core, keeps the old one as .previous and records t
   const { manager, request, loopback, instances, local } = await fixture(t, { state: { read: async () => null } });
   await manager.install(request());
   const next = path.join(local, 'new', 'cod4x18_dedrun'); await fs.mkdir(path.dirname(next)); await fs.writeFile(next, NEW_CORE_BYTES);
-  const updated = await manager.updateCore('public-01', { corePath: next, coreVersion: '21.4', expectedCoreSha256: sha(NEW_CORE_BYTES) });
+  const updated = await manager.updateCore('public-01', { corePath: next, coreVersion: '21.2', expectedCoreSha256: sha(NEW_CORE_BYTES) });
   const core = `${updated.home}/core/cod4x18_dedrun`;
   assert.deepEqual(await fs.readFile(core), NEW_CORE_BYTES);
   assert.equal(await mode(core), 0o755);
   assert.deepEqual(await fs.readFile(`${core}.previous`), CORE_BYTES);
   assert.deepEqual((await fs.readdir(`${updated.home}/core`)).sort(), ['cod4x18_dedrun', 'cod4x18_dedrun.previous']);
-  assert.deepEqual([instances.get('public-01').core.version, instances.get('public-01').core.sha256], ['21.4', sha(NEW_CORE_BYTES)]);
+  assert.deepEqual([instances.get('public-01').core.version, instances.get('public-01').core.sha256], ['21.2', sha(NEW_CORE_BYTES)]);
   // a second update replaces the older .previous
   const third = path.join(local, 'third', 'cod4x18_dedrun'); await fs.mkdir(path.dirname(third)); await fs.writeFile(third, 'third core');
-  await manager.updateCore('public-01', { corePath: third, coreVersion: '21.5', expectedCoreSha256: sha('third core') });
+  await manager.updateCore('public-01', { corePath: third, coreVersion: '21.3', expectedCoreSha256: sha('third core') });
   assert.deepEqual(await fs.readFile(`${core}.previous`), NEW_CORE_BYTES);
 });
 
@@ -227,7 +227,7 @@ test('updateCore needs a state source and refuses while the instance may be runn
   const alive = { status: 'RUNNING', pid: process.pid, createdAt: 'x' };
   const running = await fixture(t, { state: { read: async () => alive } });
   await running.manager.install(running.request());
-  const spec = { corePath: running.corePath, coreVersion: '21.5', expectedCoreSha256: sha(CORE_BYTES) };
+  const spec = { corePath: running.corePath, coreVersion: '21.3', expectedCoreSha256: sha(CORE_BYTES) };
   // process.pid is a live process, so the instance is treated as running (unknown identity fails closed)
   await rejects(running.manager.updateCore('public-01', spec), 'REMOTE_INSTANCE_RUNNING');
   assert.deepEqual(await fs.readFile(running.instances.get('public-01').core.path), CORE_BYTES);
@@ -245,11 +245,11 @@ test('updateCore with a bad local hash or a core changed in transit leaves the o
   await manager.install(request());
   const home = instances.get('public-01').home;
   const next = path.join(local, 'new', 'cod4x18_dedrun'); await fs.mkdir(path.dirname(next)); await fs.writeFile(next, NEW_CORE_BYTES);
-  await rejects(manager.updateCore('public-01', { corePath: next, coreVersion: '21.5', expectedCoreSha256: sha('wrong') }), 'REMOTE_CORE_INVALID');
+  await rejects(manager.updateCore('public-01', { corePath: next, coreVersion: '21.3', expectedCoreSha256: sha('wrong') }), 'REMOTE_CORE_INVALID');
   const sftp = await loopback.session.sftp();
   const write = sftp.write.bind(sftp);
   sftp.write = (handle, buffer, offset, length, position, cb) => { if (position === 0) buffer[0] ^= 0xff; return write(handle, buffer, offset, length, position, cb); };
-  await rejects(manager.updateCore('public-01', { corePath: next, coreVersion: '21.5', expectedCoreSha256: sha(NEW_CORE_BYTES) }), 'REMOTE_UPLOAD_FAILED');
+  await rejects(manager.updateCore('public-01', { corePath: next, coreVersion: '21.3', expectedCoreSha256: sha(NEW_CORE_BYTES) }), 'REMOTE_UPLOAD_FAILED');
   assert.deepEqual(await fs.readFile(`${home}/core/cod4x18_dedrun`), CORE_BYTES);
   assert.deepEqual(await fs.readdir(`${home}/core`), ['cod4x18_dedrun']);
   assert.equal(instances.get('public-01').core.sha256, sha(CORE_BYTES));
@@ -264,7 +264,7 @@ test('updateCore restores the previous core when the swap fails half way', { ski
   const rename = sftp.rename.bind(sftp);
   let renames = 0;
   sftp.rename = (from, to, cb) => (++renames === 2 ? cb(Object.assign(new Error('Failure'), { code: 4 })) : rename(from, to, cb));
-  await rejects(manager.updateCore('public-01', { corePath: next, coreVersion: '21.5', expectedCoreSha256: sha(NEW_CORE_BYTES) }), 'REMOTE_UPDATE_FAILED');
+  await rejects(manager.updateCore('public-01', { corePath: next, coreVersion: '21.3', expectedCoreSha256: sha(NEW_CORE_BYTES) }), 'REMOTE_UPDATE_FAILED');
   assert.deepEqual(await fs.readFile(`${home}/core/cod4x18_dedrun`), CORE_BYTES, 'the old core is back in place');
   assert.equal(instances.get('public-01').core.sha256, sha(CORE_BYTES), 'the record is unchanged');
   assert.deepEqual(await fs.readdir(`${home}/core`), ['cod4x18_dedrun'], 'neither the temporary upload nor a stray .previous is left');
@@ -288,7 +288,7 @@ test('a core outside the import directory is refused before any connection: othe
   // a folder whose name merely begins with two dots is inside
   await fs.mkdir(path.join(local, '..21.5')); await fs.copyFile(corePath, path.join(local, '..21.5', 'cod4x18_dedrun'));
   assert.equal((await manager.install(request({ id: 'public-02', port: 28999, corePath: path.join(local, '..21.5', 'cod4x18_dedrun') }))).id, 'public-02');
-  await rejects(manager.updateCore('public-01', { corePath: elsewhere, coreVersion: '21.5', expectedCoreSha256: sha(CORE_BYTES) }), 'REMOTE_CORE_OUTSIDE_IMPORT');
+  await rejects(manager.updateCore('public-01', { corePath: elsewhere, coreVersion: '21.3', expectedCoreSha256: sha(CORE_BYTES) }), 'REMOTE_CORE_OUTSIDE_IMPORT');
 });
 
 test('without an import directory no core file is read at all', { skip }, async t => {
@@ -309,11 +309,11 @@ async function updated(t) {
 
 test('rollbackCore restores the previous core and version', { skip }, async t => {
   const { manager, instances, next, home } = await updated(t);
-  const result = await manager.updateCore('public-01', { corePath: next, coreVersion: '21.4', expectedCoreSha256: sha(NEW_CORE_BYTES) });
+  const result = await manager.updateCore('public-01', { corePath: next, coreVersion: '21.2', expectedCoreSha256: sha(NEW_CORE_BYTES) });
   assert.match(result.restorePointId, /Z-[0-9a-f]{8}$/);
   assert.equal((await manager.listBackups('public-01'))[0].action, 'core.update');
   const rolled = await manager.rollbackCore('public-01');
-  assert.deepEqual([rolled.core.version, rolled.core.sha256], ['21.5', sha(CORE_BYTES)]);
+  assert.deepEqual([rolled.core.version, rolled.core.sha256], ['21.3', sha(CORE_BYTES)]);
   assert.deepEqual(await fs.readFile(`${home}/core/cod4x18_dedrun`), CORE_BYTES);
   assert.deepEqual(await fs.readFile(`${home}/core/cod4x18_dedrun.previous`), NEW_CORE_BYTES);
   assert.equal(instances.get('public-01').core.sha256, sha(CORE_BYTES));
@@ -323,11 +323,11 @@ test('rollbackCore restores the previous core and version', { skip }, async t =>
 test('rollbackCore refuses a .previous whose hash differs, and a missing .previous', { skip }, async t => {
   const { manager, instances, next, home } = await updated(t);
   await rejects(manager.rollbackCore('public-01'), 'REMOTE_BACKUP_INVALID');
-  await manager.updateCore('public-01', { corePath: next, coreVersion: '21.4', expectedCoreSha256: sha(NEW_CORE_BYTES) });
+  await manager.updateCore('public-01', { corePath: next, coreVersion: '21.2', expectedCoreSha256: sha(NEW_CORE_BYTES) });
   await fs.writeFile(`${home}/core/cod4x18_dedrun.previous`, 'tampered core');
   await rejects(manager.rollbackCore('public-01'), 'REMOTE_BACKUP_INVALID');
   assert.deepEqual(await fs.readFile(`${home}/core/cod4x18_dedrun`), NEW_CORE_BYTES);
-  assert.equal(instances.get('public-01').core.version, '21.4');
+  assert.equal(instances.get('public-01').core.version, '21.2');
 });
 
 test('failed in-place rollback marks RECOVERY_REQUIRED, start is refused, rollbackCore recovers', { skip }, async t => {
@@ -336,7 +336,7 @@ test('failed in-place rollback marks RECOVERY_REQUIRED, start is refused, rollba
   const rename = sftp.rename.bind(sftp);
   let renames = 0;
   sftp.rename = (from, to, cb) => (++renames >= 2 && renames <= 3 ? cb(Object.assign(new Error('Failure'), { code: 4 })) : rename(from, to, cb));
-  const error = await manager.updateCore('public-01', { corePath: next, coreVersion: '21.4', expectedCoreSha256: sha(NEW_CORE_BYTES) }).catch(caught => caught);
+  const error = await manager.updateCore('public-01', { corePath: next, coreVersion: '21.2', expectedCoreSha256: sha(NEW_CORE_BYTES) }).catch(caught => caught);
   assert.equal(error.code, 'REMOTE_UPDATE_FAILED');
   assert.equal(error.recoveryRequired, true);
   sftp.rename = rename;
@@ -348,7 +348,7 @@ test('failed in-place rollback marks RECOVERY_REQUIRED, start is refused, rollba
   assert.equal(rolled.core.sha256, sha(CORE_BYTES));
   assert.deepEqual(await fs.readFile(`${home}/core/cod4x18_dedrun`), CORE_BYTES);
   assert.equal(await restorePoints.recovery('remote:public-01'), null);
-  assert.equal(instances.get('public-01').core.version, '21.5');
+  assert.equal(instances.get('public-01').core.version, '21.3');
 });
 
 test('old backup manifests without action still list and restore', { skip }, async t => {

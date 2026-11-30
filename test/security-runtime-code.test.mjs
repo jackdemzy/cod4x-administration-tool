@@ -26,10 +26,10 @@ async function sessions(t) {
 
 test('A1-1: an operator cannot bring code that CONTROL would run', { timeout: 60000 }, async t => {
   const { call, admin, operator } = await sessions(t);
-  const core = { executablePath: '/tmp/elsewhere/cod4x18_dedrun', version: '21.5' };
+  const core = { executablePath: '/tmp/elsewhere/cod4x18_dedrun', version: '21.3' };
   const attempts = [
-    ['/api/runtime/adopt', { path: './server', executablePath: core.executablePath, platform: 'linux', cod4x: '21.5' }],
-    ['/api/runtime/config', { path: './server', executablePath: core.executablePath, platform: 'linux', cod4x: '21.5' }],
+    ['/api/runtime/adopt', { path: './server', executablePath: core.executablePath, platform: 'linux', cod4x: '21.3' }],
+    ['/api/runtime/config', { path: './server', executablePath: core.executablePath, platform: 'linux', cod4x: '21.3' }],
     ['/api/runtime/start', { args: ['+set', 'net_port', '28960', '+loadPlugin', 'evil'] }],
     ['/api/runtime/start', { executablePath: core.executablePath }],
     ['/api/runtime/restart', { args: ['+loadPlugin', 'evil'] }],
@@ -59,7 +59,7 @@ test('A1-2: a manifest next to the core does not make it verified; only the regi
   const exe = path.join(target, 'cod4x18_dedrun');
   await fs.writeFile(exe, '#!/bin/sh\necho planted\n', { mode: 0o755 });
   const executableSha256 = crypto.createHash('sha256').update(await fs.readFile(exe)).digest('hex');
-  await fs.writeFile(path.join(target, 'cod4x-control-manifest.json'), JSON.stringify({ cod4x: '21.5', executable: 'cod4x18_dedrun', executableSha256, verification: 'installer' }));
+  await fs.writeFile(path.join(target, 'cod4x-control-manifest.json'), JSON.stringify({ cod4x: '21.3', executable: 'cod4x18_dedrun', executableSha256, verification: 'installer' }));
   const status = (await call('/api/security/status?path=./server&platform=linux&cod4x=21.5', { token: admin })).json;
   assert.equal(status.verifiedCore.verified, false, 'a planted sidecar manifest is not proof');
 });

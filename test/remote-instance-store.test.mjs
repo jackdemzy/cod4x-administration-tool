@@ -10,7 +10,7 @@ const SHA = 'c'.repeat(64);
 const rejects = (promise, code) => assert.rejects(promise, error => error.code === code, code);
 const input = overrides => ({
   id: 'public-01', name: 'Public 01', hostId: 'lab-1', port: 28960, remoteRoot: '/srv/cod4x', basePath: '/srv/game',
-  core: { version: '21.5', sha256: SHA }, ...overrides,
+  core: { version: '21.3', sha256: SHA }, ...overrides,
 });
 
 async function fixture(t) {
@@ -33,13 +33,13 @@ test('creates an instance with a derived home and core path, on loopback, and ha
   const { instances } = await fixture(t);
   const created = await instances.create(input());
   assert.equal(created.home, '/srv/cod4x/public-01');
-  assert.deepEqual(created.core, { path: '/srv/cod4x/public-01/core/cod4x18_dedrun', version: '21.5', sha256: SHA });
+  assert.deepEqual(created.core, { path: '/srv/cod4x/public-01/core/cod4x18_dedrun', version: '21.3', sha256: SHA });
   assert.deepEqual(created.network, { scope: 'LOOPBACK', publicAddress: null });
   assert.match(created.createdAt, /^\d{4}-\d\d-\d\dT/);
   assert.deepEqual(instances.list().map(entry => entry.id), ['public-01']);
   instances.list()[0].port = 1; instances.get('public-01').core.version = '21.2';
   assert.equal(instances.get('public-01').port, 28960);
-  assert.equal(instances.get('public-01').core.version, '21.5');
+  assert.equal(instances.get('public-01').core.version, '21.3');
   assert.deepEqual(instances.listByHost('lab-1').map(entry => entry.id), ['public-01']);
   assert.deepEqual(instances.listByHost('lab-2'), []);
   await rejects(Promise.resolve().then(() => instances.get('nope')), 'REMOTE_INSTANCE_NOT_FOUND');
@@ -51,7 +51,7 @@ test('refuses invalid input and unknown fields before anything is stored', async
     { id: 'Bad Id' }, { id: '' }, { id: 'a'.repeat(49) }, { name: '' }, { name: 'x'.repeat(81) }, { name: 'a"b' }, { name: 'a\nb' },
     { port: 1023 }, { port: 65536 }, { port: 28960.5 }, { port: '28960' },
     { remoteRoot: 'srv/cod4x' }, { remoteRoot: '/srv/../x' }, { remoteRoot: '/srv//x' }, { remoteRoot: '/' }, { basePath: 'game' }, { basePath: '/srv/game/..' },
-    { core: { version: '20.0', sha256: SHA } }, { core: { version: '21.5', sha256: 'z'.repeat(64) } }, { core: { version: '21.5' } }, { core: { version: '21.5', sha256: SHA, path: '/bin/sh' } },
+    { core: { version: '20.0', sha256: SHA } }, { core: { version: '21.3', sha256: 'z'.repeat(64) } }, { core: { version: '21.3' } }, { core: { version: '21.3', sha256: SHA, path: '/bin/sh' } },
     { network: { scope: 'PUBLIC', publicAddress: null } }, { extra: 1 }, { home: '/etc' },
   ];
   for (const overrides of bad) await rejects(instances.create(input(overrides)), 'REMOTE_INSTANCE_INVALID');
@@ -116,8 +116,8 @@ test('setNetwork, setCore and remove change only what they name', async t => {
   const changed = await instances.setNetwork('public-01', { scope: 'PUBLIC', publicAddress: '203.0.113.7' });
   assert.deepEqual(changed.network, { scope: 'PUBLIC', publicAddress: '203.0.113.7' });
   await rejects(instances.setNetwork('public-01', { scope: 'WORLD' }), 'REMOTE_INSTANCE_INVALID');
-  const recored = await instances.setCore('public-01', { version: '21.4', sha256: 'd'.repeat(64) });
-  assert.deepEqual(recored.core, { path: '/srv/cod4x/public-01/core/cod4x18_dedrun', version: '21.4', sha256: 'd'.repeat(64) });
+  const recored = await instances.setCore('public-01', { version: '21.2', sha256: 'd'.repeat(64) });
+  assert.deepEqual(recored.core, { path: '/srv/cod4x/public-01/core/cod4x18_dedrun', version: '21.2', sha256: 'd'.repeat(64) });
   assert.equal(recored.port, 28960);
   await rejects(instances.setCore('public-01', { version: '9.9', sha256: SHA }), 'REMOTE_INSTANCE_INVALID');
   await rejects(instances.setNetwork('missing', { scope: 'LOOPBACK' }), 'REMOTE_INSTANCE_NOT_FOUND');

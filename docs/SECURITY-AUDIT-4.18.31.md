@@ -99,4 +99,4 @@ Not testable here: Windows, real Docker and SSH hosts, a real B3 with Python 2.7
 
 - **A6-6, desktop app:** on Windows start CONTROL normally: the window must open as before. Then start a second program on 127.0.0.1:8787 first (for example `python -m http.server 8787 --bind 127.0.0.1`) and start CONTROL: it must show "The local backend could not be started" and never show the login page. Ending the backend process in the task manager must close the app with a message.
 - **A1-8, Windows:** a server or BaseGame folder whose name contains `+` is now refused; rename such a folder if one exists.
-- **A5-13:** with `FPSAC_URL` and `FPSAC_SHA256` set, "Download FPSAC 9.2.0" in the Anti-Cheat section must save the file.
+- **A5-13:** with `FPSAC_URL` and `FPSAC_SHA256` set, "Download FPSAC 9.4.0" in the Anti-Cheat section must save the file.

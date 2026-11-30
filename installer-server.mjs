@@ -75,6 +75,7 @@ import { isB3PluginCodePath, isB3PluginTextPath, localOnlyGuard, publicBlockers 
 import { isCredentialPath } from "./lib/credential-request.mjs";
 import backendReady from "./lib/backend-ready.cjs";
 import { rateLimit } from "express-rate-limit";
+import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, normalizeCod4xVersion, FPS_PROMOD_VERSIONS, DEFAULT_FPS_PROMOD_VERSION, normalizeFpsPromodVersion, fpsPromodEnvName, FPSAC_VERSION } from "./lib/component-versions.mjs";
 
 const require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
@@ -479,22 +480,19 @@ const { BACKEND_READY_LINE } = backendReady;
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 const INSTALL_ROOT = path.resolve(process.env.COD4X_INSTALL_ROOT || dataPath("installations"));
-const SECURITY_COD4X_VERSIONS = ["21.2", "21.3", "21.4", "21.5"];
+const SECURITY_COD4X_VERSIONS = [...COD4X_SERVER_VERSIONS];
 const SECURITY_TARGETS = ["server", "client"];
 
 const DOWNLOADS = {
   cod4x: {
     "21.2": { url: process.env.COD4X_212_URL || "", sha256: process.env.COD4X_212_SHA256 || "" },
     "21.3": { url: process.env.COD4X_213_URL || "", sha256: process.env.COD4X_213_SHA256 || "" },
-    "21.4": { url: process.env.COD4X_214_URL || "", sha256: process.env.COD4X_214_SHA256 || "" },
-    "21.5": { url: process.env.COD4X_215_URL || "", sha256: process.env.COD4X_215_SHA256 || "" },
   },
-  fps: {
-    "2.85": { url: process.env.FPS_285_URL || "", sha256: process.env.FPS_285_SHA256 || "", format: process.env.FPS_285_FORMAT || "zip" },
-    "2.86": { url: process.env.FPS_286_URL || "", sha256: process.env.FPS_286_SHA256 || "", format: process.env.FPS_286_FORMAT || "zip" },
-    "3.00": { url: process.env.FPS_300_URL || "", sha256: process.env.FPS_300_SHA256 || "", format: process.env.FPS_300_FORMAT || "zip" },
-    "3.02": { url: process.env.FPS_302_URL || "", sha256: process.env.FPS_302_SHA256 || "", format: process.env.FPS_302_FORMAT || "zip" },
-  },
+  // One entry per released FPS Promod version (lib/component-versions.mjs): FPS_<digits>_URL, _SHA256, _FORMAT.
+  fps: Object.fromEntries(FPS_PROMOD_VERSIONS.map(version => {
+    const name = fpsPromodEnvName(version);
+    return [version, { url: process.env[`${name}_URL`] || "", sha256: process.env[`${name}_SHA256`] || "", format: process.env[`${name}_FORMAT`] || "zip" }];
+  })),
   mods: {
     "mods/mp_bots": {
       url: process.env.BOT_WARFARE_URL || "",
@@ -800,8 +798,9 @@ async function verifiedCoreStatus(target, expectedCod4x = "", platform = process
   const reasons = [];
   try { await fs.access(exe); corePresent = true; } catch { reasons.push(`${core.executable} missing`); }
   if (manifest) {
-    const allowed = policyState.security.allowedCod4xVersions.includes(String(manifest.cod4x));
-    const expected = !expectedCod4x || String(manifest.cod4x) === expectedCod4x;
+    // A manifest written with a label of an earlier release (21.4/21.5) still names the same core file.
+    const allowed = policyState.security.allowedCod4xVersions.includes(normalizeCod4xVersion(manifest.cod4x));
+    const expected = !expectedCod4x || normalizeCod4xVersion(manifest.cod4x) === normalizeCod4xVersion(expectedCod4x);
     const fingerprint = String(manifest.executableSha256 || "").toLowerCase();
     const executableMatches = String(manifest.executable || "").toLowerCase() === core.executable.toLowerCase();
     let fingerprintValid = false;
@@ -853,9 +852,9 @@ async function configuredCoreStatus(target, cod4x, queryPlatform) {
   // another selected path or version is checked on its own.
   const runtimeTarget = state.executablePath ? await resolveServerTarget(state.target || "./server").then(resolved => resolved.target, () => null) : null;
   const sameTarget = runtimeTarget !== null && path.resolve(runtimeTarget) === path.resolve(target);
-  if (state.executablePath && sameTarget && (!state.cod4x || String(state.cod4x) === String(cod4x))) {
+  if (state.executablePath && sameTarget && (!state.cod4x || normalizeCod4xVersion(state.cod4x) === normalizeCod4xVersion(cod4x))) {
     const platform = normalizeServerPlatform(state.platform || queryPlatform || "windows");
-    return { ...await verifiedRuntimeCoreStatus(state.executablePath, String(state.cod4x || cod4x), platform), platform, checked: "runtime" };
+    return { ...await verifiedRuntimeCoreStatus(state.executablePath, normalizeCod4xVersion(state.cod4x || cod4x), platform), platform, checked: "runtime" };
   }
   const platform = normalizeServerPlatform(queryPlatform || (process.platform === "win32" ? "windows" : "linux"));
   return { ...await verifiedCoreStatus(target, cod4x, platform), platform, checked: "target" };
@@ -873,6 +872,7 @@ function missingRuntimeCoreStatus(platform, error) {
 }
 
 async function adoptExistingRuntimeExecutable({executablePath,cod4x,fpsPromod="custom",platform=process.platform === "win32" ? "windows" : "linux"}) {
+  cod4x=normalizeCod4xVersion(cod4x);
   if(!policyState.security.allowedCod4xVersions.includes(String(cod4x)))throw new Error("Unsupported CoD4x version");
   const core=serverCoreDefinition(platform);
   const exe=normalizeRuntimeExecutablePath(executablePath, platform);
@@ -880,7 +880,7 @@ async function adoptExistingRuntimeExecutable({executablePath,cod4x,fpsPromod="c
   try { stats = await fs.stat(exe); } catch { throw new Error(`${core.executable} was not found at the selected server core path.`); }
   if (!stats.isFile()) throw new Error(`The selected ${core.executable} path is not a file.`);
   const executableSha256=await sha256(exe);
-  const manifest={installedAt:new Date().toISOString(),target:path.dirname(exe),cod4x:String(cod4x),fpsPromod:String(fpsPromod||"custom"),mod:"vanilla",antiCheat:"none",antiCheatMode:"balanced",verification:"operator-adopted",platform,executable:core.executable,executableSha256};
+  const manifest={installedAt:new Date().toISOString(),target:path.dirname(exe),cod4x:String(cod4x),fpsPromod:normalizeFpsPromodVersion(fpsPromod||"custom"),mod:"vanilla",antiCheat:"none",antiCheatMode:"balanced",verification:"operator-adopted",platform,executable:core.executable,executableSha256};
   await fs.mkdir(RUNTIME_CORE_REGISTRY_DIR,{recursive:true}); const registryPath=runtimeCoreRegistryFile(path.dirname(exe)); await fs.writeFile(registryPath,JSON.stringify(manifest,null,2)+"\n","utf8");
   let manifestPath=registryPath,sidecarWritten=false;
   try{const sidecar=assertSafeChildPath(path.dirname(exe),"cod4x-control-manifest.json");await fs.writeFile(sidecar,JSON.stringify(manifest,null,2)+"\n","utf8");manifestPath=sidecar;sidecarWritten=true}catch{}
@@ -902,12 +902,15 @@ const { startRuntime, stopRuntime, restartRuntime, withRuntimeConfiguration, rec
 await defaultRuntime.loadRuntimeState();
 
 function validateProfile(body) {
-  const p = body?.profile || {};
+  // Labels of earlier releases (CoD4x 21.4/21.5, FPS Promod 3.00/3.02) are migrated, not refused.
+  const p = { ...(body?.profile || {}) };
+  if (p.cod4x !== undefined) p.cod4x = normalizeCod4xVersion(p.cod4x);
+  if (p.fps !== undefined) p.fps = normalizeFpsPromodVersion(p.fps);
   if (!policyState.security.allowedCod4xVersions.includes(p.cod4x)) throw new Error("Unsupported CoD4x version");
-  if (!["2.85", "2.86", "3.00", "3.02", "custom"].includes(p.fps)) throw new Error("Unsupported FPS Promod version");
+  if (![...FPS_PROMOD_VERSIONS, "custom"].includes(p.fps)) throw new Error("Unsupported FPS Promod version");
   if (!["none", "fpschallenge", "cod4x", "ruscod"].includes(p.anticheat || "none")) throw new Error("Unsupported anti-cheat provider");
   if (!["native", "b3", "raid"].includes(p.adminIntegration || "native")) throw new Error("Unsupported admin integration");
-  if (p.fpsacVersion && p.fpsacVersion !== "9.2.0") throw new Error("Unsupported FPSAC version");
+  if (p.fpsacVersion && p.fpsacVersion !== FPSAC_VERSION) throw new Error("Unsupported FPSAC version");
   if (!policyState.security.targets.includes(String(p.target || "server"))) throw new Error("Unsupported client/server target");
   const relative = normalizeSafeRelativePath(p.path);
   const target = assertSafeChildPath(INSTALL_ROOT, relative);
@@ -1202,8 +1205,8 @@ app.get("/api/fpschallenge/anticheat/catalog", async (_req, res) => {
   const configured = Boolean(process.env.FPSAC_URL);
   res.json({
     ok:true,
-    latest:"9.2.0",
-    versions:[{id:"9.2.0",name:"FPSAC 9.2.0",downloadConfigured:configured}]
+    latest:FPSAC_VERSION,
+    versions:[{id:FPSAC_VERSION,name:`FPSAC ${FPSAC_VERSION}`,downloadConfigured:configured}]
   });
 });
 
@@ -1211,22 +1214,22 @@ app.get("/api/fpschallenge/anticheat/catalog", async (_req, res) => {
 const FPSAC_MAX_BYTES = 128 * 1024 * 1024, FPSAC_TIMEOUT_MS = 120000;
 let fpsacDownloadBusy = false;
 app.get("/api/fpschallenge/anticheat/download/:version", requirePermission("update.execute"), async (req,res) => {
-  if (req.params.version !== "9.2.0") return res.status(404).json({ok:false,error:"Unsupported FPSAC version"});
+  if (req.params.version !== FPSAC_VERSION) return res.status(404).json({ok:false,error:"Unsupported FPSAC version"});
   const url = process.env.FPSAC_URL;
-  if (!url) return res.status(503).json({ok:false,error:"FPSAC 9.2.0 download is not configured on the server"});
+  if (!url) return res.status(503).json({ok:false,error:`FPSAC ${FPSAC_VERSION} download is not configured on the server`});
   // Audit 4.18.31 (W-6, F-4): pinned like every other artifact. The file is downloaded and checked
   // against FPSAC_SHA256 first and only then handed out, always as a download, never as a page.
   const sha256 = String(process.env.FPSAC_SHA256 || "").trim();
-  if (!/^[a-f0-9]{64}$/i.test(sha256)) return res.status(503).json({ok:false,error:"FPSAC 9.2.0 download needs FPSAC_SHA256 (64 hex characters) on the server"});
+  if (!/^[a-f0-9]{64}$/i.test(sha256)) return res.status(503).json({ok:false,error:`FPSAC ${FPSAC_VERSION} download needs FPSAC_SHA256 (64 hex characters) on the server`});
   if (fpsacDownloadBusy) return res.status(429).json({ok:false,code:"FPSAC_DOWNLOAD_BUSY",error:"An FPSAC download is already running"});
   fpsacDownloadBusy = true;
   let directory = null;
   try {
     directory = await fs.mkdtemp(path.join(os.tmpdir(), "cod4x-fpsac-"));
-    const file = path.join(directory, "fpsac-9.2.0.zip");
+    const file = path.join(directory, `fpsac-${FPSAC_VERSION}.zip`);
     await downloadTo(allowedArtifact({url}), file, { maxBytes: FPSAC_MAX_BYTES, timeoutMs: FPSAC_TIMEOUT_MS });
     await verifyArtifact(file, {sha256});
-    res.status(200).set({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="fpsac-9.2.0.zip"',"X-Content-Type-Options":"nosniff"});
+    res.status(200).set({"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="fpsac-${FPSAC_VERSION}.zip"`,"X-Content-Type-Options":"nosniff"});
     await pipeline((await import("node:fs")).createReadStream(file),res);
   } catch(e) {
     if (!res.headersSent) res.status(400).json({ok:false,error:e.message});
@@ -1277,7 +1280,7 @@ app.get("/api/installer/health", (_req, res) => {
 // ─── 4.10.8 Security Hardening ───────────────────────────────────────────────
 app.get("/api/security/status", requirePermission("diagnostics.read"), async (req, res) => {
   try {
-    const cod4x = String(req.query.cod4x || "21.5");
+    const cod4x = normalizeCod4xVersion(req.query.cod4x || DEFAULT_COD4X_VERSION);
     const targetType = String(req.query.target || "server");
     const relative = normalizeSafeRelativePath(req.query.path || "./server");
     const target = assertSafeChildPath(INSTALL_ROOT, relative);
@@ -1375,7 +1378,7 @@ function normalizePolicy(raw) {
   const audit = src.audit && typeof src.audit === "object" ? src.audit : {};
   const security = src.security && typeof src.security === "object" ? src.security : {};
   const allowed = Array.isArray(security.allowedCod4xVersions)
-    ? security.allowedCod4xVersions.filter(v => SECURITY_COD4X_VERSIONS.includes(String(v)))
+    ? [...new Set(security.allowedCod4xVersions.map(normalizeCod4xVersion))].filter(v => SECURITY_COD4X_VERSIONS.includes(v))
     : DEFAULT_POLICY.security.allowedCod4xVersions;
   const targets = Array.isArray(security.targets)
     ? security.targets.filter(v => SECURITY_TARGETS.includes(String(v)))
@@ -1833,9 +1836,9 @@ app.get("/api/diagnostics", requirePermission("diagnostics.read"), async (req, r
   const checks = [];
   const add = (id, label, status, detail) => checks.push({ id, label, status, detail });
   const supportedCod4x = SECURITY_COD4X_VERSIONS;
-  const supportedFps = ["2.85", "2.86", "3.00", "3.02", "custom"];
-  const cod4x = String(req.query.cod4x || "21.5");
-  const fps = String(req.query.fps || "2.85");
+  const supportedFps = [...FPS_PROMOD_VERSIONS, "custom"];
+  const cod4x = normalizeCod4xVersion(req.query.cod4x || DEFAULT_COD4X_VERSION);
+  const fps = normalizeFpsPromodVersion(req.query.fps || DEFAULT_FPS_PROMOD_VERSION);
   const mod = String(req.query.mod || "");
   const rconHost = String(req.query.rconHost || "127.0.0.1").trim();
   const rconPort = Number(req.query.rconPort || 28960);
@@ -2021,7 +2024,7 @@ app.get("/api/runtime/search",requirePermission("diagnostics.read"),async(_req,r
 // like saving them does.
 // The page always sends its fields; a value equal to the stored one is no choice of its own.
 const preflightChoosesPath=query=>choosesOtherPath(query.path,defaultRuntime.state.target||"./server")||choosesOtherPath(query.executablePath,defaultRuntime.state.executablePath)||choosesOtherPath(query.baseGamePath,defaultRuntime.state.baseGamePath);
-app.get("/api/runtime/preflight",requirePermission("diagnostics.read",{quietAllowed:true}),async(req,res)=>{if(preflightChoosesPath(req.query)&&!hasPermission(req.auth?.role,"server.code")){audit("warn","rbac.permission.checked",{username:req.auth?.username,role:req.auth?.role,permission:"server.code",allowed:false});return res.status(403).json({ok:false,error:"Permission denied",permission:"server.code",role:req.auth?.role});}try{const requested=normalizeRuntimePath(req.query.path||defaultRuntime.state.target||"./server"),platform=normalizeServerPlatform(req.query.platform||defaultRuntime.state.platform||"windows"),cod4x=String(req.query.cod4x||defaultRuntime.state.cod4x||"21.5"),requestedExecutable=String(req.query.executablePath||defaultRuntime.state.executablePath||"").trim(),baseGame=await inspectBaseGame(selectRuntimeBaseGamePath(req.query.baseGamePath,defaultRuntime.state)),resolved=await resolveServerTarget(requested);
+app.get("/api/runtime/preflight",requirePermission("diagnostics.read",{quietAllowed:true}),async(req,res)=>{if(preflightChoosesPath(req.query)&&!hasPermission(req.auth?.role,"server.code")){audit("warn","rbac.permission.checked",{username:req.auth?.username,role:req.auth?.role,permission:"server.code",allowed:false});return res.status(403).json({ok:false,error:"Permission denied",permission:"server.code",role:req.auth?.role});}try{const requested=normalizeRuntimePath(req.query.path||defaultRuntime.state.target||"./server"),platform=normalizeServerPlatform(req.query.platform||defaultRuntime.state.platform||"windows"),cod4x=normalizeCod4xVersion(req.query.cod4x||defaultRuntime.state.cod4x||DEFAULT_COD4X_VERSION),requestedExecutable=String(req.query.executablePath||defaultRuntime.state.executablePath||"").trim(),baseGame=await inspectBaseGame(selectRuntimeBaseGamePath(req.query.baseGamePath,defaultRuntime.state)),resolved=await resolveServerTarget(requested);
   // A missing or unusable core is a state the page polls for, not a failed request: answering 400 here
   // logged a browser console error every 2.5 s while no core was installed. Bad input (platform, path) stays 400.
   let executablePath=null,core;
@@ -2034,7 +2037,7 @@ const RUNTIME_RECORD_FIELDS=["target","platform","resolvedTarget","runtimeRoot",
 // required=false: the change never reached the disk (its own write failed), so the file still holds the
 // old record and a failing write here leaves nothing to recover.
 async function restoreDefaultRuntimeRecord(record,{required=true}={}){if(!record||typeof record!=="object")throw Object.assign(new Error("RESTORE_POINT_INVALID"),{code:"RESTORE_POINT_INVALID"});for(const field of RUNTIME_RECORD_FIELDS)defaultRuntime.state[field]=record[field]??null;try{await persistRuntimeState();}catch(error){if(required)throw error;}}
-app.post("/api/runtime/config",requirePermission("server.code"),async(req,res)=>{const correlationId=crypto.randomUUID();try{await withRuntimeConfiguration(async()=>{const requested=normalizeRuntimePath(req.body?.path||defaultRuntime.state.target||"./server"),platform=normalizeServerPlatform(req.body?.platform||defaultRuntime.state.platform||"windows"),cod4x=String(req.body?.cod4x||defaultRuntime.state.cod4x||"21.5"),executablePath=normalizeRuntimeExecutablePath(req.body?.executablePath||defaultRuntime.state.executablePath||"",platform);if(!policyState.security.allowedCod4xVersions.includes(cod4x))throw new Error(`Unsupported CoD4x version: ${cod4x}`);if(!(await pathExists(executablePath)))throw new Error(`${serverCoreDefinition(platform).executable} was not found at the selected server core path.`);const baseGame=await inspectBaseGame(selectRuntimeBaseGamePath(req.body?.baseGamePath,defaultRuntime.state));if(!baseGame.valid){const err=new Error(baseGame.reasons.map(item=>item.message).join("; "));err.code="BASEGAME_INVALID";throw err;}// Block 21: the core change of the standard server runs through a restore point of its runtime record.
+app.post("/api/runtime/config",requirePermission("server.code"),async(req,res)=>{const correlationId=crypto.randomUUID();try{await withRuntimeConfiguration(async()=>{const requested=normalizeRuntimePath(req.body?.path||defaultRuntime.state.target||"./server"),platform=normalizeServerPlatform(req.body?.platform||defaultRuntime.state.platform||"windows"),cod4x=normalizeCod4xVersion(req.body?.cod4x||defaultRuntime.state.cod4x||DEFAULT_COD4X_VERSION),executablePath=normalizeRuntimeExecutablePath(req.body?.executablePath||defaultRuntime.state.executablePath||"",platform);if(!policyState.security.allowedCod4xVersions.includes(cod4x))throw new Error(`Unsupported CoD4x version: ${cod4x}`);if(!(await pathExists(executablePath)))throw new Error(`${serverCoreDefinition(platform).executable} was not found at the selected server core path.`);const baseGame=await inspectBaseGame(selectRuntimeBaseGamePath(req.body?.baseGamePath,defaultRuntime.state));if(!baseGame.valid){const err=new Error(baseGame.reasons.map(item=>item.message).join("; "));err.code="BASEGAME_INVALID";throw err;}// Block 21: the core change of the standard server runs through a restore point of its runtime record.
 let persisted=false;const{restorePointId}=await guardedChange({store:restorePoints,subject:DEFAULT_RUNTIME_SUBJECT,action:"core.change",actor:req.auth?.username||null,audit,
 capture:async()=>({data:{record:structuredClone(defaultRuntime.state)},parts:["record"]}),
 change:async()=>{defaultRuntime.state.baseGamePath=baseGame.baseGamePath;defaultRuntime.state.target=requested;defaultRuntime.state.platform=platform;defaultRuntime.state.resolvedTarget=null;defaultRuntime.state.runtimeRoot=null;defaultRuntime.state.executablePath=executablePath;defaultRuntime.state.executable=serverCoreDefinition(platform).executable;defaultRuntime.state.cod4x=cod4x;defaultRuntime.state.updatedAt=new Date().toISOString();await persistRuntimeState();persisted=true;},
@@ -2042,8 +2045,8 @@ verify:async()=>{if(!(await pathExists(defaultRuntime.state.executablePath))||!p
 rollback:async point=>{await restoreDefaultRuntimeRecord(point.manifest.data.record,{required:persisted});}});
 runtimeEvent("runtime.configuration.saved",{correlationId,target:requested,platform,cod4x,executablePath,executable:defaultRuntime.state.executable,restorePointId});res.json({ok:true,correlationId,runtime:defaultRuntime.state,restorePointId});});}catch(err){audit("warn","runtime.configuration.blocked",{correlationId,error:err.message});res.status(400).json({ok:false,correlationId,error:err.message});}});
 app.get("/api/runtime/status",requirePermission("diagnostics.read",{quietAllowed:true}),async(_req,res)=>{try{await reconcileRuntimeState();res.json({ok:true,runtime:defaultRuntime.state,hostPlatform:process.platform,supportedServerPlatforms:Object.keys(SERVER_CORE_DEFINITIONS),nativeExecutable:defaultRuntime.state.executable,candidateRoots:runtimeCandidateRoots()});}catch(err){res.status(500).json({ok:false,error:err.message});}});
-app.post("/api/runtime/adopt",requirePermission("server.code"),async(req,res)=>{const correlationId=crypto.randomUUID();try{await withRuntimeConfiguration(async()=>{const requested=normalizeRuntimePath(req.body?.path||defaultRuntime.state.target||"./server"),platform=normalizeServerPlatform(req.body?.platform||defaultRuntime.state.platform||"windows"),cod4x=String(req.body?.cod4x||defaultRuntime.state.cod4x||"21.5"),resolved=await resolveServerTarget(requested),executablePath=await resolveRuntimeExecutable({target:resolved.target,executablePath:req.body?.executablePath||defaultRuntime.state.executablePath||"",platform}),result=await adoptExistingRuntimeExecutable({executablePath,cod4x,fpsPromod:req.body?.fpsPromod||"custom",platform});defaultRuntime.state.target=requested;defaultRuntime.state.platform=platform;defaultRuntime.state.resolvedTarget=resolved.target;defaultRuntime.state.runtimeRoot=resolved.root;defaultRuntime.state.executablePath=executablePath;defaultRuntime.state.executable=serverCoreDefinition(platform).executable;defaultRuntime.state.cod4x=cod4x;defaultRuntime.state.updatedAt=new Date().toISOString();await persistRuntimeState();const core=await verifiedRuntimeCoreStatus(executablePath,cod4x,platform);audit("info","runtime.core.adopted",{correlationId,target:resolved.target,executablePath,cod4x,sha256:result.manifest.executableSha256,verification:"operator-adopted"});res.status(201).json({ok:true,correlationId,requested,resolvedTarget:resolved.target,runtimeRoot:resolved.root,executablePath,core,runtime:defaultRuntime.state});});}catch(err){audit("warn","runtime.core.adoption.blocked",{correlationId,error:err.message});res.status(400).json({ok:false,correlationId,error:err.message});}});
-app.post("/api/runtime/start",requirePermission("server.manage"),requireCodeWhen(runtimeBringsCode),refuseDefaultRuntimeRecovery,async(req,res)=>{const correlationId=crypto.randomUUID();try{const runtime=await startRuntime({relative:req.body?.path||defaultRuntime.state.target||"./server",executablePath:req.body?.executablePath||defaultRuntime.state.executablePath||"",baseGamePath:req.body?.baseGamePath||"",expectedCod4x:String(req.body?.cod4x||defaultRuntime.state.cod4x||"21.5"),args:req.body?.args||[],platform:req.body?.platform||defaultRuntime.state.platform||"windows"});audit("info","runtime.started",{correlationId,pid:runtime.pid,target:runtime.target,executablePath:runtime.executablePath,cod4x:runtime.cod4x});res.status(201).json({ok:true,correlationId,runtime});}catch(err){audit("warn","runtime.start.blocked",{correlationId,error:err.message,code:err.code||"RUNTIME_START_FAILED",runtimeTarget:err.runtimeTarget||null});res.status(400).json({ok:false,error:err.message,correlationId,runtime:defaultRuntime.state});}});
+app.post("/api/runtime/adopt",requirePermission("server.code"),async(req,res)=>{const correlationId=crypto.randomUUID();try{await withRuntimeConfiguration(async()=>{const requested=normalizeRuntimePath(req.body?.path||defaultRuntime.state.target||"./server"),platform=normalizeServerPlatform(req.body?.platform||defaultRuntime.state.platform||"windows"),cod4x=normalizeCod4xVersion(req.body?.cod4x||defaultRuntime.state.cod4x||DEFAULT_COD4X_VERSION),resolved=await resolveServerTarget(requested),executablePath=await resolveRuntimeExecutable({target:resolved.target,executablePath:req.body?.executablePath||defaultRuntime.state.executablePath||"",platform}),result=await adoptExistingRuntimeExecutable({executablePath,cod4x,fpsPromod:req.body?.fpsPromod||"custom",platform});defaultRuntime.state.target=requested;defaultRuntime.state.platform=platform;defaultRuntime.state.resolvedTarget=resolved.target;defaultRuntime.state.runtimeRoot=resolved.root;defaultRuntime.state.executablePath=executablePath;defaultRuntime.state.executable=serverCoreDefinition(platform).executable;defaultRuntime.state.cod4x=cod4x;defaultRuntime.state.updatedAt=new Date().toISOString();await persistRuntimeState();const core=await verifiedRuntimeCoreStatus(executablePath,cod4x,platform);audit("info","runtime.core.adopted",{correlationId,target:resolved.target,executablePath,cod4x,sha256:result.manifest.executableSha256,verification:"operator-adopted"});res.status(201).json({ok:true,correlationId,requested,resolvedTarget:resolved.target,runtimeRoot:resolved.root,executablePath,core,runtime:defaultRuntime.state});});}catch(err){audit("warn","runtime.core.adoption.blocked",{correlationId,error:err.message});res.status(400).json({ok:false,correlationId,error:err.message});}});
+app.post("/api/runtime/start",requirePermission("server.manage"),requireCodeWhen(runtimeBringsCode),refuseDefaultRuntimeRecovery,async(req,res)=>{const correlationId=crypto.randomUUID();try{const runtime=await startRuntime({relative:req.body?.path||defaultRuntime.state.target||"./server",executablePath:req.body?.executablePath||defaultRuntime.state.executablePath||"",baseGamePath:req.body?.baseGamePath||"",expectedCod4x:normalizeCod4xVersion(req.body?.cod4x||defaultRuntime.state.cod4x||DEFAULT_COD4X_VERSION),args:req.body?.args||[],platform:req.body?.platform||defaultRuntime.state.platform||"windows"});audit("info","runtime.started",{correlationId,pid:runtime.pid,target:runtime.target,executablePath:runtime.executablePath,cod4x:runtime.cod4x});res.status(201).json({ok:true,correlationId,runtime});}catch(err){audit("warn","runtime.start.blocked",{correlationId,error:err.message,code:err.code||"RUNTIME_START_FAILED",runtimeTarget:err.runtimeTarget||null});res.status(400).json({ok:false,error:err.message,correlationId,runtime:defaultRuntime.state});}});
 
 app.post("/api/runtime/stop", requirePermission("server.manage"), async (_req, res) => {
   const correlationId = crypto.randomUUID();
@@ -2064,7 +2067,7 @@ app.post("/api/runtime/restart", requirePermission("server.manage"), requireCode
       relative: req.body?.path || defaultRuntime.state.target || "./server",
       executablePath: req.body?.executablePath || defaultRuntime.state.executablePath || "",
       baseGamePath: req.body?.baseGamePath || "",
-      expectedCod4x: String(req.body?.cod4x || defaultRuntime.state.cod4x || "21.5"),
+      expectedCod4x: normalizeCod4xVersion(req.body?.cod4x || defaultRuntime.state.cod4x || DEFAULT_COD4X_VERSION),
       args: req.body?.args || [],
       platform: req.body?.platform || defaultRuntime.state.platform || "windows",
     });
@@ -2085,7 +2088,7 @@ app.post("/api/server/start", requirePermission("server.manage"), requireCodeWhe
       relative: req.body?.path || defaultRuntime.state.target || "./server",
       executablePath: req.body?.executablePath || defaultRuntime.state.executablePath || "",
       baseGamePath: req.body?.baseGamePath || "",
-      expectedCod4x: String(req.body?.cod4x || defaultRuntime.state.cod4x || "21.5"),
+      expectedCod4x: normalizeCod4xVersion(req.body?.cod4x || defaultRuntime.state.cod4x || DEFAULT_COD4X_VERSION),
       args: req.body?.args || [],
       platform: req.body?.platform || defaultRuntime.state.platform || "windows",
     });
