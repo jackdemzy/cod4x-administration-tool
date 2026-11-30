@@ -160,30 +160,40 @@ export function fuseFindings(wire) {
   return RELEASE_FUSES.filter(([, index, on]) => wire[index] !== (on ? 49 : 48)).map(([name, index, on]) => `${name} should be ${on ? 'on' : 'off'} (wire ${wire[index] ?? 'missing'})`);
 }
 
-// Block 24 (4.18.32), task A3: CycloneDX SBOM of the production dependencies, written by
-// `npm sbom --sbom-format cyclonedx --omit dev --package-lock-only` next to the artifacts. One file per
-// platform: npm stamps a timestamp and serial number, so the two builds never produce the same bytes.
-// npm runs through node itself (no shell on Windows): npm_execpath under `npm run`, otherwise the npm
-// that ships next to this Node (Windows: <node dir>\node_modules\npm; Linux: <prefix>/lib/node_modules/npm).
-export function findNpmCli(env = process.env, execPath = process.execPath) {
-  return [
-    env.npm_execpath,
-    path.join(path.dirname(execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    path.join(path.dirname(execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  ].find(candidate => candidate && /npm-cli\.js$/.test(candidate) && fs.existsSync(candidate)) || null;
-}
-
+// Block 24 (4.18.32), task A3: CycloneDX SBOM of the production dependencies. npm 10.9 drops packages
+// from `npm sbom --omit dev` (23 of 84 for 4.18.31, among them the direct dependency tar), so the
+// complete SBOM (`npm sbom --sbom-format cyclonedx --package-lock-only`) is filtered here by the lock
+// file: a component stays when its lock entry (property cdx:npm:package:path) is not marked dev.
+// One file per platform: npm stamps a timestamp and serial number, so two builds never match.
 export const SBOM_FILE = platform => `sbom-${platform}.cdx.json`;
+
+const lockPath = component => component?.properties?.find(({ name }) => name === 'cdx:npm:package:path')?.value;
+const productionLockPaths = lock => Object.entries(lock.packages || {}).filter(([key]) => key.startsWith('node_modules/') || key.includes('/node_modules/')).filter(([, entry]) => !entry.dev && !entry.link).map(([key]) => key);
+
+export function productionSbom(sbom, lock) {
+  const keep = new Set(productionLockPaths(lock));
+  const components = (sbom.components || []).filter(component => keep.has(lockPath(component)));
+  const refs = new Set([sbom.metadata?.component?.['bom-ref'], ...components.map(component => component['bom-ref'])]);
+  const dependencies = (sbom.dependencies || []).filter(({ ref }) => refs.has(ref)).map(entry => ({ ...entry, dependsOn: (entry.dependsOn || []).filter(ref => refs.has(ref)) }));
+  return { ...sbom, components, dependencies };
+}
 
 export function sbomFindings(sbom, pkg, lock) {
   if (!sbom || sbom.bomFormat !== 'CycloneDX') return ['not a CycloneDX document'];
-  const listed = new Map((Array.isArray(sbom.components) ? sbom.components : []).map(({ name, version }) => [name, version]));
+  const components = Array.isArray(sbom.components) ? sbom.components : [];
+  const byPath = new Map(components.map(component => [lockPath(component), component]));
+  const listed = new Map(components.map(({ name, version }) => [name, version]));
   const findings = [];
   for (const name of Object.keys(pkg.dependencies || {})) {
     const locked = lock.packages?.[`node_modules/${name}`]?.version;
     if (!listed.has(name)) findings.push(`missing ${name}`);
     else if (listed.get(name) !== locked) findings.push(`${name} is ${listed.get(name)}, lock file has ${locked}`);
   }
-  for (const name of listed.keys()) if (lock.packages?.[`node_modules/${name}`]?.dev) findings.push(`dev package ${name}`);
+  const direct = new Set(Object.keys(pkg.dependencies || {}).map(name => `node_modules/${name}`));
+  for (const key of productionLockPaths(lock)) if (!direct.has(key) && !byPath.has(key)) findings.push(`missing ${key}`);
+  for (const component of components) {
+    const entry = lock.packages?.[lockPath(component)] ?? lock.packages?.[`node_modules/${component.name}`];
+    if (entry?.dev) findings.push(`dev package ${component.name}`);
+  }
   return findings;
 }

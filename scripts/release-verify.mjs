@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { PLATFORMS, SBOM_FILE, WINDOWS_APP_EXE, asarPolicy, authenticodeOfFile, checkSums, findNpmCli, formatSums, fuseFindings, manifest, matchArtifacts, sbomFindings, sha256File, unpackedDir } from './release-lib.mjs';
+import { PLATFORMS, SBOM_FILE, WINDOWS_APP_EXE, asarPolicy, authenticodeOfFile, checkSums, findNpmCli, formatSums, fuseFindings, manifest, matchArtifacts, productionSbom, sbomFindings, sha256File, unpackedDir } from './release-lib.mjs';
 
 // Block 23 (4.18.30): artifact verification of a release build.
 //   node scripts/release-verify.mjs --platform win|linux [--dir dist-installer]
@@ -76,11 +76,12 @@ console.log(`PASS Electron fuses of ${path.basename(appExe)} (RunAsNode, NODE_OP
 // Block 24 (4.18.32), task A3: CycloneDX SBOM of the production dependencies from the lock file.
 const npmCli = findNpmCli();
 if (!npmCli) fail('npm-cli.js not found next to this Node.js');
-const sbomRun = spawnSync(process.execPath, [npmCli, 'sbom', '--sbom-format', 'cyclonedx', '--omit', 'dev', '--package-lock-only'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, shell: false });
+const sbomRun = spawnSync(process.execPath, [npmCli, 'sbom', '--sbom-format', 'cyclonedx', '--package-lock-only'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, shell: false });
 if (sbomRun.status !== 0) fail(`npm sbom failed: ${(sbomRun.stderr || sbomRun.error?.message || '').trim().slice(0, 500)}`);
+const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
 let sbom;
-try { sbom = JSON.parse(sbomRun.stdout); } catch { fail('npm sbom did not print JSON'); }
-const sbomProblems = sbomFindings(sbom, pkg, JSON.parse(fs.readFileSync('package-lock.json', 'utf8')));
+try { sbom = productionSbom(JSON.parse(sbomRun.stdout), lock); } catch { fail('npm sbom did not print a CycloneDX JSON document'); }
+const sbomProblems = sbomFindings(sbom, pkg, lock);
 if (sbomProblems.length) fail(`SBOM: ${sbomProblems.join('; ')}`);
 fs.writeFileSync(path.join(dir, SBOM_FILE(platform)), `${JSON.stringify(sbom, null, 2)}\n`);
 console.log(`PASS SBOM ${SBOM_FILE(platform)} (CycloneDX ${sbom.specVersion}, ${sbom.components.length} production components)`);
