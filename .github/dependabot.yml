@@ -5,3 +5,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # npm: security updates are on in the repository settings; version updates come in one grouped
+  # weekly PR so the lock file is reviewed and tested as a whole.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
