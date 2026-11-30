@@ -16,11 +16,11 @@
   "dependencies": {
     "adm-zip": "^0.6.1",
     "express": "^5.3.0",
-    "express-rate-limit": "8.7.1",
+    "express-rate-limit": "8.7.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ssh2": "^1.17.0",
-    "tar": "^7.4.3"
+    "tar": "^7.5.24"
   },
   "version": "4.18.31",
   "license": "AGPL-3.0-or-later",
@@ -29,11 +29,11 @@
   },
   "devDependencies": {
     "@electron/fuses": "^1.8.0",
-    "@vitejs/plugin-react": "~6.1.2",
-    "electron": "~45.2.3",
+    "@vitejs/plugin-react": "~6.3.0",
+    "electron": "~45.5.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
-    "vite": "^8.3.5"
+    "vite": "^8.4.0"
   },
   "build": {
     "appId": "eu.cod4x.control",
