@@ -262,13 +262,11 @@ nach jeder Phase erneut.
   behoben, bevor ein PR als fertig gilt.
 - Funde im Produktcode: erst roter Test als Beleg, dann kleinster Fix, dann Regressionstest.
 
-## Offene Entscheidungen (für Rafiki)
+## Entscheidungen (Rafiki, 2026-11-30 21:43 UTC)
 
-1. **Eine Version 4.18.32 für alles** (meine Wahl) oder je Phase eine eigene Patch-Version.
-2. **Native Läufe:** Rafiki arbeitet die Checkliste selbst ab (bisheriger Weg) oder ein
-   Remote-Control-Lauf auf Rafikis PC führt die skriptbaren Teile aus (PC muss dabei an bleiben).
-3. **Neue Dev-Pakete `axe-core` und `playwright-core`** für Phase H in Ordnung (meine Wahl: ja;
-   alles andere nutzt Eingebautes von Node/npm/GitHub).
+1. **Eine Version 4.18.32 für den ganzen Block**; Versionssprung, Changelog und Preflight 4.18.32 nur in Phase I.
+2. **Native Läufe per Remote Control auf Rafikis PC** (Windows und WSL); der PC muss während der Läufe an bleiben. Was kein Skript prüfen kann (NVDA, Handy, echter Client), bleibt manuell bei Rafiki.
+3. **Neue Dev-Pakete `axe-core` und `playwright-core`** für Phase H freigegeben; nicht im ausgelieferten Paket (asar-Policy prüft das).
 
 ## Dem Umsetzer überlassen
 

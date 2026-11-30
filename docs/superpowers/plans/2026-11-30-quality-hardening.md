@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Start erst, wenn PR #82, #83 und #84 gemergt oder geschlossen sind; diese PRs nicht anfassen.
-- Zielversion 4.18.32 (eine Version für den ganzen Block, falls Rafiki nicht anders entscheidet).
+- Zielversion 4.18.32, eine Version für den ganzen Block (Entscheidung Rafiki 2026-11-30).
 - Code, Logs, Commits, Gate-Ausgaben auf Englisch; Doku-Texte für Rafiki auf Deutsch wie bisher.
 - Tests als Nicht-Root mit `umask 022`; zwischendurch nur betroffene Testdateien; Preflight und volle Suite einmal in Phase I.
 - Keine Prüfung lockern, überspringen oder in Quarantäne setzen; jedes neue Gate braucht einen roten Beleg.
@@ -299,7 +299,7 @@ Ziele und Invarianten (je ein `test()`; Startwerte aus den bestehenden Tests der
 
 ### Task J2: Ergebnisse eintragen
 
-- [ ] **Step 1:** Rafiki arbeitet die Liste ab (oder Remote-Control-Lauf auf Rafikis PC für die skriptbaren Teile, je nach Entscheidung 2 der Spec).
+- [ ] **Step 1:** Remote-Control-Lauf auf Rafikis PC (Entscheidung 2 der Spec) für alle skriptbaren Abschnitte unter Windows und WSL, nur gegen Kopien der Daten; die manuellen Punkte (NVDA, Handy, echter Client) arbeitet Rafiki selbst ab.
 - [ ] **Step 2:** Ergebnisse in `DEVELOPMENT_STATUS.md`, `BUILD_INFO.json`, `CHANGELOG-4.18.32.md`; FAIL-Ausgaben werden zu Issues.
 - [ ] **Step 3:** Commit `docs: native results for 4.18.32`.
 
