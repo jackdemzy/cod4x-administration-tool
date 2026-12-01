@@ -28,6 +28,14 @@ const step = async (name, action) => {
   try { await action(); await backend.assertAlive(name); checks.push([name, true, ""]); console.log(`PASS ${name}`); }
   catch (error) { checks.push([name, false, error.message]); console.log(`FAIL ${name}: ${error.message.slice(0, 600)}`); throw error; }
 };
+// A pid can be reused: only a process that runs this core with this server's port is killed.
+const isOurCore = async (pid, port) => {
+  try {
+    const [exe, real, cmdline] = await Promise.all([fs.readlink(`/proc/${pid}/exe`), fs.realpath(core), fs.readFile(`/proc/${pid}/cmdline`, "utf8")]);
+    const args = cmdline.split("\0");
+    return exe === real && args.some((arg, i) => arg === "net_port" && args[i + 1] === String(port));
+  } catch { return false; }
+};
 const coreAnswers = port => answers(port, 30000);
 // A real start waits for the core to confirm the launch file and can take longer than the default 10 s.
 const START = { timeoutMs: 60_000 };
@@ -54,7 +62,9 @@ try {
     for (const server of servers) {
       const pid = (await request(`/api/instances/${server.id}`).catch(() => null))?.json?.instance?.runtime?.pid;
       await request(`/api/instances/${server.id}/stop`, {}, "POST", { timeoutMs: 30_000 }).catch(() => {});
-      if (Number.isInteger(pid) && pid > 0) { try { process.kill(pid, 0); process.kill(pid, "SIGKILL"); console.log(`WARN cleanup: killed leftover core pid ${pid}`); } catch { /* already gone */ } }
+      if (Number.isInteger(pid) && pid > 0 && await isOurCore(pid, server.port)) {
+        try { process.kill(pid, "SIGKILL"); console.log(`WARN cleanup: killed leftover core pid ${pid}`); } catch { /* already gone */ }
+      }
     }
   });
   if (process.env.COD4X_E2E_MASTER_TOKEN) await step("Master token stored", async () => {
