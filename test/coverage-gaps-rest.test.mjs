@@ -155,7 +155,8 @@ test('vault: a vault file that is not JSON or not UTF-8 is VAULT_INVALID', async
   await vault.initialize(Buffer.from('secret'), password);
   await fs.writeFile(path.join(dir, 'vault.json'), 'not json', { mode: 0o600 });
   await assert.rejects(vault.snapshot(), { code: 'VAULT_INVALID' });
-  await fs.writeFile(path.join(dir, 'vault.json'), Buffer.from([0x7b, 0xff, 0x7d]), { mode: 0o600 });
+  // valid JSON apart from one byte that is not UTF-8: only the fatal decoder refuses it
+  await fs.writeFile(path.join(dir, 'vault.json'), Buffer.concat([Buffer.from('{"a":"'), Buffer.from([0xff]), Buffer.from('"}')]), { mode: 0o600 });
   await assert.rejects(vault.unlock(password), { code: 'VAULT_INVALID' });
 });
 
@@ -205,7 +206,7 @@ test('vault: changing the passphrase refuses a locked vault, the same passphrase
   await assert.rejects(vault.changePassphrase(password, password, sha), { code: 'VAULT_PASSPHRASE_UNCHANGED' });
   await assert.rejects(vault.changePassphrase(password, 42, sha), { code: 'VAULT_PASSPHRASE_UNCHANGED' });
   await assert.rejects(vault.changePassphrase(password, 'A new disposable passphrase!', 'stale'), { code: 'VAULT_CONFLICT' });
-  await assert.rejects(vault.changePassphrase('Wrong disposable passphrase!!', 'A new disposable passphrase!', sha));
+  await assert.rejects(vault.changePassphrase('Wrong disposable passphrase!!', 'A new disposable passphrase!', sha), { code: 'VAULT_UNLOCK_FAILED' });
   assert.equal(vault.locked, false);
   vault.lock();
   await assert.rejects(vault.changePassphrase(password, 'A new disposable passphrase!', sha), { code: 'VAULT_LOCKED' });
@@ -220,6 +221,8 @@ test('vault: a directory named like a backup survives the passphrase change; the
   const result = await vault.changePassphrase(password, 'A new disposable passphrase!', changed.sha256);
   assert.equal(result.backupsRemoved, 2, 'the update backup and the copy made before the change');
   assert.ok((await fs.stat(odd)).isDirectory());
+  assert.deepEqual((await fs.readdir(dir)).filter(name => name.startsWith('backup-')), [path.basename(odd)]);
+  assert.equal(await fs.readFile(path.join(dir, 'unrelated.txt'), 'utf8'), 'x');
 });
 
 test('vault: pruning keeps the newest backups and ignores directories with a backup name', async t => {
@@ -227,18 +230,40 @@ test('vault: pruning keeps the newest backups and ignores directories with a bac
   const odd = path.join(dir, 'backup-22222222-2222-4222-8222-222222222222.json');
   await fs.mkdir(odd);
   let sha = (await vault.snapshot()).sha256;
-  for (let index = 0; index < VAULT_BACKUP_KEEP + 2; index++) sha = (await vault.update(Buffer.from(`secret-${index}`), sha)).sha256;
+  const ids = [];
+  const start = Date.now() / 1000 - 3600;
+  for (let index = 0; index < VAULT_BACKUP_KEEP + 2; index++) {
+    const result = await vault.update(Buffer.from(`secret-${index}`), sha);
+    sha = result.sha256;
+    ids.push(result.backupId);
+    // distinct times, oldest first (fast updates can share one mtime)
+    await fs.utimes(path.join(dir, `backup-${result.backupId}.json`), start + index, start + index);
+  }
   const files = (await fs.readdir(dir)).filter(name => /^backup-/.test(name) && name !== path.basename(odd));
-  assert.equal(files.length, VAULT_BACKUP_KEEP);
+  // the last update pruned after writing its own backup with the newest time: the two oldest go
+  assert.deepEqual(files.sort(), ids.slice(2).map(id => `backup-${id}.json`).sort());
   assert.ok((await fs.stat(odd)).isDirectory());
 });
 
 test('vault: the idle timer waits while an operation is running', async t => {
-  const { vault, sha } = await readyVault(t, { idleLockMs: 15 });
+  const idle = 80;
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const { vault, sha } = await readyVault(t, { idleLockMs: idle });
+  // hold the update inside its rename until the test lets it go
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const realRename = fs.rename;
+  const spy = mock.method(fs, 'rename', async (from, to) => { await gate; return realRename(from, to); });
+  t.after(() => spy.mock.restore());
+  vault.readUnlocked(); // restarts the idle clock
   const pending = vault.update(Buffer.from('second'), sha);
-  await pending;
-  await new Promise(resolve => setTimeout(resolve, 60));
-  assert.equal(vault.locked, true);
+  await sleep(idle * 3);
+  assert.equal(vault.locked, false, 'a running operation keeps the vault open past the idle time');
+  release();
+  assert.equal((await pending).changed, true);
+  spy.mock.restore();
+  await sleep(idle * 4);
+  assert.equal(vault.locked, true, 'idle after the operation: locked');
 });
 
 test('vault: a stale lock that vanished meanwhile counts as taken over; a different lock is put back', async t => {
