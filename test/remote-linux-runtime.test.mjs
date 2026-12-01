@@ -106,6 +106,26 @@ test('readOutput of a 3 MiB file and of invalid UTF-8 stays bounded and valid te
   await rejects(adapter.readOutput(home, runId, 2 * 1024 * 1024), undefined);
 });
 
+// Phase J: the Linux core writes everything to stderr, so stdout stays empty; ssh2 refuses a read into an
+// empty buffer ("offset is out of bounds"), which made every remote log request fail with EINVAL.
+test('readOutput of an empty stdout over SFTP returns an empty string', { skip }, async t => {
+  const { adapter, loopback } = await fixture(t);
+  const home = loopback.path('empty');
+  await fs.mkdir(`${home}/logs`, { recursive: true, mode: 0o700 });
+  await fs.chmod(home, 0o700);
+  const runId = crypto.randomUUID();
+  const { stdoutFile, stderrFile } = await adapter.prepareRemoteOutput(home, runId);
+  await fs.writeFile(stdoutFile, '', { mode: 0o600 });
+  await fs.writeFile(stderrFile, 'execing server.cfg\n', { mode: 0o600 });
+  const output = await adapter.readOutput(home, runId, 65536);
+  assert.equal(output.stdout, '');
+  assert.equal(output.stdoutTruncated, false);
+  assert.equal(output.stderr, 'execing server.cfg\n');
+  const handle = await adapter.filesystem.open(stdoutFile, 'r');
+  t.after(() => handle.close());
+  assert.equal((await handle.read(Buffer.alloc(0), 0, 0, 0)).bytesRead, 0, 'a read of nothing over SFTP returns nothing');
+});
+
 test('readOutput refuses a hard-linked output file and a symlinked one', { skip }, async t => {
   const { adapter, start, loopback } = await fixture(t);
   const run = await start('a', 28960);

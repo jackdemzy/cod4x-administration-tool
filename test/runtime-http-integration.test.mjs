@@ -387,6 +387,6 @@ test('authenticated runtime/instance APIs persist isolated definitions across ba
     if (closed) await Promise.race([closed, delay(5000).then(() => { throw new Error('Isolated backend did not stop; fixtures retained'); })]);
     // Only the exact directory returned by mkdtemp is removed, after its child has stopped.
     assert.ok(path.dirname(root) === os.tmpdir() && path.basename(root).startsWith('cod4x-runtime-http-'));
-    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

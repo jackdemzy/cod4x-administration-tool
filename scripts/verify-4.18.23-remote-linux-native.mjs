@@ -104,8 +104,8 @@ try {
   const answered = await until(async () => { health = await manager.health(id); return health.getinfo === "OK"; }, 90000);
   check("Health: process ALIVE and getinfo answered on the server", answered && health.process === "ALIVE", JSON.stringify(health));
   let logs = null;
-  const logged = await until(async () => { logs = await manager.logs(id); return (logs.stdout + logs.console).length > 0; }, 30000);
-  check("Logs: output of this run", logged, `${(logs?.stdout || "").length} bytes stdout, ${(logs?.console || "").length} bytes console`);
+  const logged = await until(async () => { logs = await manager.logs(id); return (logs.stdout + logs.stderr + logs.console).length > 0; }, 30000);
+  check("Logs: output of this run", logged, `${(logs?.stdout || "").length} bytes stdout, ${(logs?.stderr || "").length} bytes stderr, ${(logs?.console || "").length} bytes console`);
   // Block 18b: RCON over SSH with the password from the private file; the file is gone, the password is no argument
   check("RCON password provisioned for this run", provisioned.at(-1)?.rcon === true, JSON.stringify(provisioned.at(-1) || null));
   pool = new RemoteSessionPool({ connect: hostId => hostService.connect(hostId) });

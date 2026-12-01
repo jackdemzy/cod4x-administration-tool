@@ -87,6 +87,9 @@ export function createSftpEmulation() {
       call(fileHandle.close(), cb);
     },
     read(handle, buffer, offset, length, position, cb) {
+      // The same argument checks as ssh2's SFTP.read, so an empty buffer fails here as it does on a real host.
+      if (offset >= buffer.length) throw new Error('offset is out of bounds');
+      if (offset + length > buffer.length) throw new Error('length extends beyond buffer');
       if (position === null) throw new Error('null position currently unsupported');
       call(handleOf(handle).read(buffer, offset, length, position), cb, ({ bytesRead }) => [bytesRead, buffer, position]);
     },

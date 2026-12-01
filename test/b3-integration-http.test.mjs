@@ -37,7 +37,7 @@ test('B3 integration API on the real backend', { timeout: 60000 }, async t => {
   let diagnostics = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { diagnostics = (diagnostics + chunk.toString()).slice(-8000); });
   const closed = new Promise(resolve => child.once('close', resolve));
-  t.after(async () => { child.kill(); await closed; await fs.rm(root, { recursive: true, force: true }); });
+  t.after(async () => { child.kill(); await closed; await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const url = `http://127.0.0.1:${port}`;
   let ready = false;
   for (let attempt = 0; attempt < 80 && child.exitCode === null; attempt++) {
