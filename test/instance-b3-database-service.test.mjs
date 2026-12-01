@@ -24,7 +24,7 @@ function scriptedHelper(script) {
   const helper = async (request, options = {}) => {
     if (scriptedHelper.inScope && !scriptedHelper.inScope()) throw new Error('helper called outside a vault scope');
     options.onRequestWritten?.();
-    if (script.hold) await script.hold;
+    if (script.hold) { script.started?.(); await script.hold; }
     calls.push({ op: request.op, statements: request.statements, target: request.target, password: request.password.toString() });
     const next = script[request.op]?.shift();
     if (!next) throw new Error(`unexpected ${request.op}`);
@@ -327,12 +327,14 @@ test('once ready, MySQL stays enabled until the settings are removed; isBusy rep
 });
 
 test('vault scope ends as soon as the request is written, not when the helper finishes', async () => {
-  let release;
+  let release, started;
   const hold = new Promise(resolve => { release = resolve; });
-  await fixture({ hold, probe: [{ tables: complete() }] }, async ({ service, vault }) => {
+  const reached = new Promise(resolve => { started = resolve; });
+  await fixture({ hold, started: () => started(), probe: [{ tables: complete() }] }, async ({ service, vault }) => {
     await service.save('server-a', SETTINGS);
     const running = service.test('server-a');
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await reached; // the helper runs (a fixed delay was too short on a loaded Windows PC)
+    await new Promise(resolve => setImmediate(resolve)); // let the scope close after the written request
     assert.equal(vault.open, 0, 'no vault scope is held while the helper runs');
     release();
     assert.equal((await running).ready, true);
@@ -436,12 +438,13 @@ test('S4: a vault lock right after a successful backup still reports the verifie
 
 // --- Codex review on PR #7 -----------------------------------------------------
 test('C2: a password change during a running test is never overwritten with ready', async () => {
-  let release;
+  let release, started;
   const hold = new Promise(resolve => { release = resolve; });
-  await fixture({ hold, probe: [{ tables: complete() }] }, async ({ service, instance }) => {
+  const reached = new Promise(resolve => { started = resolve; });
+  await fixture({ hold, started: () => started(), probe: [{ tables: complete() }] }, async ({ service, instance }) => {
     await service.save('server-a', SETTINGS);
     const running = service.test('server-a');
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await reached; // the probe runs (a fixed delay was too short on a loaded Windows PC)
     await service.invalidate('server-a'); // b3db changed while the probe runs
     release();
     await running;

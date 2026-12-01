@@ -10,7 +10,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { createRequire } from 'node:module';
 import { openPidfdSignaler } from '../lib/pidfd-signal.mjs';
-import { CredentialVaultStorage, VAULT_BACKUP_KEEP, takeOverStaleLock } from '../lib/credential-vault-storage.mjs';
+import { CredentialVaultStorage, VAULT_BACKUP_KEEP, takeOverStaleLock, renameWithRetry } from '../lib/credential-vault-storage.mjs';
 import { installArtifacts, listArchiveEntries, restoreFilesPoint } from '../lib/archive-install.mjs';
 import { RestorePointStore } from '../lib/restore-points.mjs';
 
@@ -68,7 +68,8 @@ test('pidfd: gone, unsupported and an ended helper before the first line', async
 
 test('pidfd: a helper that answers in pieces is read line by line', async () => {
   const { spawn } = fakeSpawn({ first: 're' });
-  const pending = openPidfdSignaler(4242, { spawn: (...args) => { const child = spawn(...args); setTimeout(() => child.stdout.write('ady\n'), 5); return child; } });
+  // the rest follows the first piece (a fixed timer could overtake it on a busy Windows PC)
+  const pending = openPidfdSignaler(4242, { spawn: (...args) => { const child = spawn(...args); child.stdout.once('data', () => setImmediate(() => child.stdout.write('ady\n'))); return child; } });
   const signaler = await pending;
   assert.equal(signaler.state, 'ready');
   signaler.close();
@@ -423,3 +424,28 @@ for (const [label, run] of [
     assert.equal((await fs.readdir(dir)).filter(name => name.startsWith('backup-')).length, 1);
   });
 }
+
+test('vault: on Windows a briefly held file is renamed after a retry; other errors and other systems fail at once', async () => {
+  const busy = code => Object.assign(new Error(code), { code });
+  const waits = [];
+  const wait = async ms => { waits.push(ms); };
+  let calls = 0;
+  const flaky = async () => { if (++calls < 3) throw busy('EPERM'); return 'moved'; };
+  assert.equal(await renameWithRetry('a', 'b', { platform: 'win32', rename: flaky, wait }), 'moved');
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [25, 50]);
+  for (const code of ['EACCES', 'EBUSY']) {
+    let count = 0;
+    await renameWithRetry('a', 'b', { platform: 'win32', rename: async () => { if (++count < 2) throw busy(code); }, wait });
+    assert.equal(count, 2, code);
+  }
+  let held = 0;
+  await assert.rejects(renameWithRetry('a', 'b', { platform: 'win32', rename: async () => { held++; throw busy('EPERM'); }, wait, attempts: 4 }), { code: 'EPERM' });
+  assert.equal(held, 4, 'gives up after the last attempt');
+  let other = 0;
+  await assert.rejects(renameWithRetry('a', 'b', { platform: 'win32', rename: async () => { other++; throw busy('ENOENT'); }, wait }), { code: 'ENOENT' });
+  assert.equal(other, 1);
+  let linux = 0;
+  await assert.rejects(renameWithRetry('a', 'b', { platform: 'linux', rename: async () => { linux++; throw busy('EPERM'); }, wait }), { code: 'EPERM' });
+  assert.equal(linux, 1);
+});
