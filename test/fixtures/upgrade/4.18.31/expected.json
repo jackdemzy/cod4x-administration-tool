@@ -1,0 +1,33 @@
+{
+  "stand": "4.18.31",
+  "commit": "e6b562b",
+  "note": "last release before the component-version migration (#84)",
+  "root": "/tmp/cod4x-upgrade-4.18.31",
+  "admin": "upgradeAdmin",
+  "instances": [
+    {
+      "id": "upgrade-a",
+      "port": 28960,
+      "savedCoreLabel": "21.4"
+    },
+    {
+      "id": "upgrade-b",
+      "port": 28961,
+      "savedCoreLabel": "21.5"
+    }
+  ],
+  "vaultEntries": [
+    {
+      "instance": "upgrade-a",
+      "kind": "rcon"
+    }
+  ],
+  "restorePoints": 1,
+  "profiles": [
+    "upgrade-profile"
+  ],
+  "runtime": {
+    "savedCod4x": "21.5",
+    "savedFpsPromod": "3.00"
+  }
+}

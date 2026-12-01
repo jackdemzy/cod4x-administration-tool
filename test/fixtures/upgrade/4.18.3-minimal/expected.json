@@ -1,0 +1,22 @@
+{
+  "stand": "4.18.3-minimal",
+  "commit": "c4c4de6",
+  "note": "instances only: no vault, no profile",
+  "root": "/tmp/cod4x-upgrade-4.18.3-minimal",
+  "admin": "upgradeAdmin",
+  "instances": [
+    {
+      "id": "upgrade-a",
+      "port": 28960,
+      "savedCoreLabel": "21.2"
+    },
+    {
+      "id": "upgrade-b",
+      "port": 28961,
+      "savedCoreLabel": "21.2"
+    }
+  ],
+  "vaultEntries": [],
+  "restorePoints": 0,
+  "profiles": []
+}

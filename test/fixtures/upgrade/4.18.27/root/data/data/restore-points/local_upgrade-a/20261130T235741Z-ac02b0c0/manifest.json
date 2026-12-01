@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "subject": "local:upgrade-a",
+  "pointId": "20261130T235741Z-ac02b0c0",
+  "action": "manual",
+  "actor": "upgradeAdmin",
+  "manual": true,
+  "createdAt": "2026-11-30T23:57:41.863Z",
+  "parts": [
+    "b3files",
+    "b3sqlite",
+    "config",
+    "core",
+    "plugins",
+    "record"
+  ],
+  "files": [
+    {
+      "part": "config",
+      "name": "main/server.cfg",
+      "bytes": 131,
+      "sha256": "38b3abb52cbf7f2f706979431de9a3c301956055ab509c18f4c2347c26c01d99"
+    }
+  ],
+  "data": {
+    "record": {
+      "id": "upgrade-a",
+      "name": "upgrade-a",
+      "platform": "linux",
+      "serverCore": {
+        "executablePath": "@@ROOT@@/core/cod4x18_dedrun",
+        "version": "21.2"
+      },
+      "basePath": "@@ROOT@@/game",
+      "homePath": "@@ROOT@@/data/servers/upgrade-a",
+      "savePath": "@@ROOT@@/data/servers/upgrade-a/players",
+      "configPath": "@@ROOT@@/data/servers/upgrade-a/main/server.cfg",
+      "port": 28960,
+      "network": {
+        "scope": "LOOPBACK",
+        "publicAddress": null
+      },
+      "rcon": {
+        "configured": false
+      },
+      "master": {
+        "configured": false
+      },
+      "plugins": [],
+      "b3": {
+        "enabled": false
+      },
+      "b3Integration": {
+        "hideCommands": false,
+        "prefix": "!",
+        "hideLevel": 20
+      },
+      "b3Plugins": [],
+      "b3PluginsRevision": 0,
+      "createdAt": "2026-11-30T23:57:40.637Z"
+    }
+  },
+  "refs": {
+    "core": {
+      "executablePath": "@@ROOT@@/core/cod4x18_dedrun",
+      "version": "21.2",
+      "sha256": "c8b65f93404f1cadbd97d5d9943a605f533bd3695f877450cedf88af2e122caa"
+    }
+  },
+  "totalBytes": 131
+}

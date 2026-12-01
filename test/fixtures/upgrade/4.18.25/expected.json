@@ -1,0 +1,33 @@
+{
+  "stand": "4.18.25",
+  "commit": "fe62ef2",
+  "note": "Docker and remote Linux",
+  "root": "/tmp/cod4x-upgrade-4.18.25",
+  "admin": "upgradeAdmin",
+  "instances": [
+    {
+      "id": "upgrade-a",
+      "port": 28960,
+      "savedCoreLabel": "21.2"
+    },
+    {
+      "id": "upgrade-b",
+      "port": 28961,
+      "savedCoreLabel": "21.2"
+    }
+  ],
+  "vaultEntries": [
+    {
+      "instance": "upgrade-a",
+      "kind": "rcon"
+    }
+  ],
+  "restorePoints": 0,
+  "profiles": [
+    "upgrade-profile"
+  ],
+  "runtime": {
+    "savedCod4x": "21.2",
+    "savedFpsPromod": "custom"
+  }
+}

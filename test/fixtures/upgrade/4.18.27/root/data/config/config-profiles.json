@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "active": null,
+  "profiles": [
+    {
+      "name": "upgrade-profile",
+      "config": {
+        "sv_hostname": "Upgrade fixture",
+        "sv_maxclients": 18
+      }
+    }
+  ]
+}

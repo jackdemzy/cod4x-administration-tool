@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "status": "STOPPED",
+  "target": "@@ROOT@@/legacy-home",
+  "resolvedTarget": "@@ROOT@@/legacy-home",
+  "runtimeRoot": "@@ROOT@@",
+  "workingDirectory": null,
+  "filesystemBasePath": null,
+  "baseGamePath": null,
+  "filesystemHomePath": null,
+  "executablePath": "@@ROOT@@/core/cod4x18_dedrun",
+  "cod4x": "21.2",
+  "platform": "linux",
+  "executable": "cod4x18_dedrun",
+  "pid": null,
+  "startedAt": null,
+  "stoppedAt": null,
+  "exitCode": null,
+  "lastError": "",
+  "output": {
+    "stdout": "",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false
+  },
+  "updatedAt": "2026-11-30T23:57:32.832Z",
+  "history": [],
+  "persistenceError": null
+}

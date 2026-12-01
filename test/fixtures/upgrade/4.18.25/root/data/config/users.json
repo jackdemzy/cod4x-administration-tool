@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "users": [
+    {
+      "version": 1,
+      "username": "upgradeAdmin",
+      "role": "admin",
+      "passwordHash": "scrypt$ee3862349ac97f44003bce91e200c698$60c9820a0dbaad51e711d90258defc54dd1d22cdebd535ff91d98d31650be0ae66d8ab1d8297d33ce9fe42f8ef014e529a968e7be06b574a3aa9f0efdb4eec34$N16384r8p1",
+      "disabled": false,
+      "createdAt": "2026-11-30T23:57:37.964Z",
+      "updatedAt": "2026-11-30T23:57:37.964Z",
+      "remoteAccess": false,
+      "remoteActions": false,
+      "totp": null,
+      "recovery": []
+    }
+  ]
+}

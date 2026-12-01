@@ -1,0 +1,33 @@
+{
+  "stand": "4.18.27",
+  "commit": "8925ecb",
+  "note": "restore points",
+  "root": "/tmp/cod4x-upgrade-4.18.27",
+  "admin": "upgradeAdmin",
+  "instances": [
+    {
+      "id": "upgrade-a",
+      "port": 28960,
+      "savedCoreLabel": "21.2"
+    },
+    {
+      "id": "upgrade-b",
+      "port": 28961,
+      "savedCoreLabel": "21.2"
+    }
+  ],
+  "vaultEntries": [
+    {
+      "instance": "upgrade-a",
+      "kind": "rcon"
+    }
+  ],
+  "restorePoints": 1,
+  "profiles": [
+    "upgrade-profile"
+  ],
+  "runtime": {
+    "savedCod4x": "21.2",
+    "savedFpsPromod": "custom"
+  }
+}
