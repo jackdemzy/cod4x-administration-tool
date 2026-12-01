@@ -334,6 +334,7 @@ test('vault scope ends as soon as the request is written, not when the helper fi
     await service.save('server-a', SETTINGS);
     const running = service.test('server-a');
     await reached; // the helper runs (a fixed delay was too short on a loaded Windows PC)
+    await new Promise(resolve => setImmediate(resolve)); // let the scope close after the written request
     assert.equal(vault.open, 0, 'no vault scope is held while the helper runs');
     release();
     assert.equal((await running).ready, true);
