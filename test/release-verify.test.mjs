@@ -132,6 +132,10 @@ test('phase F: cspFindings requires the restrictive directives', async () => {
   const late = desktop.replace(metaTag, '').replace('</head>', `${metaTag}</head>`);
   assert.match(desktopCspFindings(late).join(), /before any script/);
   assert.match(desktopCspFindings(desktop.replace(metaTag, metaTag + metaTag)).join(), /the only one/);
+  // Codex findings: a commented-out tag, and a second header call that would override the policy.
+  assert.match(desktopCspFindings(desktop.replace(metaTag, `<!--${metaTag}-->`)).join(), /HTML comment/);
+  assert.match(remoteCspFindings({ html: remotePage.replace('<body>', '<body><!-- x -->'), gatewaySource }).join(), /HTML comment/);
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: `${gatewaySource}\nres.setHeader('Content-Security-Policy', 'default-src *');` }).join(), /more than once/);
   assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace("script-src 'self'", "script-src\\x20'self'") }).join(), /escape sequence/);
 });
 

@@ -196,6 +196,8 @@ export function remoteCspFindings({ html, gatewaySource }) {
   else if (literal[1].includes('\\')) findings.push('remote CSP: escape sequence in REMOTE_CSP');
   else findings.push(...cspFindings(literal[1], { name: 'remote CSP' }));
   if (!/res\.setHeader\('Content-Security-Policy', REMOTE_CSP\)/.test(gatewaySource || '')) findings.push('remote CSP: the gateway does not send REMOTE_CSP');
+  // Any other mention of the header could set or override it, so that one call must be the only one.
+  else if ((gatewaySource.match(/content-security-policy/gi) || []).length !== 1) findings.push('remote CSP: the gateway names Content-Security-Policy more than once');
   findings.push(...inlineScriptFindings(html, 'remote page'));
   return findings;
 }
@@ -206,6 +208,7 @@ export function desktopCspFindings(html) {
   // A meta policy counts only inside <head> and only for what follows it, so it must be in the head
   // before any script or stylesheet, and there must be exactly one.
   const text = typeof html === 'string' ? html : '';
+  if (text.includes('<!--')) return inlineScriptFindings(html, 'desktop page');
   const metas = [...text.matchAll(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"\s*\/?>/gi)];
   const headStart = text.search(/<head\b[^>]*>/i), headEnd = text.search(/<\/head\s*>/i);
   const firstResource = text.slice(Math.max(headStart, 0)).search(/<(?:script|link)\b/i);
@@ -223,6 +226,9 @@ export function desktopCspFindings(html) {
 // script-src 'self' blocks inline scripts and handlers anyway; a built page that has one is broken.
 function inlineScriptFindings(html, name) {
   if (typeof html !== 'string' || !/<html/i.test(html)) return [`${name}: no HTML`];
+  // The checks read raw markup; a built page has no comments, so one (which could hide or fake a
+  // tag) is a finding rather than something to strip.
+  if (html.includes('<!--')) return [`${name}: HTML comment in the built page`];
   // Looks at start tags only (no removal of script bodies): a <script> start tag without src, or any
   // start tag with an on* attribute. Attribute values are read whole, so text such as title="on x=1"
   // inside a value is not taken for a handler.
