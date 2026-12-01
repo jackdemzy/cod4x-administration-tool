@@ -52,6 +52,18 @@ export function InstanceConfigEditor({ instance, request, de }) {
     if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
     return data.configuration;
   }
+  // Phase J desktop run: the activation line kept "STOPPED – changed since last start" after the server had
+  // started again. When the run changes, refresh only the activation, so edits in progress stay as they are.
+  const runKey = `${instance.runtime?.runId || ''}:${instance.runtime?.status || ''}`;
+  const loaded = Boolean(configuration);
+  useEffect(() => {
+    if (!loaded || operation.current) return undefined;
+    let cancelled = false;
+    call().then(current => {
+      if (!cancelled && mounted.current) setConfiguration(previous => previous ? { ...previous, activation: current.activation } : previous);
+    }).catch(() => { /* the next manual load shows the error */ });
+    return () => { cancelled = true; };
+  }, [runKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   async function action(kind) {
     if (operation.current) return;
     operation.current = true; setBusy(true); setError(''); setMessage('');

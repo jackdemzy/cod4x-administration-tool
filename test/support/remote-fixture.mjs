@@ -15,7 +15,7 @@ export const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest(
 export async function createRemoteFixture(t, { ignoreTerm = false, timing = {}, backups = true, managerOptions = {}, buildCore = buildFakeCore } = {}) {
   const loopback = await createLoopbackServer();
   const local = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-fixture-'));
-  t.after(async () => { await loopback.cleanup(); await fs.rm(local, { recursive: true, force: true }); });
+  t.after(async () => { await loopback.cleanup(); await fs.rm(local, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   await fs.mkdir(loopback.path('game', 'main'), { recursive: true }); await fs.mkdir(loopback.path('game', 'zone'), { recursive: true });
   await fs.writeFile(loopback.path('game', 'main', 'pak0.iwd'), 'iwd'); await fs.writeFile(loopback.path('game', 'zone', 'common.ff'), 'ff');
   await fs.mkdir(loopback.path('servers'));

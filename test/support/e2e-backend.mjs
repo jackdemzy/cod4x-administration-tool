@@ -31,7 +31,7 @@ export const FIXED_ROOT_MARKER = '.cod4x-upgrade-root';
 export async function claimFixedRoot(root) {
   const entries = await fs.readdir(root).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
   if (entries?.length && !entries.includes(FIXED_ROOT_MARKER)) throw new Error(`${root} exists and is not an upgrade fixture root; refusing to delete it`);
-  if (entries) await fs.rm(root, { recursive: true, force: true });
+  if (entries) await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   // Not recursive: a folder that reappears in between fails instead of being used.
   await fs.mkdir(root, { mode: 0o700 });
   await fs.writeFile(path.join(root, FIXED_ROOT_MARKER), 'Created by the COD4X CONTROL upgrade tests; safe to delete.\n', { mode: 0o600 });
@@ -87,7 +87,7 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
   if (seeded) {
     // seeded.into: a real data folder (Phase J upgrade check) is the data root itself, so it goes below root/data.
     try { seededFiles = (await materializeSeed(seeded.from, seeded.into ? path.join(root, seeded.into) : root, '', seeded.rewriteFrom ? { from: seeded.rewriteFrom, to: seeded.into ? path.join(root, seeded.into) : root } : null)).map(file => seeded.into ? path.join(seeded.into, file) : file); seededHashes = await hashTree(root); }
-    catch (error) { await fs.rm(root, { recursive: true, force: true }); throw error; }
+    catch (error) { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); throw error; }
   }
   const port = await freeTcpPort();
   const url = `http://127.0.0.1:${port}`;
@@ -163,7 +163,7 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
       try { process.kill(-pid, 'SIGKILL'); } catch {}
       try { process.kill(pid, 'SIGKILL'); } catch {}
     }
-    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   await start();

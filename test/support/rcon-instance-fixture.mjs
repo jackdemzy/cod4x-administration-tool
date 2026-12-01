@@ -72,10 +72,12 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
         child.server = server; servers.push(server);
         child.on('exit', () => { child.gone = true; void server.close(); });
         await fs.mkdir(path.join(home, 'main'), { recursive: true });
-        await fs.appendFile(path.join(home, 'main', 'qconsole.log'), `----- Server Initialization -----\n${plugins.map((name, i) => `Plugin ${name} loaded successfully. Server is currently running ${i + 1} plugins.\n`).join('')}Server: mp_backlot\nRcon from 127.0.0.1: status\n`);
+        // printExecing 'qconsole': like the Windows core, the console only reaches qconsole.log (Phase J desktop run).
+        const logged = printExecing === 'qconsole' ? execs.map(name => `execing ${name}\n`).join('') : '';
+        await fs.appendFile(path.join(home, 'main', 'qconsole.log'), `${logged}----- Server Initialization -----\n${plugins.map((name, i) => `Plugin ${name} loaded successfully. Server is currently running ${i + 1} plugins.\n`).join('')}Server: mp_backlot\nRcon from 127.0.0.1: status\n`);
         child.emit('spawn');
         // printExecing: true prints on stdout, 'stderr' like the native Linux core 21.2, false not at all.
-        const execing = printExecing ? execs.map(name => `execing ${name}\n`).join('') : '';
+        const execing = printExecing && printExecing !== 'qconsole' ? execs.map(name => `execing ${name}\n`).join('') : '';
         child.stdout.emit('data', Buffer.from(`CoD4X fake core ${instance.id} ready\n${printExecing === 'stderr' ? '' : execing}`));
         if (printExecing === 'stderr') child.stderr.emit('data', Buffer.from(execing));
       }, error => child.emit('error', error));
@@ -109,7 +111,7 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
     for (const pending of manager.runtimes.values()) await (await pending).persistRuntimeState().catch(() => {});
     await Promise.all(servers.map(server => server.close()));
     credentialService.lock();
-    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
   return { root, store, manager, credentialService, rconService, masterService, setMaster, children, auditEvents, runtimeEvents, create, setRcon, cleanup };
 }
