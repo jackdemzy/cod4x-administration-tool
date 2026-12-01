@@ -80,5 +80,5 @@ All fixed:
 - The empty Tools filter button was a real bug: a doubled comma in the Dvar catalogue left a hole in the list, which showed up as a nameless filter for an undefined subsystem. Fixed in the catalogue.
 - Sidebar text colour raised to the muted text colour (5.86:1). The Dvar and RCON lists are focusable regions with a name; the map-rotation arrows and remove button name the map they act on.
 - Focus ring: one rule `:focus-visible` with 2 px for every focusable element (before: 1 px, only buttons, inputs and selects, and switched off by the inline `outline: none` of the inputs).
-- Inline dialogs (host key check, B3 kick) take the focus when they open, close on Escape and give the focus back (`lib/use-dialog-focus.mjs`).
-- Error boxes have `role="alert"`; the Server Config summary sits in a polite live region and each wrong field is marked at the field.
+- Inline dialogs (host key check, B3 kick) take the focus when they open, close on Escape and give the focus back (`lib/use-dialog-focus.mjs`); when the opener is gone (the key was pinned) the focus stays in the section the dialog was in.
+- Error boxes have `role="alert"`; the Server Config summary sits in a polite live region and each wrong field (including the custom mod path) is marked at the field.

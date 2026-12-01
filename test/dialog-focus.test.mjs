@@ -6,6 +6,7 @@ import { attachDialogFocus } from '../lib/use-dialog-focus.mjs';
 function fakeDom() {
   const doc = { activeElement: null };
   const element = (name, extra = {}) => ({ name, isConnected: true, disabled: false, ownerDocument: doc, listeners: new Map(), focus() { doc.activeElement = this; },
+    parentElement: null, tabIndex: -1, attributes: {}, hasAttribute(key) { return key in this.attributes; }, setAttribute(key, value) { this.attributes[key] = value; },
     addEventListener(type, fn) { this.listeners.set(type, fn); }, removeEventListener(type, fn) { if (this.listeners.get(type) === fn) this.listeners.delete(type); }, ...extra });
   return { doc, element };
 }
@@ -27,14 +28,27 @@ test('dialog focus: takes the focus, closes on Escape only, gives the focus back
   assert.equal(doc.activeElement, opener, 'focus back on the opener');
 });
 
-test('dialog focus: no focus return to a removed or disabled opener', () => {
+test('dialog focus: a removed or disabled opener hands the focus to the section the dialog was in', () => {
   for (const state of [{ isConnected: false }, { disabled: true }]) {
     const { doc, element } = fakeDom();
-    const opener = element('opener'), dialog = element('dialog');
+    const section = element('section'), opener = element('opener'), dialog = element('dialog', { parentElement: section });
     opener.focus();
     const detach = attachDialogFocus(dialog, () => {});
     Object.assign(opener, state);
+    dialog.isConnected = false;
     detach();
-    assert.equal(doc.activeElement, dialog, JSON.stringify(state));
+    assert.equal(doc.activeElement, section, JSON.stringify(state));
+    assert.equal(section.attributes.tabindex, '-1', 'made programmatically focusable');
   }
+});
+
+test('dialog focus: a removed section moves the focus further up', () => {
+  const { doc, element } = fakeDom();
+  const page = element('page'), card = element('card', { parentElement: page, isConnected: false });
+  const opener = element('opener'), dialog = element('dialog', { parentElement: card });
+  opener.focus();
+  const detach = attachDialogFocus(dialog, () => {});
+  opener.isConnected = false;
+  detach();
+  assert.equal(doc.activeElement, page);
 });

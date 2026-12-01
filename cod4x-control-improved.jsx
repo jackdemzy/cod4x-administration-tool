@@ -725,7 +725,8 @@ function ConfigBuilder({t,lang}) {
   for (const [key,label,max] of [["sv_hostname","Hostname",128],["sv_password",lang==="de"?"Server-Passwort":"Server password",128],["g_log","g_log",128]]) {
     const err=cfgTextError(cfg[key],label,max,lang==="de"); if(err) fail(key,err);
   }
-  const fsErr=fsGameError(effectiveMod,lang==="de"); if(fsErr) errors.push(fsErr);
+  // A bad fs_game can only come from the custom-mod field (presets and Bot Warfare are fixed names).
+  const fsErr=fsGameError(effectiveMod,lang==="de"); if(fsErr) fail("customMod",fsErr);
 
   const generated = errors.length ? "// CFG-Erzeugung blockiert — Eingaben korrigieren.\n// " + errors.join("\n// ") : `// server.cfg — COD4X CONTROL
 // ${new Date().toLocaleDateString(lang==="de"?"de-DE":"en-US")}
@@ -805,7 +806,7 @@ set g_log "${cfg.g_log}"
             {MODS.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </Field>
-        <Field label={t.customMod} help="Beispiel: mods/pml220_custom">
+        <Field label={t.customMod} help="Beispiel: mods/pml220_custom" error={fieldError.customMod}>
           <input style={inputStyle} value={customMod} onChange={e=>{setCustomMod(e.target.value);setModPreset("");setBotEnabled(false);}} placeholder="mods/my_mod"/>
         </Field>
         <Field label={t.anticheatProvider || "Anti-Cheat"}>

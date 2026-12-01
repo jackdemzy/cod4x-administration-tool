@@ -189,4 +189,9 @@ test('phase H: a wrong value marks its field and names the error at the field', 
   assert.match(await page.locator('[aria-live="polite"]').first().innerText(), /sv_maxclients: 1–64/, 'summary sits in a live region');
   await clients.fill('18');
   assert.equal(await clients.getAttribute('aria-invalid'), null, 'fixed value clears the mark');
+  const customMod = page.getByLabel('Custom mod path', { exact: true });
+  await customMod.fill('../outside');
+  assert.equal(await customMod.getAttribute('aria-invalid'), 'true', 'a bad custom mod path marks its field');
+  await customMod.fill('');
+  assert.equal(await customMod.getAttribute('aria-invalid'), null);
 });
