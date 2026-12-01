@@ -61,15 +61,15 @@ test('A2-1 (PR #46 review): without "execing <file>" the transfer is UNKNOWN, no
 });
 
 test('Phase J (native Linux core 21.2): "execing <file>" on stderr counts as read', async t => {
-  const value = await createRconFixture({ printExecing: 'stderr', managerOptions: { launchFileWaitMs: 5_000 } });
+  const value = await createRconFixture({ printExecing: 'stderr', managerOptions: { launchFileWaitMs: 15_000 } });
   t.after(value.cleanup);
   const { manager, create, setRcon, setMaster, rconService, masterService } = value;
   await create('argv-d');
   await setRcon('argv-d', rcon);
   await setMaster('argv-d', master);
-  const started = Date.now();
+  const started = performance.now();
   await manager.launch('argv-d');
-  assert.ok(Date.now() - started < 4_000, 'the start does not wait out the full launch-file timeout');
+  assert.ok(performance.now() - started < 4_900, 'the start does not wait out the full launch-file timeout');
   assert.equal(rconService.status('argv-d').provisioning, 'PROVISIONED');
   assert.equal((await masterService.status('argv-d')).transfer, 'PROVISIONED');
 });

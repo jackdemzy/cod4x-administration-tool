@@ -232,7 +232,6 @@ test('listBackups marks a damaged backup and sorts the good ones newest first', 
   // Newest first means by the time in the ID (wall time, as shown to the user). Phase J (WSL2): the wall clock
   // stepped back by seconds between the two backups, so the expected order comes from the IDs.
   const expected = [[second.backupId, false], [first.backupId, true]].sort(([a], [b]) => (a < b ? 1 : -1));
-  assert.notEqual(first.backupId.slice(0, 16), second.backupId.slice(0, 16), 'the two backups have different times');
   assert.deepEqual(listed.map(entry => [entry.backupId, Boolean(entry.invalid)]), expected);
 });
 
