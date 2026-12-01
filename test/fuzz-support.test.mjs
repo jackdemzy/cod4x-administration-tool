@@ -44,6 +44,8 @@ test('a change to a built-in prototype fails the run and is undone', () => {
   assert.equal(Object.prototype.polluted, undefined);
   assert.throws(() => fuzzProperty('overwrite', [fc.constant('x')], () => { Array.prototype.includes = () => true; }, { numRuns: 1 }), /changed: includes/);
   assert.equal(Array.prototype.includes, original);
+  assert.throws(() => fuzzProperty('read-only', [fc.constant('x')], () => { Object.defineProperty(Array.prototype, 'includes', { writable: false }); }, { numRuns: 1 }), /changed: includes/);
+  assert.equal(Object.getOwnPropertyDescriptor(Array.prototype, 'includes').writable, true);
   const marker = Symbol('marker');
   assert.throws(() => fuzzProperty('symbol', [fc.constant('x')], () => { Object.prototype[marker] = 1; }, { numRuns: 1 }), /changed/);
   assert.equal(Object.prototype[marker], undefined);
