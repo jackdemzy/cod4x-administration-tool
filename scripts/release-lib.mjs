@@ -164,13 +164,20 @@ export function fuseFindings(wire) {
 // scripts to the app itself and forbid plugins, framing by others and base-URL changes.
 export function cspFindings(csp, { name = 'CSP', frameAncestors = true } = {}) {
   if (typeof csp !== 'string' || !csp.trim()) return [`${name}: no policy`];
-  const directives = new Map(csp.split(';').map(part => part.trim().split(/\s+/)).filter(parts => parts[0]).map(([key, ...values]) => [key.toLowerCase(), values]));
+  // Keywords are case-insensitive and only the first of a repeated directive counts (CSP3), so
+  // values are lower-cased, repeats are a finding, and script-src is an allow-list.
+  const directives = new Map();
   const findings = [];
+  for (const [key, ...values] of csp.split(';').map(part => part.trim().split(/\s+/)).filter(parts => parts[0])) {
+    const directive = key.toLowerCase();
+    if (directives.has(directive)) findings.push(`${name}: ${directive} appears twice`);
+    else directives.set(directive, values.map(value => value.toLowerCase()));
+  }
   const fallback = directives.get('default-src');
   const scripts = directives.get('script-src') || fallback;
-  if (!fallback || !fallback.every(value => value === "'self'" || value === "'none'")) findings.push(`${name}: default-src must be 'self' or 'none'`);
+  if (!fallback || !fallback.length || !fallback.every(value => value === "'self'" || value === "'none'")) findings.push(`${name}: default-src must be 'self' or 'none'`);
   if (!scripts) findings.push(`${name}: no script-src`);
-  else for (const bad of ["'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", '*', 'data:', 'blob:', 'http:', 'https:']) if (scripts.includes(bad)) findings.push(`${name}: script-src allows ${bad}`);
+  else for (const value of scripts) if (value !== "'self'" && value !== "'none'") findings.push(`${name}: script-src allows ${value}`);
   if (directives.get('object-src')?.join(' ') !== "'none'") findings.push(`${name}: object-src must be 'none'`);
   if (directives.get('base-uri')?.join(' ') !== "'none'") findings.push(`${name}: base-uri must be 'none'`);
   if (frameAncestors && directives.get('frame-ancestors')?.join(' ') !== "'none'") findings.push(`${name}: frame-ancestors must be 'none'`);

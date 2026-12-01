@@ -110,6 +110,12 @@ test('phase F: cspFindings requires the restrictive directives', () => {
     if (finding) assert.match(findings, finding, policy); else assert.equal(findings, '', 'script-src falls back to default-src');
   }
   assert.deepEqual(cspFindings(good.replace("; frame-ancestors 'none'", ''), { frameAncestors: false }), []);
+  // Review finding: keywords are case-insensitive, hosts are not an allowed script source, and a
+  // repeated directive keeps its first value in the browser.
+  assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'self' 'UNSAFE-INLINE'")).join(), /script-src allows 'unsafe-inline'/);
+  assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'self' https://evil.example")).join(), /script-src allows https:\/\/evil\.example/);
+  assert.deepEqual(cspFindings(good.replace("script-src 'self'", "SCRIPT-SRC 'SELF'")), []);
+  assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'unsafe-inline'; script-src 'self'")).join(), /script-src appears twice.*script-src allows 'unsafe-inline'/);
   assert.match(desktopCspFindings(remotePage).join(), /no meta policy/);
 });
 
