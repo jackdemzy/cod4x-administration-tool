@@ -43,14 +43,25 @@ export function hostileText(seeds, { maxLength = 2048, hugeLength = 70_000 } = {
 
 // Snapshot of the built-in prototypes: every own key (strings and symbols) and its descriptor.
 const PROTOTYPES = [Object.prototype, Array.prototype, String.prototype, Function.prototype];
-const snapshot = () => PROTOTYPES.map(proto => new Map(Reflect.ownKeys(proto).map(key => [key, Object.getOwnPropertyDescriptor(proto, key)])));
 // Value, accessors and all three flags: a check that only makes a built-in read-only is a change too.
 const FIELDS = ['value', 'get', 'set', 'writable', 'enumerable', 'configurable'];
-// The restore must not depend on the prototypes it repairs (a check may delete
-// Object.prototype.hasOwnProperty or Array.prototype.push), so it uses intrinsics captured
-// here and plain loops with index writes.
-const { defineProperty, getOwnPropertyDescriptor, hasOwn } = Object;
+// The restore must not depend on anything a check can change (it may delete
+// Object.prototype.hasOwnProperty, Array.prototype.push or Array.prototype[Symbol.iterator], or
+// add Object.prototype.get). So it uses intrinsics captured here, index loops, no iterators or
+// destructuring, and null-prototype records that inherit nothing.
+const { defineProperty, getOwnPropertyDescriptor, hasOwn, setPrototypeOf } = Object;
 const { ownKeys, deleteProperty } = Reflect;
+const bare = value => setPrototypeOf(value, null);
+
+function snapshot() {
+  const saved = [];
+  for (let index = 0; index < PROTOTYPES.length; index++) {
+    const proto = PROTOTYPES[index], keys = ownKeys(proto), descriptors = bare({});
+    for (let i = 0; i < keys.length; i++) descriptors[keys[i]] = bare(getOwnPropertyDescriptor(proto, keys[i]));
+    saved[index] = bare({ keys, descriptors });
+  }
+  return saved;
+}
 function sameDescriptor(a, b) {
   for (let i = 0; i < FIELDS.length; i++) if (a[FIELDS[i]] !== b[FIELDS[i]]) return false;
   return true;
@@ -65,14 +76,14 @@ function put(proto, key, descriptor, changed) {
 function restorePrototypes(before) {
   const changed = [];
   for (let index = 0; index < PROTOTYPES.length; index++) {
-    const proto = PROTOTYPES[index], saved = before[index], keys = ownKeys(proto);
+    const proto = PROTOTYPES[index], { keys: savedKeys, descriptors } = before[index], keys = ownKeys(proto);
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i];
-      if (!saved.has(key)) changed[changed.length] = deleteProperty(proto, key) ? String(key) : `${String(key)} (not restorable)`;
-      else if (!sameDescriptor(saved.get(key), getOwnPropertyDescriptor(proto, key))) put(proto, key, saved.get(key), changed);
+      if (!hasOwn(descriptors, key)) changed[changed.length] = deleteProperty(proto, key) ? String(key) : `${String(key)} (not restorable)`;
+      else if (!sameDescriptor(descriptors[key], bare(getOwnPropertyDescriptor(proto, key)))) put(proto, key, descriptors[key], changed);
     }
     // A deleted built-in is missing from the loop above: put it back from the snapshot.
-    for (const [key, descriptor] of saved) if (!hasOwn(proto, key)) put(proto, key, descriptor, changed);
+    for (let i = 0; i < savedKeys.length; i++) if (!hasOwn(proto, savedKeys[i])) put(proto, savedKeys[i], descriptors[savedKeys[i]], changed);
   }
   return changed;
 }

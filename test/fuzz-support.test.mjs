@@ -51,6 +51,12 @@ test('a change to a built-in prototype fails the run and is undone', () => {
   assert.throws(() => fuzzProperty('delete helpers', [fc.constant('x')], () => { delete Object.prototype.hasOwnProperty; delete Array.prototype.push; }, { numRuns: 1 }), /changed: .*hasOwnProperty/);
   assert.equal(Object.prototype.hasOwnProperty, ownCheck);
   assert.equal(Array.prototype.push, push);
+  const iterator = Array.prototype[Symbol.iterator];
+  assert.throws(() => fuzzProperty('delete iterator', [fc.constant('x')], () => { delete Array.prototype[Symbol.iterator]; }, { numRuns: 1 }), /changed: Symbol\(Symbol\.iterator\)/);
+  assert.equal(Array.prototype[Symbol.iterator], iterator);
+  assert.throws(() => fuzzProperty('descriptor field', [fc.constant('x')], () => { Object.defineProperty(Array.prototype, 'includes', { writable: false }); Object.prototype.get = () => 1; }, { numRuns: 1 }), /changed: .*includes/);
+  assert.equal(Object.prototype.get, undefined);
+  assert.equal(Object.getOwnPropertyDescriptor(Array.prototype, 'includes').writable, true);
   const marker = Symbol('marker');
   assert.throws(() => fuzzProperty('symbol', [fc.constant('x')], () => { Object.prototype[marker] = 1; }, { numRuns: 1 }), /changed/);
   assert.equal(Object.prototype[marker], undefined);
