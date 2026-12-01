@@ -5,21 +5,38 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { e2eBackend, hashTree } from './support/e2e-backend.mjs';
+import { fileURLToPath } from 'node:url';
+import { e2eBackend, hashTree, claimFixedRoot, FIXED_ROOT_MARKER } from './support/e2e-backend.mjs';
+import os from 'node:os';
 import { openVault } from '../lib/credential-vault-codec.mjs';
 import { STANDS, UPGRADE_ADMIN, VAULT_PASSPHRASE, RCON_PASSWORD, upgradeRoot } from '../scripts/make-upgrade-fixtures.mjs';
 import { normalizeCod4xVersion, normalizeFpsPromodVersion } from '../lib/component-versions.mjs';
 
-const FIXTURES = new URL('./fixtures/upgrade/', import.meta.url);
+const FIXTURES = fileURLToPath(new URL('./fixtures/upgrade/', import.meta.url));
 const skip = process.platform !== 'linux' && 'the fixtures are Linux instances with Linux paths';
 
 // Files a start or a login rewrites by design: the audit trail, the session store, monitor samples.
 const VOLATILE = /^data\/(config\/(audit\/|sessions\.json$|auth-sessions\.json$)|monitor\/)/;
 
+test('a fixed upgrade root never replaces a folder it did not create', async t => {
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-upgrade-claim-'));
+  t.after(() => fs.rm(parent, { recursive: true, force: true }));
+  const root = path.join(parent, 'root');
+  await fs.mkdir(root);
+  await fs.writeFile(path.join(root, 'keep.txt'), 'user data');
+  await assert.rejects(claimFixedRoot(root), /not an upgrade fixture root/);
+  assert.equal(await fs.readFile(path.join(root, 'keep.txt'), 'utf8'), 'user data');
+  await fs.rm(path.join(root, 'keep.txt'));
+  await claimFixedRoot(root); // empty: taken
+  await fs.writeFile(path.join(root, 'old.txt'), 'leftover');
+  await claimFixedRoot(root); // marked: replaced
+  assert.deepEqual(await fs.readdir(root), [FIXED_ROOT_MARKER]);
+});
+
 for (const stand of STANDS) {
   test(`upgrade from ${stand.name} (${stand.note})`, { skip }, async t => {
-    const from = path.join(FIXTURES.pathname, stand.name, 'root');
-    const expected = JSON.parse(await fs.readFile(path.join(FIXTURES.pathname, stand.name, 'expected.json'), 'utf8'));
+    const from = path.join(FIXTURES, stand.name, 'root');
+    const expected = JSON.parse(await fs.readFile(path.join(FIXTURES, stand.name, 'expected.json'), 'utf8'));
     const backend = await e2eBackend(t, { seeded: { from, root: upgradeRoot(stand.name), credentials: UPGRADE_ADMIN, vaultPassphrase: stand.minimal ? null : VAULT_PASSPHRASE } });
     const { request, root } = backend;
     const coreBefore = crypto.createHash('sha256').update(await fs.readFile(path.join(from, 'core', 'cod4x18_dedrun'))).digest('hex');

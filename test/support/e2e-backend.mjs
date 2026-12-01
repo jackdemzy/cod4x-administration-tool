@@ -25,6 +25,19 @@ const freeTcpPort = async () => {
 // Text files carry @@ROOT@@ for the absolute root of the release that wrote them; JSON files get
 // the path JSON-escaped (Windows backslashes). Returns the relative paths of all copied files.
 export const ROOT_PLACEHOLDER = '@@ROOT@@';
+// Fixed roots (/tmp/cod4x-upgrade-<stand>) carry this marker. An existing folder there is only
+// replaced when it is empty or carries the marker, so a path collision never deletes other data.
+export const FIXED_ROOT_MARKER = '.cod4x-upgrade-root';
+export async function claimFixedRoot(root) {
+  const entries = await fs.readdir(root).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+  if (entries?.length && !entries.includes(FIXED_ROOT_MARKER)) throw new Error(`${root} exists and is not an upgrade fixture root; refusing to delete it`);
+  if (entries) await fs.rm(root, { recursive: true, force: true });
+  // Not recursive: a folder that reappears in between fails instead of being used.
+  await fs.mkdir(root, { mode: 0o700 });
+  await fs.writeFile(path.join(root, FIXED_ROOT_MARKER), 'Created by the COD4X CONTROL upgrade tests; safe to delete.\n', { mode: 0o600 });
+  return fs.realpath(root);
+}
+
 // SHA-256 of every file below `root`, keyed by its relative path with '/' separators.
 export async function hashTree(root, relative = '') {
   const out = new Map();
@@ -62,11 +75,8 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
   let root;
   if (seeded?.root) {
     // A fixed root (the upgrade stands need the path their vault entries are bound to): one run
-    // per stand at a time. A leftover root is replaced; the mkdir is not recursive, so a folder
-    // that reappears in between fails the test instead of being used.
-    await fs.rm(seeded.root, { recursive: true, force: true });
-    await fs.mkdir(seeded.root, { mode: 0o700 });
-    root = await fs.realpath(seeded.root);
+    // per stand at a time.
+    root = await claimFixedRoot(seeded.root);
   } else {
     root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), prefix)));
   }

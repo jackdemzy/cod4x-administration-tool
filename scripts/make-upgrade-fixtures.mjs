@@ -19,6 +19,7 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { claimFixedRoot, FIXED_ROOT_MARKER } from '../test/support/e2e-backend.mjs';
 
 const run = promisify(execFile);
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -128,7 +129,7 @@ async function fill(backend, root, stand) {
 // Copies every file below `from`, replacing the absolute temp root with the placeholder in
 // text files. Logs carry no state to migrate. alerts.json holds a freshly generated Web Push
 // (VAPID) private key; it stays out so no key material is committed (the backend makes a new one).
-const SKIP_FILES = new Set(['alerts.json']);
+const SKIP_FILES = new Set(['alerts.json', FIXED_ROOT_MARKER]);
 async function copyTree(from, to, root) {
   await fs.mkdir(to, { recursive: true });
   for (const entry of await fs.readdir(from, { withFileTypes: true })) {
@@ -147,8 +148,7 @@ async function makeStand(stand) {
   // A fixed root: CONTROL binds vault entries to the instance's home path (id, home, createdAt),
   // so the upgrade test must start today's backend on exactly the path the old release used.
   const root = upgradeRoot(stand.name);
-  await fs.rm(root, { recursive: true, force: true });
-  await fs.mkdir(root, { recursive: true, mode: 0o700 });
+  await claimFixedRoot(root);
   try {
     await run('git', ['-C', REPO, 'worktree', 'add', '--detach', work, stand.sha]);
     const version = JSON.parse(await fs.readFile(path.join(work, 'package.json'), 'utf8')).version;
