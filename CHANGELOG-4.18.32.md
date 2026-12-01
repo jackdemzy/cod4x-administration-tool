@@ -97,3 +97,9 @@ Cloud container, Linux, Node 22, non-root user, `umask 022`, from `git archive`:
 - `npm run preflight` (preflight-4.18.32): PASS. SKIP without a release build (installer gate), Python 2.7/eBc-B3, a Docker daemon, a real core.
 - Full suite `node --test "test/*.test.mjs"`: 1206 tests, 1192 PASS / 0 FAIL / 14 SKIP.
 - `npm run coverage` and `npm run coverage:check`: PASS.
+
+## Follow-up: the last three coverage gaps
+
+- `test/coverage-gaps-rest.test.mjs` covers the failure paths of the three files that stayed below 86 % branch coverage (31 cases, no defect found; product code unchanged). Branches before → after: `pidfd-signal` 78 → 98 % (a scripted helper process: gone, unsupported, ended, timeout, sent/gone/error answers, single use), `credential-vault-storage` 79 → 87 % (unsafe root, invalid file, lock during an operation, stale and empty operation locks, injected write and rename failures that must fail closed), `archive-install` 86 → 93 % (plain file, file/directory clashes, FIFO in the target, malformed restore points).
+- Totals 85.01 % lines, 88.49 % branches, 77.84 % functions; `coverage/baseline.json` and `docs/COVERAGE.md` regenerated.
+- Runs (cloud container, Linux, Node 22, non-root, umask 022): `npm run preflight` PASS; full suite 1237 tests, 1223 PASS / 0 FAIL / 14 SKIP; `npm run coverage` and `coverage:report` PASS.

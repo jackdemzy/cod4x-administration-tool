@@ -3,8 +3,8 @@
 Measured with `npm run coverage` (Node built-in coverage, `node --test --experimental-test-coverage`).
 Scope: `lib/**/*.mjs`, `lib/**/*.cjs`, `installer-server.mjs`, `electron-main.cjs`, `scripts/release*.mjs`. JSX views are not counted; they are covered by the E2E tests.
 
-Total: lines 84.93 %, branches 87.99 %, functions 77.73 %.
-CI floor (baseline minus one point): lines 83.93 %, branches 86.99 %, functions 76.73 %.
+Total: lines 85.01 %, branches 88.49 %, functions 77.84 %.
+CI floor (baseline minus one point): lines 84.01 %, branches 87.49 %, functions 76.84 %.
 
 Measurement limits:
 - `installer-server.mjs` runs mostly as a child process in the E2E tests (`test/support/e2e-backend.mjs`). V8 writes a child's coverage only on a clean exit, and the tests stop the backend with a signal, so its number is a lower bound.
@@ -16,22 +16,20 @@ Sorted by risk, then by branch coverage (lowest first).
 
 | File | Risk | Lines % | Branches % | Functions % |
 |---|---|---|---|---|
-| lib/pidfd-signal.mjs | 0 | 98.81 | 77.78 | 72.73 |
-| lib/credential-vault-storage.mjs | 0 | 97.35 | 78.57 | 78.72 |
-| lib/archive-install.mjs | 0 | 93.70 | 85.92 | 91.89 |
 | lib/config-engine-storage.mjs | 0 | 100.00 | 86.55 | 100.00 |
-| lib/restore-points.mjs | 0 | 100.00 | 86.59 | 95.00 |
+| lib/credential-vault-storage.mjs | 0 | 100.00 | 87.34 | 78.72 |
 | lib/totp.mjs | 0 | 100.00 | 87.80 | 100.00 |
 | lib/ssh-transport.mjs | 0 | 100.00 | 89.39 | 96.88 |
+| lib/restore-points.mjs | 0 | 100.00 | 89.87 | 95.00 |
 | lib/posix-private-group.mjs | 0 | 100.00 | 90.48 | 90.00 |
 | lib/runtime-persistence-warning.mjs | 0 | 100.00 | 90.91 | 100.00 |
-| lib/instance-restore-points.mjs | 0 | 100.00 | 91.13 | 86.67 |
+| lib/instance-restore-points.mjs | 0 | 100.00 | 91.87 | 86.67 |
 | lib/windows-process-ownership.mjs | 0 | 100.00 | 91.89 | 100.00 |
 | lib/remote-session-pool.mjs | 0 | 100.00 | 92.00 | 100.00 |
-| lib/restore-guard.mjs | 0 | 100.00 | 92.00 | 50.00 |
 | lib/login-throttle.mjs | 0 | 91.84 | 92.31 | 90.00 |
 | lib/instance-config-validator.mjs | 0 | 96.81 | 92.39 | 85.71 |
 | lib/instance-credential-service.mjs | 0 | 98.18 | 92.49 | 98.15 |
+| lib/archive-install.mjs | 0 | 94.81 | 93.37 | 94.59 |
 | lib/server-instance-store.mjs | 0 | 96.32 | 93.37 | 93.48 |
 | lib/config-engine.mjs | 0 | 93.13 | 93.46 | 100.00 |
 | lib/monitor-store.mjs | 0 | 100.00 | 93.59 | 96.15 |
@@ -40,10 +38,12 @@ Sorted by risk, then by branch coverage (lowest first).
 | lib/launch-secrets-file.mjs | 0 | 100.00 | 95.24 | 100.00 |
 | lib/local-origin-policy.mjs | 0 | 100.00 | 95.24 | 100.00 |
 | lib/electron-navigation-policy.cjs | 0 | 100.00 | 95.56 | 100.00 |
+| lib/restore-guard.mjs | 0 | 100.00 | 95.83 | 50.00 |
 | lib/remote-instance-store.mjs | 0 | 100.00 | 96.46 | 100.00 |
 | lib/remote-sessions.mjs | 0 | 100.00 | 96.55 | 92.86 |
 | lib/web-push.mjs | 0 | 100.00 | 96.72 | 100.00 |
 | lib/rcon-protocol.mjs | 0 | 100.00 | 97.30 | 100.00 |
+| lib/pidfd-signal.mjs | 0 | 100.00 | 97.50 | 90.91 |
 | lib/remote-host-store.mjs | 0 | 100.00 | 97.80 | 100.00 |
 | lib/b3-plugin-validate.mjs | 0 | 100.00 | 98.74 | 83.33 |
 | lib/credential-request.mjs | 0 | 100.00 | 100.00 | 100.00 |
@@ -62,8 +62,8 @@ Sorted by risk, then by branch coverage (lowest first).
 | lib/remote-container-runtime.mjs | 1 | 98.55 | 79.45 | 100.00 |
 | lib/runtime-layout.mjs | 1 | 88.31 | 80.00 | 100.00 |
 | lib/monitor-collector.mjs | 1 | 94.68 | 81.01 | 75.00 |
-| lib/remote-gateway.mjs | 1 | 91.84 | 81.25 | 81.97 |
 | lib/server-instance-manager.mjs | 1 | 95.14 | 81.40 | 86.96 |
+| lib/remote-gateway.mjs | 1 | 91.84 | 81.68 | 81.97 |
 | lib/b3-runtime.mjs | 1 | 90.97 | 82.29 | 75.00 |
 | lib/game-log-rotation.mjs | 1 | 100.00 | 82.86 | 60.00 |
 | lib/capped-log.cjs | 1 | 100.00 | 84.00 | 83.33 |
@@ -71,13 +71,13 @@ Sorted by risk, then by branch coverage (lowest first).
 | lib/monitor-host.mjs | 1 | 100.00 | 85.71 | 85.71 |
 | lib/remote-rcon-client.mjs | 1 | 100.00 | 86.00 | 100.00 |
 | lib/instance-console-log.mjs | 1 | 100.00 | 86.05 | 100.00 |
-| lib/remote-instance-manager.mjs | 1 | 97.56 | 86.22 | 92.91 |
 | lib/b3-manager.mjs | 1 | 100.00 | 86.23 | 100.00 |
+| lib/remote-instance-manager.mjs | 1 | 97.56 | 86.36 | 92.91 |
 | lib/remote-basegame.mjs | 1 | 89.02 | 86.44 | 100.00 |
 | lib/component-versions.mjs | 1 | 100.00 | 86.67 | 100.00 |
 | lib/instance-rcon-service.mjs | 1 | 100.00 | 86.67 | 95.92 |
-| lib/plugin-manager.mjs | 1 | 100.00 | 86.75 | 93.94 |
 | lib/instance-master-service.mjs | 1 | 100.00 | 86.90 | 85.71 |
+| lib/plugin-manager.mjs | 1 | 100.00 | 87.27 | 93.94 |
 | lib/backend-ready.cjs | 1 | 100.00 | 87.50 | 100.00 |
 | lib/instance-b3-database-service.mjs | 1 | 99.77 | 88.15 | 92.59 |
 | lib/gateway-actions.mjs | 1 | 100.00 | 88.24 | 88.89 |
@@ -95,9 +95,9 @@ Sorted by risk, then by branch coverage (lowest first).
 | lib/b3-plugin-hash.mjs | 1 | 100.00 | 92.31 | 100.00 |
 | lib/b3-plugin-registry.mjs | 1 | 100.00 | 92.31 | 100.00 |
 | lib/elevation-check.mjs | 1 | 100.00 | 92.31 | 100.00 |
+| lib/linux-runtime-adapter.mjs | 1 | 100.00 | 92.47 | 80.95 |
 | lib/instance-network.mjs | 1 | 100.00 | 93.02 | 100.00 |
 | lib/use-dialog-focus.mjs | 1 | 82.86 | 93.33 | 75.00 |
-| lib/linux-runtime-adapter.mjs | 1 | 100.00 | 93.38 | 80.95 |
 | scripts/release-lib.mjs | 1 | 99.49 | 93.41 | 98.44 |
 | lib/core-launch-args.mjs | 1 | 100.00 | 93.75 | 100.00 |
 | lib/b3-database-helper.mjs | 1 | 100.00 | 95.38 | 78.57 |

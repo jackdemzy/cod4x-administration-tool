@@ -19,14 +19,17 @@ Stand: 2026-12-01. Grundlage: Spec `docs/superpowers/specs/2026-11-30-quality-ha
 ## Läufe (Cloud-Container, Linux, Node 22, Nicht-Root, `umask 022`)
 
 - `npm run preflight` (preflight-4.18.32): PASS. SKIP wie gewohnt ohne Release-Build, Python 2.7/eBc-B3, Docker-Daemon und echten Core.
-- Volle Suite: 1206 Tests, 1192 PASS / 0 FAIL / 14 SKIP.
-- Abdeckung: Zeilen 84,93 %, Zweige 87,99 %, Funktionen 77,73 % (vor dem Block 84,77 / 86,94 / 77,27).
+- Volle Suite: 1237 Tests, 1223 PASS / 0 FAIL / 14 SKIP (nach den Nachtrags-Tests, siehe unten).
+- Abdeckung: Zeilen 85,01 %, Zweige 88,49 %, Funktionen 77,84 % (vor dem Block 84,77 / 86,94 / 77,27).
 - CI pro PR: Preflight Windows und Linux (Node 22 und 24), Release-Builds Windows und Linux, Coverage, Accessibility, CodeQL (GitHub Default Setup, wöchentlich und pro PR), zizmor.
+
+## Nachtrag: Abdeckung der letzten drei Dateien
+
+Nach dem Merge von Phase I deckt `test/coverage-gaps-rest.test.mjs` die Fehlerwege der drei Dateien ab, die unter 86 % Zweigabdeckung lagen (31 Fälle, kein Produktfehler gefunden). Zweige vorher → nachher: `pidfd-signal` 78 → 98 % (Helfer-Antworten, Zeitüberschreitung, Einmal-Nutzung über einen nachgebauten Helferprozess), `credential-vault-storage` 79 → 87 % (unsichere Ordner, kaputte Datei, Sperre während einer Operation, verwaiste Sperrdatei, eingespeiste Schreib- und Umbenennungsfehler), `archive-install` 86 → 93 % (einfache Datei, Datei/Ordner-Konflikte, FIFO, fehlerhafte Wiederherstellungspunkte).
 
 ## Noch offen
 
 - **Phase J** (braucht Rafikis PC per Remote Control): native Läufe aus `docs/WSL-NATIVE-CHECKLIST.md`, echter Core, Windows-Desktop (Electron), langer Lastlauf über Stunden. Manuell bei Rafiki: NVDA, Handy, Spiel-Client.
-- **Abdeckung:** `pidfd-signal` (Windows- und Kernel-Zweige), `credential-vault-storage` und `archive-install` (Fehlerpfade des Dateisystems) liegen noch unter 86 % Zweigabdeckung.
 - **Code-Signing** der Windows-Dateien (SignPath, siehe `docs/RELEASE.md`) ist unverändert offen.
 
 ## Code-Scanning- und Dependabot-Alerts
