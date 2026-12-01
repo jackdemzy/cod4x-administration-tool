@@ -95,5 +95,5 @@ All fixed:
 
 Cloud container, Linux, Node 22, non-root user, `umask 022`, from `git archive`:
 - `npm run preflight` (preflight-4.18.32): PASS. SKIP without a release build (installer gate), Python 2.7/eBc-B3, a Docker daemon, a real core.
-- Full suite `node --test "test/*.test.mjs"`: 1201 tests, 1187 PASS / 0 FAIL / 14 SKIP.
+- Full suite `node --test "test/*.test.mjs"`: 1203 tests, 1189 PASS / 0 FAIL / 14 SKIP.
 - `npm run coverage` and `npm run coverage:check`: PASS.
