@@ -92,9 +92,9 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 
 ## Quality and supply chain
 
-- **Tests**: unit, integration, end-to-end against the real backend, fuzzing of the parsers (fast-check), upgrade from the data of every earlier release, load and leak test, accessibility (axe-core, WCAG 2.1 AA, keyboard)
+- **Tests**: unit, integration, end-to-end against the real backend, fuzzing of the parsers (fast-check), upgrade from the saved data of six earlier releases (4.18.3 to 4.18.31), load and leak test, accessibility (axe-core, WCAG 2.1 AA, keyboard)
 - **Gates**: one per roadmap block, run together by `npm run preflight`; the 4.18.32 quality gate checks that every check below stays wired
-- **CI**: preflight and build on Windows and Linux (Node 22 and 24), coverage with a floor, accessibility in Chrome, CodeQL, zizmor workflow audit, OpenSSF Scorecard
+- **CI**: preflight and build on Windows and Linux (Node 22 and 24), coverage with a floor, accessibility in Chrome, CodeQL (GitHub default setup), zizmor workflow audit, OpenSSF Scorecard
 - **Releases**: NSIS installer, portable exe and AppImage built only by `scripts/release.mjs`; `release-verify` checks files, SHA-256, `app.asar` contents, CSP of both pages, Electron support window, size budget and writes a CycloneDX SBOM; every file of a draft release gets signed build provenance (`gh attestation verify <file> -R jackdemzy/cod4x-administration-tool`)
 
 ## Components

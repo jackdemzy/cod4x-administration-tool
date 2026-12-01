@@ -11,13 +11,21 @@ const scorecard = read(".github/workflows/scorecard.yml");
 const release = read(".github/workflows/release.yml");
 const verify = read("scripts/release-verify.mjs");
 const pkg = (() => { try { return JSON.parse(read("package.json")); } catch { return {}; } })();
-const job = (name, body) => new RegExp(`^  ${name}:\\n(?:    .*\\n|\\s*\\n)*?${body}`, "m").test(ci);
+// The text of one job: its own lines up to the next top-level key. A job that is switched off
+// (if: false, continue-on-error) does not count, and a pattern only matches a line that is not
+// commented out.
+const jobText = name => (ci.match(new RegExp(`^  ${name}:\\n(?:(?:    .*|\\s*)\\n)*`, "m")) || [""])[0];
+const job = (name, body) => {
+  const text = jobText(name);
+  if (!text || /^\s+(?:if:\s*false|continue-on-error:\s*true)\s*$/m.test(text)) return false;
+  return new RegExp(`^[ \\t]+[^#\\n]*${body}`, "m").test(text);
+};
 
 const checks = [
-  ["CI job zizmor gates findings of medium severity", job("zizmor", "[^\\n]*zizmor[^\\n]*--min-severity medium")],
+  ["CI job zizmor gates findings of medium severity", job("zizmor", "zizmor[^\\n]*--min-severity medium")],
   ["Scorecard workflow runs the Scorecard action", /uses: ossf\/scorecard-action@[0-9a-f]{40}/.test(scorecard)],
-  ["CI job coverage runs the suite with coverage and compares with the baseline", job("coverage", "\\s+run: npm run coverage\\n") && job("coverage", "\\s+run: npm run coverage:check") && fs.existsSync(path.join(root, "coverage/baseline.json"))],
-  ["CI job a11y runs the accessibility test and requires a browser", job("a11y", "[^\\n]*COD4X_REQUIRE_BROWSER: \"1\"") && job("a11y", "[^\\n]*node --test test/a11y\\.test\\.mjs")],
+  ["CI job coverage runs the suite with coverage and compares with the baseline", job("coverage", "run: npm run coverage\\s*$") && job("coverage", "run: npm run coverage:check") && fs.existsSync(path.join(root, "coverage/baseline.json"))],
+  ["CI job a11y runs the accessibility test and requires a browser", job("a11y", "COD4X_REQUIRE_BROWSER: \"1\"") && job("a11y", "node --test test/a11y\\.test\\.mjs")],
   ["release-verify writes and checks the SBOM", /sbomFindings\(/.test(verify) && /PASS SBOM/.test(verify)],
   ["release workflow attests build provenance", /uses: actions\/attest-build-provenance@[0-9a-f]{40}/.test(release) && /attestations: write/.test(release)],
   ["release-verify checks the remote and desktop CSP and inline scripts", /remoteCspFindings\(/.test(verify) && /desktopCspFindings\(/.test(verify) && (read("scripts/release-lib.mjs").match(/inlineScriptFindings\(/g) || []).length >= 3],

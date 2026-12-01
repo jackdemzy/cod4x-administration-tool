@@ -21,7 +21,7 @@ Stand: 2026-12-01. Grundlage: Spec `docs/superpowers/specs/2026-11-30-quality-ha
 - `npm run preflight` (preflight-4.18.32): PASS. SKIP wie gewohnt ohne Release-Build, Python 2.7/eBc-B3, Docker-Daemon und echten Core.
 - Volle Suite: 1201 Tests, 1187 PASS / 0 FAIL / 14 SKIP.
 - Abdeckung: Zeilen 84,93 %, Zweige 87,99 %, Funktionen 77,73 % (vor dem Block 84,77 / 86,94 / 77,27).
-- CI pro PR: Preflight Windows und Linux (Node 22 und 24), Release-Builds Windows und Linux, Coverage, Accessibility, CodeQL, zizmor.
+- CI pro PR: Preflight Windows und Linux (Node 22 und 24), Release-Builds Windows und Linux, Coverage, Accessibility, CodeQL (GitHub Default Setup, wöchentlich und pro PR), zizmor.
 
 ## Noch offen
 

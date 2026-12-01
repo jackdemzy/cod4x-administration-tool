@@ -92,9 +92,9 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 
 ## Quality and supply chain
 
-- **Tests**: unit, integration, end-to-end against the real backend, fuzzing of the parsers (fast-check), upgrade from the data of every earlier release, load and leak test, accessibility (axe-core, WCAG 2.1 AA, keyboard)
+- **Tests**: unit, integration, end-to-end against the real backend, fuzzing of the parsers (fast-check), upgrade from the saved data of six earlier releases (4.18.3 to 4.18.31), load and leak test, accessibility (axe-core, WCAG 2.1 AA, keyboard)
 - **Gates**: one per roadmap block, run together by `npm run preflight`; the 4.18.32 quality gate checks that every check below stays wired
-- **CI**: preflight and build on Windows and Linux (Node 22 and 24), coverage with a floor, accessibility in Chrome, CodeQL, zizmor workflow audit, OpenSSF Scorecard
+- **CI**: preflight and build on Windows and Linux (Node 22 and 24), coverage with a floor, accessibility in Chrome, CodeQL (GitHub default setup), zizmor workflow audit, OpenSSF Scorecard
 - **Releases**: NSIS installer, portable exe and AppImage built only by `scripts/release.mjs`; `release-verify` checks files, SHA-256, `app.asar` contents, CSP of both pages, Electron support window, size budget and writes a CycloneDX SBOM; every file of a draft release gets signed build provenance (`gh attestation verify <file> -R jackdemzy/cod4x-administration-tool`)
 
 ## Components
@@ -444,7 +444,7 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 
 ## 4.18.32 testing and hardening note
 
-4.18.32 implements roadmap Block 24 (testing, hardening and optimisation; functions unchanged). New checks: zizmor workflow audit and OpenSSF Scorecard, CycloneDX SBOM and signed build provenance for releases, measured test coverage with a CI floor, fuzzing of the parsers and validators, an upgrade test from the saved data of every earlier release, a load and leak test (two leaks fixed), IPC argument schemas in Electron, CSP and Electron support checks in `release-verify`, lazy-loaded panels (start bundle 578 → 403 KB) with a size budget, and accessibility checks (axe WCAG 2.1 AA, keyboard, labels, contrast, focus) with the fixes they found. The native runs (real core, Windows desktop, long load run) are open. Details: `CHANGELOG-4.18.32.md`, summary in German: `docs/BLOCK-24-REPORT.md`.
+4.18.32 implements roadmap Block 24 (testing, hardening and optimisation; functions unchanged). New checks: zizmor workflow audit and OpenSSF Scorecard, CycloneDX SBOM and signed build provenance for releases, measured test coverage with a CI floor, fuzzing of the parsers and validators, an upgrade test from the saved data of six earlier releases (4.18.3 to 4.18.31), a load and leak test (two leaks fixed), IPC argument schemas in Electron, CSP and Electron support checks in `release-verify`, lazy-loaded panels (start bundle 578 → 403 KB) with a size budget, and accessibility checks (axe WCAG 2.1 AA, keyboard, labels, contrast, focus) with the fixes they found. The native runs (real core, Windows desktop, long load run) are open. Details: `CHANGELOG-4.18.32.md`, summary in German: `docs/BLOCK-24-REPORT.md`.
 
 ## 4.18.31 UI language note
 
