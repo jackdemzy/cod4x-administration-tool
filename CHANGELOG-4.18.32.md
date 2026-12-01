@@ -29,3 +29,18 @@ None that needed a code change. One limit behaviour, checked by the test: the co
 ### Upgrade findings
 
 - Fixed: with data saved by 4.18.31, the runtime status still showed the old core label `21.4`/`21.5`, and the preflight's verified-core manifest also the old FPS Promod `3.00`/`3.02`. `loadRuntimeState` (core label) and the verified-core status (core and FPS Promod) now use the same normalization as instance labels (`21.3`, `custom`); the files are not rewritten.
+
+## Load and leak test (phase E)
+
+- `scripts/load-4.18.32.mjs` (`node --expose-gc scripts/load-4.18.32.mjs --servers 25 --minutes 10`): the real monitoring (collector, history store, alert rules) polls N fake CoD4x servers over UDP, each with 64 players whose names change every poll. One poll stands for 15 minutes of monitoring time, so 10 minutes cover about nine days: the 24 h live window fills after 30 h (about 1.5 min), day files roll over, pruning runs, one server in turn stops answering for two polls (outage and recovery events, alerts) and every 50th poll an instance is replaced by a new one. A real backend answers `/api/auth/status`, `/api/monitor/overview` and `/api/instances` during the run. Measured every 30 s after a forced GC: heap, open handles, live-window size and ids, alert state; plus p50/p95 of a full poll and of the HTTP requests.
+- Limits: heap slope after the window is full at most 10 MiB/h (measured 5.02 MiB/h = 41 bytes per server poll with the heap levelling off; earlier runs 4.67 and 4.45 MiB/h; limit = highest x 2), open handles flat (a probe socket open at sampling time may move the count by up to 2), live window within one sample per poll and instance for 24 h and only the ids of live instances plus those replaced within 30 h, at most 2000 events, alert state only for live instances plus one, p95 under 500 ms.
+- Sensitivity: the 10-minute gate catches a leak of more than about 40 extra bytes per server poll. A smaller one would only show over hours; that is what the long native run (Phase J) is for.
+- Result as a non-root user, Node 22, 25 servers x 64 players, 10 min: PASS. 860 polls (215 h monitoring time), 17 instances replaced, handles constant at 30, live window 2497 samples and 27 ids (limits 4074 and 29), poll p95 10.8 ms, HTTP p95 2.1 ms.
+- `test/load-smoke.test.mjs` runs 5 servers for 30 s in the normal suite (probe timeout 200 ms, so a slow runner still fills the window) and checks handles, the window and id bounds, pruning and the alert state; `test/load-lib.test.mjs` covers the arithmetic.
+- Memory by design: the live window keeps every poll of the last 24 h, about 240 bytes per sample (measured: 1.85 MiB for 8000 samples). With the real 15 s interval that is about 30 MiB for 25 servers and 125 MiB for 100 servers after a day; it does not grow beyond that.
+
+### Load findings
+
+- Fixed: the live window kept the samples of an instance that was deleted (or a remote server that was removed) until the backend restarted, because only a new sample trimmed an instance's list. The 6-hourly prune now drops lists whose newest sample is older than 24 h.
+- Fixed: the alert rules kept their per-instance state (repeat brake, open alerts, B3 and player thresholds) for deleted instances for the life of the process. It is now dropped once an instance has been missing from 20 polls in a row. Not at once, so a single failed instance list does not reset the repeat brake and the B3 and player arming of every server.
+- Test double: the fake CoD4x server recorded every received packet; the load test turns that off (`recordPackets: false`).
