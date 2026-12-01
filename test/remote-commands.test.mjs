@@ -15,7 +15,7 @@ const available = await loopbackAvailable();
 const skip = available ? false : 'needs Linux, a non-root user, gcc and setsid';
 const code = fn => { try { fn(); return null; } catch (error) { return error.code || 'THROWN'; } };
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
-const until = async (predicate, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 20))) if (await predicate()) return true; return false; };
+const until = async (predicate, ms = 3000) => { for (const end = performance.now() + ms; performance.now() < end; await new Promise(resolve => setTimeout(resolve, 20))) if (await predicate()) return true; return false; };
 
 async function server(t) {
   const loopback = await createLoopbackServer();
@@ -264,10 +264,10 @@ test('rconExchangeCommand sends the stdin packet and returns every reply datagra
 test('silence ends the collection after about 150 ms, not after the full 1.5 s', { skip }, async t => {
   const loopback = await server(t);
   const udp = await responder(t, [Buffer.from('\xff\xff\xff\xffprint\nok', 'latin1')]);
-  const started = Date.now();
+  const started = performance.now();
   const result = await loopback.session.exec(rconExchangeCommand(udp.port), { stdin: buildRconPacket(Buffer.from(PASSWORD), 'status'), timeoutMs: 8000 });
   assert.equal(result.code, 0);
-  assert.ok(Date.now() - started < 1200, `took ${Date.now() - started} ms`);
+  assert.ok(performance.now() - started < 1200, `took ${performance.now() - started} ms`);
 });
 
 test('no reply gives exit 4, a missing python3 exit 3, both with empty output', { skip }, async t => {

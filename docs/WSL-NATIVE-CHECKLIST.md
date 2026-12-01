@@ -1,4 +1,4 @@
-# WSL-Checkliste: native Tests (Stand 4.18.28)
+# WSL-Checkliste: native Tests (Stand 4.18.32)
 
 Diese Checkliste enthält alles, was die Cloud-Umgebung **nicht** prüfen kann, weil dafür ein echter CoD4x-Core, ein echter `sshd` oder dein Windows-/Handy-Setup nötig ist. Jeder Punkt hat einen genauen Befehl, die erwartete PASS-Zeile und die Frage, was ein Fehlschlag bedeutet.
 
@@ -268,6 +268,50 @@ node scripts\release-verify.mjs --check dist-installer
 
 Bedeutung eines Fehlschlags: Das CI prüft den Windows-Installer nur still (Installation, Backend-Erststart,
 Deinstallation). Fenster, Verknüpfungen, SmartScreen, echter Core und Portable-Start sind nur hier prüfbar.
+
+---
+
+## 3h. Upgrade mit einer Kopie echter Daten (Block 24, 4.18.32)
+
+Nur mit einer **Kopie** des Datenordners einer installierten Version (Windows: `%APPDATA%\cod4x-control-installer`,
+z. B. per `robocopy /E` nach `%TEMP%\cod4x-upgrade-copy`). Der Test kopiert die Kopie noch einmal in einen
+Temp-Ordner; selbst die Kopie bleibt unverändert. CONTROL selbst muss dabei nicht laufen.
+
+```powershell
+$env:COD4X_UPGRADE_DATA = "$env:TEMP\cod4x-upgrade-copy\cod4x-control-installer"
+# optional, nur lokal eingeben (wird nirgends gespeichert): Login und Tresor
+# $env:COD4X_UPGRADE_USER = "..."; $env:COD4X_UPGRADE_PASSWORD = "..."; $env:COD4X_UPGRADE_VAULT = "..."
+node --test test/upgrade-real-data.test.mjs
+```
+
+| ☐ | Schritt | Erwartet | Ergebnis |
+|---|---|---|---|
+| ☐ | Start auf der Kopie | `initialized: true` (vorhandene Benutzer erkannt, keine neue Einrichtung) | |
+| ☐ | Dateien | keine Datei entfernt, keine verändert außer Audit, Sitzungen, Monitor, Logs; zweiter Start ändert nichts | |
+| ☐ | mit Login (optional) | `/api/instances` und Tresorstatus antworten 200 | |
+
+## 3i. Lasttest (Block 24, 4.18.32)
+
+```bash
+node --expose-gc scripts/load-4.18.32.mjs --servers 25 --players 64 --minutes 30
+```
+Grenzen: Heap-Anstieg höchstens 10 MiB/h, p95 einer Runde höchstens 500 ms; Exit 1 bei Überschreitung.
+Unter Windows und in WSL je einmal. In WSL2 kann die Wanduhr springen; das Skript misst seit Phase J monoton.
+
+## 3j. Startzeit und Bundle (Block 24, 4.18.32)
+
+```bash
+npm run build && node scripts/measure-startup.mjs --runs 5 --out perf/native.json
+```
+Backend-Start bis `/api/auth/status` 200, erstes Rendern in Chromium, Bundle-Größen (roh und gzip).
+Mit der Cloud-Messung aus Phase G in `docs/PERFORMANCE-4.18.32.md` vergleichen.
+
+## 3k. Erkenntnisse aus Phase J (4.18.32)
+
+- Der Linux-Core 21.2 schreibt seine Konsole (auch `execing <datei>`) auf **stderr**; CONTROL liest seit #97 beide Ströme.
+- Die WSL2-Wanduhr springt unter Last um Sekunden; Fristen in CONTROL, Tests und Prüfskripten laufen seit #97/Phase J auf einer monotonen Uhr.
+- SSH-Logins in Ubuntu haben `umask 0002`; ein gruppen-beschreibbares `REMOTE_TEST_ROOT` lehnt CONTROL mit `REMOTE_ROOT_UNSAFE` ab. Die Prüfskripte legen ihre Ordner mit `umask 077` an.
+- Exit-Codes in WSL immer im selben Skript festhalten (`code=$?`), nicht über PowerShell-Quoting.
 
 ---
 

@@ -26,7 +26,7 @@ const run = promisify(execFile);
 const checks = [];
 const check = (name, ok, detail = "") => checks.push([name, Boolean(ok), detail]);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(predicate, timeoutMs) { for (const end = Date.now() + timeoutMs; Date.now() < end; await delay(500)) if (await predicate()) return true; return false; }
+async function until(predicate, timeoutMs) { for (const end = performance.now() + timeoutMs; performance.now() < end; await delay(500)) if (await predicate()) return true; return false; }
 const readText = file => fs.readFile(file, "utf8").catch(() => "");
 
 const ID = "b3-plugins";

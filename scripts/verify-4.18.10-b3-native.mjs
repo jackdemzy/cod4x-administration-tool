@@ -19,7 +19,7 @@ catch { console.log("SKIP native B3 lifecycle check: Python 2.7 or eBc-B3 not fo
 const checks = [];
 const check = (name, ok, detail = "") => checks.push([name, Boolean(ok), detail]);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(predicate, timeoutMs) { for (const end = Date.now() + timeoutMs; Date.now() < end; await delay(250)) if (await predicate()) return true; return false; }
+async function until(predicate, timeoutMs) { for (const end = performance.now() + timeoutMs; performance.now() < end; await delay(250)) if (await predicate()) return true; return false; }
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), "cod4x-b3-native-"));
 let sibling;

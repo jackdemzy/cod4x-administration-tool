@@ -48,18 +48,21 @@ export async function hashTree(root, relative = '') {
   }
   return out;
 }
-export async function materializeSeed(from, root, relative = '') {
+// rewrite: { from, to } also replaces an absolute data root saved by a real installation (Phase J upgrade check).
+export async function materializeSeed(from, root, relative = '', rewrite = null) {
   const files = [];
   for (const entry of await fs.readdir(path.join(from, relative), { withFileTypes: true })) {
     const rel = path.join(relative, entry.name);
     // Git keeps no owner-only modes; CONTROL writes its state 0700/0600 and the vault insists on it.
-    if (entry.isDirectory()) { await fs.mkdir(path.join(root, rel), { recursive: true, mode: 0o700 }); await fs.chmod(path.join(root, rel), 0o700); files.push(...await materializeSeed(from, root, rel)); continue; }
+    if (entry.isDirectory()) { await fs.mkdir(path.join(root, rel), { recursive: true, mode: 0o700 }); await fs.chmod(path.join(root, rel), 0o700); files.push(...await materializeSeed(from, root, rel, rewrite)); continue; }
     const bytes = await fs.readFile(path.join(from, rel));
     const text = bytes.toString('utf8');
     const isText = !bytes.includes(0) && Buffer.from(text, 'utf8').equals(bytes);
     const replacement = /\.(json|ndjson)$/.test(entry.name) ? JSON.stringify(root).slice(1, -1) : root;
     await fs.mkdir(path.dirname(path.join(root, rel)), { recursive: true });
-    await fs.writeFile(path.join(root, rel), isText ? text.split(ROOT_PLACEHOLDER).join(replacement) : bytes);
+    const json = /\.(json|ndjson)$/.test(entry.name);
+    const moved = isText && rewrite ? text.split(json ? JSON.stringify(rewrite.from).slice(1, -1) : rewrite.from).join(json ? JSON.stringify(rewrite.to).slice(1, -1) : rewrite.to) : text;
+    await fs.writeFile(path.join(root, rel), isText ? moved.split(ROOT_PLACEHOLDER).join(replacement) : bytes);
     await fs.chmod(path.join(root, rel), entry.name === 'cod4x18_dedrun' ? 0o755 : 0o600);
     files.push(rel);
   }
@@ -82,14 +85,16 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
   }
   let seededFiles = null, seededHashes = null;
   if (seeded) {
-    try { seededFiles = await materializeSeed(seeded.from, root); seededHashes = await hashTree(root); }
+    // seeded.into: a real data folder (Phase J upgrade check) is the data root itself, so it goes below root/data.
+    try { seededFiles = (await materializeSeed(seeded.from, seeded.into ? path.join(root, seeded.into) : root, '', seeded.rewriteFrom ? { from: seeded.rewriteFrom, to: seeded.into ? path.join(root, seeded.into) : root } : null)).map(file => seeded.into ? path.join(seeded.into, file) : file); seededHashes = await hashTree(root); }
     catch (error) { await fs.rm(root, { recursive: true, force: true }); throw error; }
   }
   const port = await freeTcpPort();
   const url = `http://127.0.0.1:${port}`;
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^COD4X_/i.test(key)));
   Object.assign(env, { PORT: String(port), HOST: '127.0.0.1', COD4X_DATA_ROOT: path.join(root, 'data'), COD4X_INSTALL_ROOT: path.join(root, 'installations'), COD4X_RUNTIME_ROOT: root, COD4X_DESKTOP_CLIENT_TOKEN: crypto.randomBytes(32).toString('hex'), ...extraEnv, ...(server?.env || {}) });
-  const credentials = seeded?.credentials || { username: 'e2eAdmin', password: `${crypto.randomBytes(16).toString('hex')}Aa9!` };
+  // seeded with credentials: null starts without logging in (real data whose password the check does not know).
+  const credentials = seeded ? seeded.credentials : { username: 'e2eAdmin', password: `${crypto.randomBytes(16).toString('hex')}Aa9!` };
   const vaultPassphrase = seeded ? seeded.vaultPassphrase : `E2E vault ${crypto.randomBytes(12).toString('hex')}!`;
   const state = { child: null, closed: null, diagnostics: '', token: null, corePids: new Set() };
 
@@ -128,6 +133,7 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
     assert.ok(response.ok, `CONTROL did not answer after "${step}" (${response.status}): ${state.diagnostics}`);
   }
   async function login() {
+    if (!credentials) return;
     const response = await request('/api/auth/login', credentials);
     assert.equal(response.status, 200, `login failed: ${JSON.stringify(response.json)}`);
     state.token = response.json.token;

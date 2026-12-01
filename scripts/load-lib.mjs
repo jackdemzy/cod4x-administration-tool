@@ -85,10 +85,10 @@ export async function loadRun({ servers = 25, players = 64, minutes = 10, sample
     const heap = [], handles = [], tickMs = [], httpMs = [];
     let replaced = 0, round = 0, saturatedAt = null;
     const firstClock = clock;
-    const started = Date.now();
+    const started = performance.now();
     const end = started + minutes * 60e3;
     let nextSample = started;
-    while (Date.now() < end) {
+    while (performance.now() < end) {
       round++;
       clock += stepMs;
       // New player names every round; in every 10 rounds one server stops answering for two rounds
@@ -104,7 +104,7 @@ export async function loadRun({ servers = 25, players = 64, minutes = 10, sample
       await collector.tick();
       // A silent server costs its probe timeout; only rounds where all answer are timed.
       if (round % 10 >= 2) tickMs.push(performance.now() - t0);
-      if (saturatedAt === null && clock - firstClock >= SATURATED_MS) saturatedAt = Date.now() - started;
+      if (saturatedAt === null && clock - firstClock >= SATURATED_MS) saturatedAt = performance.now() - started;
       if (backend) {
         for (const route of backend.routes) {
           const h0 = performance.now();
@@ -112,10 +112,10 @@ export async function loadRun({ servers = 25, players = 64, minutes = 10, sample
           httpMs.push(performance.now() - h0);
         }
       }
-      if (Date.now() >= nextSample) {
+      if (performance.now() >= nextSample) {
         await store.flush();
         if (gc) { global.gc(); global.gc(); }
-        const sample = { tMs: Date.now() - started, heapUsed: process.memoryUsage().heapUsed };
+        const sample = { tMs: performance.now() - started, heapUsed: process.memoryUsage().heapUsed };
         heap.push(sample);
         handles.push(handleCount());
         log(`${Math.round(sample.tMs / 1000)} s: heap ${(sample.heapUsed / 2 ** 20).toFixed(1)} MiB, handles ${handles.at(-1)}, store ${JSON.stringify(store.stats())}, round ${round}`);
@@ -126,7 +126,7 @@ export async function loadRun({ servers = 25, players = 64, minutes = 10, sample
     collector.stop();
     await store.flush();
     const slope = saturatedAt === null ? null : heapSlope(heap, { warmupMs: Math.max(warmupMs, saturatedAt) - (heap[0]?.tMs ?? 0) });
-    const pollsPerHour = round / ((Date.now() - started) / HOUR_MS);
+    const pollsPerHour = round / ((performance.now() - started) / HOUR_MS);
     return {
       rounds: round, replaced, simulatedHours: (round * stepMs) / HOUR_MS,
       store: store.stats(),

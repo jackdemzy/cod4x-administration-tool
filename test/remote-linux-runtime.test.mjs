@@ -9,7 +9,7 @@ import { createLoopbackServer, buildFakeCore, loopbackAvailable } from './suppor
 const available = await loopbackAvailable();
 const skip = available ? false : 'needs Linux, a non-root user, gcc and setsid';
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
-const until = async (predicate, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 20))) if (await predicate()) return true; return false; };
+const until = async (predicate, ms = 3000) => { for (const end = performance.now() + ms; performance.now() < end; await new Promise(resolve => setTimeout(resolve, 20))) if (await predicate()) return true; return false; };
 const rejects = (promise, code) => assert.rejects(promise, error => error.code === code, code);
 const ids = () => ({ uid: process.getuid(), gid: process.getgid() });
 

@@ -35,7 +35,7 @@ const names = async () => (await rcon.online("kick-native", { full: true })).pla
 
 try {
   let online = [];
-  for (const end = Date.now() + 90000; Date.now() < end && online.length < 2; await sleep(2000)) online = await names().catch(() => []);
+  for (const end = performance.now() + 90000; performance.now() < end && online.length < 2; await sleep(2000)) online = await names().catch(() => []);
   check("Online list shows the two bots of the real core", online.join(",") === "0:bot0,1:bot1", online.join(","));
   const changed = await rcon.kick("kick-native", { slot: 1, playerid: "1234567890", name: "bot1" }, "native").then(() => "kicked", error => error.code);
   check("Wrong playerid -> TARGET_CHANGED, bot stays", changed === "RCON_KICK_TARGET_CHANGED" && (await names()).includes("1:bot1"), changed);

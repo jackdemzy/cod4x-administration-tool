@@ -24,7 +24,7 @@ try { await fs.access(core); await fs.access(path.join(baseGame, "main")); } cat
 const checks = [];
 const check = (name, ok, detail = "") => checks.push([name, Boolean(ok), detail]);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(predicate, timeoutMs) { for (const end = Date.now() + timeoutMs; Date.now() < end; await delay(500)) if (await predicate()) return true; return false; }
+async function until(predicate, timeoutMs) { for (const end = performance.now() + timeoutMs; performance.now() < end; await delay(500)) if (await predicate()) return true; return false; }
 const root = await fs.mkdtemp(path.join(os.tmpdir(), "cod4x-b3-dashboard-"));
 const home = path.join(root, "home");
 let server = null, runtime = null;
