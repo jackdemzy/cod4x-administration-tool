@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { REQUIRED_ENTRIES, asarPolicy, checkSums, formatSums, matchArtifacts, parseSums, sha256File } from '../scripts/release-lib.mjs';
+import { REQUIRED_ENTRIES, asarPolicy, checkSums, cspFindings, desktopCspFindings, electronSupportFindings, formatSums, matchArtifacts, parseSums, remoteCspFindings, sha256File } from '../scripts/release-lib.mjs';
 
 // Block 23 (4.18.30): SHA-256 sums, expected artifacts and the app.asar policy.
 const VERIFY = fileURLToPath(new URL('../scripts/release-verify.mjs', import.meta.url));
@@ -69,4 +69,88 @@ test('release-verify refuses an unknown platform and a missing artifact', t => {
   const missing = spawnSync(process.execPath, [VERIFY, '--platform', 'linux', '--dir', dir], { encoding: 'utf8', cwd: fileURLToPath(new URL('..', import.meta.url)) });
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /missing artifact\(s\).*Linux AppImage/);
+});
+
+// Block 24 phase F: release-verify checks the policies of the packaged pages and the Electron line.
+const remotePage = '<!doctype html><html><head><script type="module" src="./assets/remote.js"></script></head><body><div id="root"></div></body></html>';
+const gatewaySource = fs.readFileSync(new URL('../lib/remote-gateway.mjs', import.meta.url), 'utf8');
+
+test('phase F: the shipped remote gateway and desktop page pass the CSP checks', async () => {
+  assert.deepEqual(remoteCspFindings({ html: remotePage, gatewaySource }), []);
+  const { withDesktopCsp } = await import('../lib/desktop-csp.mjs');
+  assert.deepEqual(desktopCspFindings(withDesktopCsp(remotePage)), []);
+  assert.ok(REQUIRED_ENTRIES.includes('/lib/remote-gateway.mjs'), 'the gateway is read from app.asar');
+});
+
+test('phase F: a missing, unsent or weakened remote CSP is a finding', () => {
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: '' }).join('|'), /REMOTE_CSP not found.*does not send/);
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace("res.setHeader('Content-Security-Policy', REMOTE_CSP)", '') }).join(), /does not send/);
+  const weakened = gatewaySource.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
+  assert.notEqual(weakened, gatewaySource);
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: weakened }).join(), /script-src allows 'unsafe-inline'/);
+  assert.match(remoteCspFindings({ html: remotePage.replace('</body>', '<script>alert(1)</script></body>'), gatewaySource }).join(), /inline <script>/);
+  assert.match(remoteCspFindings({ html: remotePage.replace('<div id="root">', '<div id="root" onclick="x()">'), gatewaySource }).join(), /inline event handler/);
+  assert.match(remoteCspFindings({ html: '', gatewaySource }).join(), /no HTML/);
+});
+
+test('phase F: cspFindings requires the restrictive directives', async () => {
+  const good = "default-src 'none'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+  assert.deepEqual(cspFindings(good), []);
+  assert.deepEqual(cspFindings(''), ['CSP: no policy']);
+  for (const [policy, finding] of [
+    [good.replace("default-src 'none'", 'default-src *'), /default-src/],
+    [good.replace("script-src 'self'", "script-src 'self' https:"), /script-src allows https:/],
+    [good.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"), /unsafe-eval/],
+    [good.replace("script-src 'self'; ", ''), null],
+    [good.replace("object-src 'none'; ", ''), /object-src/],
+    [good.replace("base-uri 'none'; ", ''), /base-uri/],
+    [good.replace("; frame-ancestors 'none'", ''), /frame-ancestors/],
+  ]) {
+    const findings = cspFindings(policy).join();
+    if (finding) assert.match(findings, finding, policy); else assert.equal(findings, '', 'script-src falls back to default-src');
+  }
+  assert.deepEqual(cspFindings(good.replace("; frame-ancestors 'none'", ''), { frameAncestors: false }), []);
+  // Review finding: keywords are case-insensitive, hosts are not an allowed script source, and a
+  // repeated directive keeps its first value in the browser.
+  assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'self' 'UNSAFE-INLINE'")).join(), /script-src allows 'unsafe-inline'/);
+  assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'self' https://evil.example")).join(), /script-src allows https:\/\/evil\.example/);
+  assert.deepEqual(cspFindings(good.replace("script-src 'self'", "SCRIPT-SRC 'SELF'")), []);
+  // Codex finding: the element and attribute overrides are checked too.
+  assert.match(cspFindings(`${good}; script-src-elem 'self' https://example.com`).join(), /script-src-elem allows https:\/\/example\.com/);
+  assert.match(cspFindings(`${good}; script-src-attr 'unsafe-inline'`).join(), /script-src-attr allows 'unsafe-inline'/);
+  assert.deepEqual(cspFindings(`${good}; script-src-elem 'self'; script-src-attr 'none'`), []);
+  assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'unsafe-inline'; script-src 'self'")).join(), /script-src appears twice.*script-src allows 'unsafe-inline'/);
+  assert.match(desktopCspFindings(remotePage).join(), /no meta policy/);
+  // Codex finding: character references and escapes are decoded before the browser applies them.
+  const { withDesktopCsp } = await import('../lib/desktop-csp.mjs');
+  const desktop = withDesktopCsp(remotePage);
+  assert.match(desktopCspFindings(desktop.replace("script-src 'self'", "script-src&#32;https://evil.example")).join(), /character reference/);
+  // Codex finding: a meta policy outside <head>, after a script, or twice does not protect the page.
+  const metaTag = /<meta http-equiv="Content-Security-Policy"[^>]*>/.exec(desktop)[0];
+  const moved = desktop.replace(metaTag, '').replace('<div id="root">', `${metaTag}<div id="root">`);
+  assert.match(desktopCspFindings(moved).join(), /inside <head> before any script/);
+  const late = desktop.replace(metaTag, '').replace('</head>', `${metaTag}</head>`);
+  assert.match(desktopCspFindings(late).join(), /before any script/);
+  assert.match(desktopCspFindings(desktop.replace(metaTag, metaTag + metaTag)).join(), /the only one/);
+  // Codex findings: a commented-out tag, and a second header call that would override the policy.
+  assert.match(desktopCspFindings(desktop.replace(metaTag, `<!--${metaTag}-->`)).join(), /HTML comment/);
+  assert.match(remoteCspFindings({ html: remotePage.replace('<body>', '<body><!-- x -->'), gatewaySource }).join(), /HTML comment/);
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: `${gatewaySource}\nres.setHeader('Content-Security-Policy', 'default-src *');` }).join(), /more than once/);
+  // Codex finding: the middleware must be mounted, and before any route.
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace('app.use(securityHeaders);', '') }).join(), /first middleware/);
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace('app.use(securityHeaders);', "app.get('/remote/', serve);\n  app.use(securityHeaders);") }).join(), /first middleware/);
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace("script-src 'self'", "script-src\\x20'self'") }).join(), /escape sequence/);
+});
+
+test('phase F: Electron must be one of the three supported major versions', () => {
+  assert.deepEqual(electronSupportFindings('45.2.3', 47), []);
+  assert.deepEqual(electronSupportFindings('47.0.0', 47), []);
+  assert.match(electronSupportFindings('44.0.0', 47).join(), /out of support \(supported: 45 to 47\)/);
+  assert.match(electronSupportFindings('x', 47).join(), /not readable/);
+  // Codex finding: the upper bound and prereleases.
+  assert.match(electronSupportFindings('48.0.0-beta.1', 47).join(), /prerelease/);
+  assert.match(electronSupportFindings('47.0.0-alpha.3', 47).join(), /prerelease/);
+  assert.match(electronSupportFindings('48.0.0', 47).join(), /newer than LATEST_ELECTRON_MAJOR 47; raise it/);
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(electronSupportFindings(String(pkg.devDependencies.electron).replace(/^[^\d]*/, '')), [], 'the pinned Electron is supported');
 });

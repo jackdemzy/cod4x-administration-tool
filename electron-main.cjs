@@ -10,7 +10,7 @@ const HOST='127.0.0.1';
 const DESKTOP_CLIENT_TOKEN=crypto.randomBytes(32).toString('hex');
 // Security audit 4.18.26 (A6-1): windows show only the app page, links open in the system
 // browser, the desktop header and the IPC handlers serve only the main window's app page.
-const {isAppPage,externalUrlAllowed,desktopHeaderAllowed,permissionAllowed,rememberedLoginBackendAllowed}=require('./lib/electron-navigation-policy.cjs');
+const {isAppPage,externalUrlAllowed,desktopHeaderAllowed,permissionAllowed,rememberedLoginBackendAllowed,ipcArgsAllowed}=require('./lib/electron-navigation-policy.cjs');
 const {openCappedLog}=require('./lib/capped-log.cjs');
 const {createReadyWatcher}=require('./lib/backend-ready.cjs');
 const APP_INDEX=path.join(__dirname,'dist','index.html');
@@ -29,6 +29,8 @@ let mainWebContentsId=null;
 function handle(channel, listener){
   ipcMain.handle(channel, (event, ...args) => {
     if(event.sender.id!==mainWebContentsId||!event.senderFrame||event.senderFrame.parent||!isAppPage(event.senderFrame.url,APP_INDEX)) throw new Error('IPC_SENDER_REFUSED');
+    // Block 24 phase F: arguments only in the channel's fixed shape (lib/electron-navigation-policy.cjs).
+    if(!ipcArgsAllowed(channel,args)) throw new Error('IPC_ARGS_REFUSED');
     return listener(event, ...args);
   });
 }

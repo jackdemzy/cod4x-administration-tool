@@ -81,3 +81,49 @@ test('A6-5: the advisories document lists every production dependency', async ()
   const doc = await fs.readFile(new URL('../docs/SECURITY-ADVISORIES.md', import.meta.url), 'utf8');
   for (const name of Object.keys(pkg.dependencies)) assert.ok(doc.includes(`\`${name}\``), name);
 });
+
+// Block 24 phase F: fixed argument schemas for every IPC channel.
+test('phase F: every IPC channel of electron-main and the preload has a schema, and no schema is unused', async () => {
+  const main = await fs.readFile(new URL('../electron-main.cjs', import.meta.url), 'utf8');
+  const preload = await fs.readFile(new URL('../electron-preload.cjs', import.meta.url), 'utf8');
+  const handled = [...main.matchAll(/^handle\('([^']+)'/gm)].map(match => match[1]).sort();
+  const invoked = [...new Set([...preload.matchAll(/ipcRenderer\.invoke\('([^']+)'/g)].map(match => match[1]))].sort();
+  const schemas = Object.keys(policy.IPC_SCHEMAS).sort();
+  assert.ok(handled.length >= 5, handled.join(','));
+  assert.deepEqual(handled, schemas, 'handlers vs schemas');
+  assert.deepEqual(invoked, schemas, 'preload channels vs schemas');
+  assert.ok(!/\bipcMain\.on\(|\bipcRenderer\.send\(|\bipcRenderer\.sendSync\(/.test(main + preload), 'no fire-and-forget channels outside the schemas');
+});
+
+test('phase F: handle() refuses arguments outside the schema before the listener runs', async () => {
+  const main = await fs.readFile(new URL('../electron-main.cjs', import.meta.url), 'utf8');
+  const body = /function handle\([\s\S]*?\n\}/.exec(main)[0];
+  const sender = body.indexOf('IPC_SENDER_REFUSED'), args = body.indexOf("ipcArgsAllowed(channel,args)"), refused = body.indexOf('IPC_ARGS_REFUSED'), listener = body.indexOf('return listener(');
+  assert.ok(sender > 0 && args > sender && refused > args && listener > refused, 'sender check, then argument check, then the listener');
+});
+
+test('phase F: argument schemas accept the app\'s calls and refuse wrong types, extra or missing arguments and long values', () => {
+  const allowed = policy.ipcArgsAllowed;
+  for (const channel of ['select-runtime-folder', 'select-runtime-executable', 'get-remembered-login', 'clear-remembered-login']) {
+    assert.equal(allowed(channel, []), true, channel);
+    assert.equal(allowed(channel, ['x']), false, `${channel} extra argument`);
+    assert.equal(allowed(channel, [undefined]), false, `${channel} undefined argument`);
+  }
+  const ok = { username: 'admin', password: 'Correct-horse-1!' };
+  assert.equal(allowed('save-remembered-login', [ok]), true);
+  assert.equal(allowed('save-remembered-login', [{ username: 'a'.repeat(64), password: 'p'.repeat(512) }]), true, 'at the limits');
+  const refused = [
+    [], [ok, ok], ['admin'], [null], [[ok]],
+    [{ username: 'admin' }], [{ ...ok, extra: 1 }], [{ username: 5, password: 'x' }], [{ username: 'admin', password: undefined }],
+    [{ username: 'a'.repeat(65), password: 'x' }], [{ username: 'admin', password: 'p'.repeat(513) }],
+    [Object.assign(Object.create({ inherited: 1 }), ok)], [Object.assign(new Map(), ok)],
+  ];
+  for (const args of refused) assert.equal(allowed('save-remembered-login', args), false, JSON.stringify(args));
+  for (const channel of ['unknown', '__proto__', 'constructor', 'toString', '', null]) assert.equal(allowed(channel, []), false, String(channel));
+  assert.equal(allowed('get-remembered-login', 'not an array'), false);
+});
+
+test('A6-3 regression: copy buttons and the RCON console keep their clipboard permission', () => {
+  assert.equal(policy.permissionAllowed({ permission: 'clipboard-sanitized-write', webContentsId: 3, url: `${app}#/rcon` }, 3, index), true);
+  assert.equal(policy.permissionAllowed({ permission: 'clipboard-read', webContentsId: 3, url: app }, 3, index), false);
+});
