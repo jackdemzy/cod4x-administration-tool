@@ -55,6 +55,10 @@ function restorePrototypes(before) {
       if (!saved.has(key)) { delete proto[key]; changed.push(String(key)); }
       else if (!sameDescriptor(saved.get(key), now)) { Object.defineProperty(proto, key, saved.get(key)); changed.push(String(key)); }
     }
+    // A deleted built-in is missing from the loop above: put it back from the snapshot.
+    for (const [key, descriptor] of saved) {
+      if (!Object.prototype.hasOwnProperty.call(proto, key)) { Object.defineProperty(proto, key, descriptor); changed.push(String(key)); }
+    }
   });
   return changed;
 }
