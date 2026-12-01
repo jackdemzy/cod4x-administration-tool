@@ -50,7 +50,8 @@ for (const lang of ['en', 'de']) {
       const button = pages.nth(index);
       const name = (await button.innerText()).replace(/\s+/g, ' ').trim();
       await button.click();
-      await page.getByRole('status').filter({ hasText: /Loading section|Bereich wird geladen/ }).waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
+      // A section that does not finish loading fails here instead of axe checking only the fallback.
+      await page.getByRole('status').filter({ hasText: /Loading section|Bereich wird geladen/ }).waitFor({ state: 'detached', timeout: 15000 });
       await page.waitForTimeout(300);
       const found = await axeFindings(page);
       // Every enabled control of the page is in the Tab order (no tabindex=-1, no positive tabindex).
