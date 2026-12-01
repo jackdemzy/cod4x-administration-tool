@@ -54,16 +54,23 @@ export function InstanceConfigEditor({ instance, request, de }) {
   }
   // Phase J desktop run: the activation line kept "STOPPED – changed since last start" after the server had
   // started again. When the run changes, refresh only the activation, so edits in progress stay as they are.
+  // The start writes its activation record a few seconds after the process is RUNNING, so an UNKNOWN answer
+  // for an active run is asked again (every 3 s, at most 10 times).
   const runKey = `${instance.runtime?.runId || ''}:${instance.runtime?.status || ''}`;
   const loaded = Boolean(configuration);
+  const [activationRetry, setActivationRetry] = useState(0);
+  useEffect(() => { setActivationRetry(0); }, [runKey]);
   useEffect(() => {
     if (!loaded || operation.current) return undefined;
-    let cancelled = false;
-    call().then(current => {
-      if (!cancelled && mounted.current) setConfiguration(previous => previous ? { ...previous, activation: current.activation } : previous);
+    let cancelled = false, timer = null;
+    const refresh = () => call().then(current => {
+      if (cancelled || !mounted.current) return;
+      setConfiguration(previous => previous ? { ...previous, activation: current.activation } : previous);
+      if (current.activation?.state === 'UNKNOWN' && active && activationRetry < 10) timer = setTimeout(() => { if (!cancelled) setActivationRetry(count => count + 1); }, 3000);
     }).catch(() => { /* the next manual load shows the error */ });
-    return () => { cancelled = true; };
-  }, [runKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    refresh();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [runKey, loaded, activationRetry]); // eslint-disable-line react-hooks/exhaustive-deps
   async function action(kind) {
     if (operation.current) return;
     operation.current = true; setBusy(true); setError(''); setMessage('');
