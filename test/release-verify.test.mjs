@@ -136,6 +136,9 @@ test('phase F: cspFindings requires the restrictive directives', async () => {
   assert.match(desktopCspFindings(desktop.replace(metaTag, `<!--${metaTag}-->`)).join(), /HTML comment/);
   assert.match(remoteCspFindings({ html: remotePage.replace('<body>', '<body><!-- x -->'), gatewaySource }).join(), /HTML comment/);
   assert.match(remoteCspFindings({ html: remotePage, gatewaySource: `${gatewaySource}\nres.setHeader('Content-Security-Policy', 'default-src *');` }).join(), /more than once/);
+  // Codex finding: the middleware must be mounted, and before any route.
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace('app.use(securityHeaders);', '') }).join(), /first middleware/);
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace('app.use(securityHeaders);', "app.get('/remote/', serve);\n  app.use(securityHeaders);") }).join(), /first middleware/);
   assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace("script-src 'self'", "script-src\\x20'self'") }).join(), /escape sequence/);
 });
 

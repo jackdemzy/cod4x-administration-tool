@@ -198,6 +198,10 @@ export function remoteCspFindings({ html, gatewaySource }) {
   if (!/res\.setHeader\('Content-Security-Policy', REMOTE_CSP\)/.test(gatewaySource || '')) findings.push('remote CSP: the gateway does not send REMOTE_CSP');
   // Any other mention of the header could set or override it, so that one call must be the only one.
   else if ((gatewaySource.match(/content-security-policy/gi) || []).length !== 1) findings.push('remote CSP: the gateway names Content-Security-Policy more than once');
+  // The header middleware must be the gateway's first middleware, ahead of every route; the served
+  // header itself is checked against REMOTE_CSP by test/remote.test.mjs.
+  const firstUse = /\bapp\.(?:use|get|post|all)\(([^)]*)\)/.exec(gatewaySource || '');
+  if (!firstUse || firstUse[1].trim() !== 'securityHeaders' || !/const securityHeaders = [^;]*\n[^]*?res\.setHeader\('Content-Security-Policy', REMOTE_CSP\)/.test(gatewaySource)) findings.push('remote CSP: securityHeaders is not the first middleware of the gateway');
   findings.push(...inlineScriptFindings(html, 'remote page'));
   return findings;
 }
