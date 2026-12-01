@@ -73,7 +73,8 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
         child.on('exit', () => { child.gone = true; void server.close(); });
         await fs.mkdir(path.join(home, 'main'), { recursive: true });
         // printExecing 'qconsole': like the Windows core, the console only reaches qconsole.log (Phase J desktop run).
-        const logged = printExecing === 'qconsole' ? execs.map(name => `execing ${name}\n`).join('') : '';
+        // More than the UI's 64 KiB tail follows, so the confirmation must not depend on that tail.
+        const logged = printExecing === 'qconsole' ? `${execs.map(name => `execing ${name}\n`).join('')}${'^4CRC32 for zone/english/fixture.ff\n'.repeat(3000)}` : '';
         await fs.appendFile(path.join(home, 'main', 'qconsole.log'), `${logged}----- Server Initialization -----\n${plugins.map((name, i) => `Plugin ${name} loaded successfully. Server is currently running ${i + 1} plugins.\n`).join('')}Server: mp_backlot\nRcon from 127.0.0.1: status\n`);
         child.emit('spawn');
         // printExecing: true prints on stdout, 'stderr' like the native Linux core 21.2, false not at all.
@@ -97,7 +98,10 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
     },
   }, options) });
   await manager.load();
-  const create = async (id, port) => manager.create({ id, name: `RCON ${id}`, platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath, port: port ?? await freeUdpPort() });
+  // Two quick freeUdpPort() calls can return the same port (CI: INSTANCE_PORT_CONFLICT); never hand one out twice.
+  const usedPorts = new Set();
+  const nextPort = async () => { for (;;) { const port = await freeUdpPort(); if (!usedPorts.has(port)) { usedPorts.add(port); return port; } } };
+  const create = async (id, port) => manager.create({ id, name: `RCON ${id}`, platform: 'windows', serverCore: { executablePath, version: '21.3' }, basePath, port: port ?? await nextPort() });
   async function setCredential(id, kind, value) {
     const status = await credentialService.status();
     if (!status.initialized) await credentialService.initialize(VAULT_PASSPHRASE);

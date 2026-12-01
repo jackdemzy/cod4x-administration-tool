@@ -55,7 +55,8 @@ export function InstanceConfigEditor({ instance, request, de }) {
   // Phase J desktop run: the activation line kept "STOPPED – changed since last start" after the server had
   // started again. When the run changes, refresh only the activation, so edits in progress stay as they are.
   // The start writes its activation record a few seconds after the process is RUNNING, so an UNKNOWN answer
-  // for an active run is asked again (every 3 s, at most 10 times).
+  // for an active run is asked again (every 3 s, at most 10 times). A refresh skipped during an editor action
+  // runs when the action ends (`busy` changes).
   const runKey = `${instance.runtime?.runId || ''}:${instance.runtime?.status || ''}`;
   const loaded = Boolean(configuration);
   const [activationRetry, setActivationRetry] = useState(0);
@@ -70,7 +71,7 @@ export function InstanceConfigEditor({ instance, request, de }) {
     }).catch(() => { /* the next manual load shows the error */ });
     refresh();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, [runKey, loaded, activationRetry]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [runKey, loaded, activationRetry, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   async function action(kind) {
     if (operation.current) return;
     operation.current = true; setBusy(true); setError(''); setMessage('');
