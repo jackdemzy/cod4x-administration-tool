@@ -1,21 +1,25 @@
-import { Component, useState, useRef, useEffect, useMemo } from "react";
+import { Component, Suspense, lazy, useState, useRef, useEffect, useMemo } from "react";
 import { RuntimePersistenceWarning } from "./lib/runtime-persistence-warning.mjs";
-import { InstanceConfigEditor } from "./lib/instance-config-editor.jsx";
-import { InstanceCredentialEditor } from "./lib/instance-credential-editor.jsx";
-import { RemoteHostsPanel } from "./lib/remote-hosts.jsx";
 import { MENU_LABELS, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
-import { InstanceRconConsole } from "./lib/instance-rcon-console.jsx";
-import { InstanceMasterStatus } from "./lib/instance-master-status.jsx";
-import { InstancePluginManager } from "./lib/instance-plugin-manager.jsx";
-import { RestorePointsPanel, InstanceCoreChange } from "./lib/restore-points-panel.jsx";
-import { B3DependencyPanel } from "./lib/b3-dependency-panel.jsx";
-import { InstanceB3Runtime } from "./lib/instance-b3-runtime.jsx";
-import { InstanceB3Database } from "./lib/instance-b3-database.jsx";
-import { InstanceB3Admin } from "./lib/instance-b3-admin.jsx";
-import { InstanceOnlinePlayers } from "./lib/instance-online-players.jsx";
-import { MonitorDashboard } from "./lib/monitor-dashboard.jsx";
-import { RemoteAccessPanel } from "./lib/remote-access-panel.jsx";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FPS_PROMOD_RELEASES, DEFAULT_FPS_PROMOD_VERSION, FPSAC_VERSION, normalizeCod4xVersion } from "./lib/component-versions.mjs";
+// Block 24 phase G: the panels of the runtime, monitoring and Remote Linux pages load with their
+// page (own chunks), so the overview opens without them. Suspense fallbacks have role="status".
+const lazyPanel = (load, name) => lazy(() => load().then(module => ({ default: module[name] })));
+const InstanceConfigEditor = lazyPanel(() => import("./lib/instance-config-editor.jsx"), "InstanceConfigEditor");
+const InstanceCredentialEditor = lazyPanel(() => import("./lib/instance-credential-editor.jsx"), "InstanceCredentialEditor");
+const RemoteHostsPanel = lazyPanel(() => import("./lib/remote-hosts.jsx"), "RemoteHostsPanel");
+const InstanceRconConsole = lazyPanel(() => import("./lib/instance-rcon-console.jsx"), "InstanceRconConsole");
+const InstanceMasterStatus = lazyPanel(() => import("./lib/instance-master-status.jsx"), "InstanceMasterStatus");
+const InstancePluginManager = lazyPanel(() => import("./lib/instance-plugin-manager.jsx"), "InstancePluginManager");
+const B3DependencyPanel = lazyPanel(() => import("./lib/b3-dependency-panel.jsx"), "B3DependencyPanel");
+const InstanceB3Runtime = lazyPanel(() => import("./lib/instance-b3-runtime.jsx"), "InstanceB3Runtime");
+const InstanceB3Database = lazyPanel(() => import("./lib/instance-b3-database.jsx"), "InstanceB3Database");
+const InstanceB3Admin = lazyPanel(() => import("./lib/instance-b3-admin.jsx"), "InstanceB3Admin");
+const InstanceOnlinePlayers = lazyPanel(() => import("./lib/instance-online-players.jsx"), "InstanceOnlinePlayers");
+const MonitorDashboard = lazyPanel(() => import("./lib/monitor-dashboard.jsx"), "MonitorDashboard");
+const RemoteAccessPanel = lazyPanel(() => import("./lib/remote-access-panel.jsx"), "RemoteAccessPanel");
+const RestorePointsPanel = lazyPanel(() => import("./lib/restore-points-panel.jsx"), "RestorePointsPanel");
+const InstanceCoreChange = lazyPanel(() => import("./lib/restore-points-panel.jsx"), "InstanceCoreChange");
 
 /**
  * COD4X CONTROL — CoD4x Admin Panel
@@ -2605,7 +2609,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         <div><div className="topbar-kicker">COD4X CONTROL <span>/</span> {currentLabel.toUpperCase()}</div><div className="topbar-title">{tab==="overview"?"SERVER OVERVIEW":"SERVER ADMINISTRATION"}</div></div>
         <div className="topbar-right"><span className="topbar-version">4.18.31</span><span style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
       </header>
-      <div className="content-frame"><TabErrorBoundary key={tab} de={de}>
+      <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab}/>}
         {tab==="monitor"&&<><Header title="Monitoring" sub={lang==="de"?"Status, Spieler, Verlauf und Ausfälle aller Serverinstanzen":"Status, players, history and outages of all server instances"}/><MonitorDashboard de={lang==="de"} request={monitorRequest}/><RemoteAccessPanel de={lang==="de"} request={remoteRequest} isAdmin={user?.role==="admin"} canAlerts={["admin","operator"].includes(user?.role)}/></>}
         {tab==="config"&&<ConfigBuilder t={t} lang={lang}/>}
@@ -2619,7 +2623,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="rcon"&&<RCONCommands t={t}/>}
         {tab==="versions"&&<VersionManager t={t} lang={lang}/>}
         {tab==="tools"&&<><DvarBrowser t={t}/><GSCAssistant t={t} lang={lang}/></>}
-      </TabErrorBoundary></div>
+      </Suspense></TabErrorBoundary></div>
       <footer className="app-footer"><span>COD4X CONTROL 4.18.31</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
     </main>
   </div>;

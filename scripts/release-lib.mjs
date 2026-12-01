@@ -259,6 +259,28 @@ export function electronSupportFindings(version, latestMajor = LATEST_ELECTRON_M
   return [];
 }
 
+// Block 24 phase G: size budget. The start bundle (the script dist/index.html loads first) and
+// app.asar may grow by at most 10 % over the values measured for 4.18.32; a larger release needs a
+// deliberate raise here (with the reason in the changelog).
+export const RELEASE_BUDGET = Object.freeze({ startBundleBytes: 403_153, asarBytes: Object.freeze({ linux: 0, win: 0 }) });
+export const BUDGET_TOLERANCE = 1.10;
+export function budgetFindings(sizes, budget) {
+  const findings = [];
+  for (const [name, limit] of Object.entries(budget)) {
+    const size = sizes[name];
+    if (!Number.isInteger(size) || size < 0) { findings.push(`${name}: size not measured`); continue; }
+    if (!Number.isInteger(limit) || limit <= 0) { findings.push(`${name}: no budget set`); continue; }
+    const allowed = Math.floor(limit * BUDGET_TOLERANCE);
+    if (size > allowed) findings.push(`${name} ${size} bytes is over the budget ${limit} + 10 % (${allowed})`);
+  }
+  return findings;
+}
+
+// The start bundle of a built page: the module script dist/index.html loads.
+export function startScriptOf(html) {
+  return /<script type="module" crossorigin src="\.\/(assets\/[^"]+\.js)"><\/script>/.exec(html || '')?.[1] || null;
+}
+
 // npm runs through node itself (no shell on Windows): npm_execpath under `npm run`, otherwise the npm
 // that ships next to this Node (Windows: <node dir>\node_modules\npm; Linux: <prefix>/lib/node_modules/npm).
 export function findNpmCli(env = process.env, execPath = process.execPath) {

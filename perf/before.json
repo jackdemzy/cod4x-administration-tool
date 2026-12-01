@@ -1,0 +1,74 @@
+{
+  "node": "v22.23.5",
+  "platform": "linux-x64",
+  "cpus": 4,
+  "backend": {
+    "healthMs": 234,
+    "runs": [
+      244,
+      189,
+      229,
+      264,
+      212,
+      232,
+      234,
+      241,
+      242
+    ]
+  },
+  "renderer": {
+    "firstRenderMs": 50,
+    "runs": [
+      50,
+      50,
+      48,
+      44,
+      56,
+      43,
+      46,
+      55,
+      51
+    ]
+  },
+  "bundles": {
+    "desktop": [
+      {
+        "file": "assets/index-BR8NhLFz.js",
+        "bytes": 577823,
+        "gzip": 166297
+      },
+      {
+        "file": "assets/index-DBQA1Ft4.css",
+        "bytes": 7123,
+        "gzip": 2120
+      },
+      {
+        "file": "index.html",
+        "bytes": 619,
+        "gzip": 401
+      }
+    ],
+    "remote": [
+      {
+        "file": "assets/remote-B8bZ-vwU.js",
+        "bytes": 247894,
+        "gzip": 77299
+      },
+      {
+        "file": "assets/remote-Ce-u0C4D.css",
+        "bytes": 347,
+        "gzip": 235
+      },
+      {
+        "file": "remote.html",
+        "bytes": 630,
+        "gzip": 366
+      },
+      {
+        "file": "sw.js",
+        "bytes": 2481,
+        "gzip": 1011
+      }
+    ]
+  }
+}
