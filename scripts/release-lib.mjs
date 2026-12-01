@@ -192,6 +192,8 @@ export function remoteCspFindings({ html, gatewaySource }) {
   const findings = [];
   const literal = /export const REMOTE_CSP = "([^"]+)";/.exec(gatewaySource || '');
   if (!literal) findings.push('remote CSP: REMOTE_CSP not found in lib/remote-gateway.mjs');
+  // Escapes would be decoded by JavaScript before the header is sent; the check reads raw text.
+  else if (literal[1].includes('\\')) findings.push('remote CSP: escape sequence in REMOTE_CSP');
   else findings.push(...cspFindings(literal[1], { name: 'remote CSP' }));
   if (!/res\.setHeader\('Content-Security-Policy', REMOTE_CSP\)/.test(gatewaySource || '')) findings.push('remote CSP: the gateway does not send REMOTE_CSP');
   findings.push(...inlineScriptFindings(html, 'remote page'));
@@ -202,7 +204,12 @@ export function remoteCspFindings({ html, gatewaySource }) {
 // frame-ancestors is ignored in a meta policy, so it is not required there.
 export function desktopCspFindings(html) {
   const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/i.exec(html || '');
-  return [...(meta ? cspFindings(meta[1], { name: 'desktop CSP', frameAncestors: false }) : ['desktop CSP: no meta policy in dist/index.html']), ...inlineScriptFindings(html, 'desktop page')];
+  // The browser decodes character references in the attribute; the check reads raw text, so a
+  // reference (e.g. &#32;) is a finding instead of being checked in its undecoded form.
+  const policy = !meta ? ['desktop CSP: no meta policy in dist/index.html']
+    : meta[1].includes('&') ? ['desktop CSP: character reference in the meta policy']
+      : cspFindings(meta[1], { name: 'desktop CSP', frameAncestors: false });
+  return [...policy, ...inlineScriptFindings(html, 'desktop page')];
 }
 
 // script-src 'self' blocks inline scripts and handlers anyway; a built page that has one is broken.
@@ -224,9 +231,13 @@ function inlineScriptFindings(html, name) {
 // raised when a new stable major comes out (npm view electron dist-tags.latest; 45 on 2026-12-01).
 export const LATEST_ELECTRON_MAJOR = 45;
 export function electronSupportFindings(version, latestMajor = LATEST_ELECTRON_MAJOR) {
-  const major = Number(/^(\d+)\./.exec(String(version))?.[1]);
-  if (!Number.isInteger(major)) return [`Electron version ${version} not readable`];
+  const match = /^(\d+)\.\d+\.\d+(-.+)?$/.exec(String(version));
+  if (!match) return [`Electron version ${version} not readable`];
+  const major = Number(match[1]);
+  if (match[2]) return [`Electron ${version} is a prerelease`];
   if (major < latestMajor - 2) return [`Electron ${version} is out of support (supported: ${latestMajor - 2} to ${latestMajor})`];
+  // A newer major is fine once it is stable, but then LATEST_ELECTRON_MAJOR is out of date.
+  if (major > latestMajor) return [`Electron ${version} is newer than LATEST_ELECTRON_MAJOR ${latestMajor}; raise it`];
   return [];
 }
 

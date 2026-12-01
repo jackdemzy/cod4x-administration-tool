@@ -93,7 +93,7 @@ test('phase F: a missing, unsent or weakened remote CSP is a finding', () => {
   assert.match(remoteCspFindings({ html: '', gatewaySource }).join(), /no HTML/);
 });
 
-test('phase F: cspFindings requires the restrictive directives', () => {
+test('phase F: cspFindings requires the restrictive directives', async () => {
   const good = "default-src 'none'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
   assert.deepEqual(cspFindings(good), []);
   assert.deepEqual(cspFindings(''), ['CSP: no policy']);
@@ -121,6 +121,11 @@ test('phase F: cspFindings requires the restrictive directives', () => {
   assert.deepEqual(cspFindings(`${good}; script-src-elem 'self'; script-src-attr 'none'`), []);
   assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'unsafe-inline'; script-src 'self'")).join(), /script-src appears twice.*script-src allows 'unsafe-inline'/);
   assert.match(desktopCspFindings(remotePage).join(), /no meta policy/);
+  // Codex finding: character references and escapes are decoded before the browser applies them.
+  const { withDesktopCsp } = await import('../lib/desktop-csp.mjs');
+  const desktop = withDesktopCsp(remotePage);
+  assert.match(desktopCspFindings(desktop.replace("script-src 'self'", "script-src&#32;https://evil.example")).join(), /character reference/);
+  assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace("script-src 'self'", "script-src\\x20'self'") }).join(), /escape sequence/);
 });
 
 test('phase F: Electron must be one of the three supported major versions', () => {
@@ -128,6 +133,10 @@ test('phase F: Electron must be one of the three supported major versions', () =
   assert.deepEqual(electronSupportFindings('47.0.0', 47), []);
   assert.match(electronSupportFindings('44.0.0', 47).join(), /out of support \(supported: 45 to 47\)/);
   assert.match(electronSupportFindings('x', 47).join(), /not readable/);
+  // Codex finding: the upper bound and prereleases.
+  assert.match(electronSupportFindings('48.0.0-beta.1', 47).join(), /prerelease/);
+  assert.match(electronSupportFindings('47.0.0-alpha.3', 47).join(), /prerelease/);
+  assert.match(electronSupportFindings('48.0.0', 47).join(), /newer than LATEST_ELECTRON_MAJOR 47; raise it/);
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.deepEqual(electronSupportFindings(String(pkg.devDependencies.electron).replace(/^[^\d]*/, '')), [], 'the pinned Electron is supported');
 });
