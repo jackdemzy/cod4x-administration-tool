@@ -105,7 +105,7 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 
 ## Development
 
-- About 1,100 tests plus one gate per roadmap block (`npm run preflight`)
+- About 1,200 tests plus one gate per roadmap block (`npm run preflight`)
 - CI on Windows and Linux
 - Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.18.32.md`)
 - License: AGPL-3.0-or-later
@@ -444,7 +444,7 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 
 ## 4.18.32 testing and hardening note
 
-4.18.32 implements roadmap Block 24 (testing, hardening and optimisation; functions unchanged). New checks: zizmor workflow audit and OpenSSF Scorecard, CycloneDX SBOM and signed build provenance for releases, measured test coverage with a CI floor, fuzzing of the parsers and validators, an upgrade test from the saved data of every earlier release, a load and leak test (two leaks fixed), IPC argument schemas in Electron, CSP and Electron support checks in `release-verify`, lazy-loaded panels (start bundle 578 → 403 KB) with a size budget, and accessibility checks (axe WCAG 2.1 AA, keyboard, labels, contrast, focus) with the fixes they found. The native runs (real core, Windows desktop, long load run) are open. Details: `CHANGELOG-4.18.32.md`.
+4.18.32 implements roadmap Block 24 (testing, hardening and optimisation; functions unchanged). New checks: zizmor workflow audit and OpenSSF Scorecard, CycloneDX SBOM and signed build provenance for releases, measured test coverage with a CI floor, fuzzing of the parsers and validators, an upgrade test from the saved data of every earlier release, a load and leak test (two leaks fixed), IPC argument schemas in Electron, CSP and Electron support checks in `release-verify`, lazy-loaded panels (start bundle 578 → 403 KB) with a size budget, and accessibility checks (axe WCAG 2.1 AA, keyboard, labels, contrast, focus) with the fixes they found. The native runs (real core, Windows desktop, long load run) are open. Details: `CHANGELOG-4.18.32.md`, summary in German: `docs/BLOCK-24-REPORT.md`.
 
 ## 4.18.31 UI language note
 
