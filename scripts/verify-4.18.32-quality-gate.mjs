@@ -12,12 +12,14 @@ const release = read(".github/workflows/release.yml");
 const verify = read("scripts/release-verify.mjs");
 const pkg = (() => { try { return JSON.parse(read("package.json")); } catch { return {}; } })();
 // The text of one job: its own lines up to the next top-level key. A job that is switched off
-// (if: false, continue-on-error) does not count, and a pattern only matches a line that is not
+// (see below) does not count, and a pattern only matches a line that is not
 // commented out.
 const jobText = name => (ci.match(new RegExp(`^  ${name}:\\n(?:(?:    .*|\\s*)\\n)*`, "m")) || [""])[0];
 const job = (name, body) => {
   const text = jobText(name);
-  if (!text || /^\s+(?:if:\s*false|continue-on-error:\s*true)\s*$/m.test(text)) return false;
+  // Any continue-on-error (also as an expression), any job-level condition, and any condition
+  // that names false switch the check off.
+  if (!text || /^\s+continue-on-error:/m.test(text) || /^    if:/m.test(text) || /^\s+if:[^\n]*\bfalse\b/m.test(text)) return false;
   return new RegExp(`^[ \\t]+[^#\\n]*${body}`, "m").test(text);
 };
 

@@ -31,6 +31,8 @@ for (const [name, file, change, expected] of [
   ['a11y test step commented out', '.github/workflows/ci.yml', text => text.replace(/^(\s+)(run: node --test test\/a11y)/m, '$1# $2'), 'CI job a11y'],
   ['lazy-section test dropped from the browser job', '.github/workflows/ci.yml', text => text.replace(' test/lazy-sections.test.mjs', ''), 'CI job a11y'],
   ['zizmor gate allowed to fail', '.github/workflows/ci.yml', text => text.replace(/^(  zizmor:\n)/m, '$1    continue-on-error: true\n'), 'CI job zizmor'],
+  ['a11y job disabled by an expression', '.github/workflows/ci.yml', text => text.replace(/^(  a11y:\n)/m, '$1    if: ${{ false }}\n'), 'CI job a11y'],
+  ['coverage job allowed to fail by an expression', '.github/workflows/ci.yml', text => text.replace(/^(  coverage:\n)/m, '$1    continue-on-error: ${{ true }}\n'), 'CI job coverage'],
   ['coverage job without the baseline comparison', '.github/workflows/ci.yml', text => text.replace('run: npm run coverage:check', 'run: echo skipped'), 'CI job coverage'],
   ['no SBOM check', 'scripts/release-verify.mjs', text => text.replaceAll('sbomFindings(', 'sbomIgnored('), 'SBOM'],
   ['no size budget', 'scripts/release-verify.mjs', text => text.replaceAll('budgetFindings(', 'budgetIgnored('), 'size budget'],
