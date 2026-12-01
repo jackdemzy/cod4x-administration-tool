@@ -159,7 +159,8 @@ test('monitor store: relative folder refused, torn lines and foreign files skipp
   const original = console.error;
   console.error = message => errors.push(String(message));
   try { await broken.append({ t: now, id: 'x', up: true }); } finally { console.error = original; }
-  assert.match(errors.join('\n'), /\[monitor\] samples not written: ENOTDIR/);
+  // Linux reports a path below a file as ENOTDIR, Windows as ENOENT.
+  assert.match(errors.join('\n'), /\[monitor\] samples not written: (?:ENOTDIR|ENOENT)/);
 });
 
 test('B3 plugin validation: bad byte input, path lines without option, XML edge cases, code as bytes', async () => {
