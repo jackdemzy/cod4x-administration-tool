@@ -125,6 +125,13 @@ test('phase F: cspFindings requires the restrictive directives', async () => {
   const { withDesktopCsp } = await import('../lib/desktop-csp.mjs');
   const desktop = withDesktopCsp(remotePage);
   assert.match(desktopCspFindings(desktop.replace("script-src 'self'", "script-src&#32;https://evil.example")).join(), /character reference/);
+  // Codex finding: a meta policy outside <head>, after a script, or twice does not protect the page.
+  const metaTag = /<meta http-equiv="Content-Security-Policy"[^>]*>/.exec(desktop)[0];
+  const moved = desktop.replace(metaTag, '').replace('<div id="root">', `${metaTag}<div id="root">`);
+  assert.match(desktopCspFindings(moved).join(), /inside <head> before any script/);
+  const late = desktop.replace(metaTag, '').replace('</head>', `${metaTag}</head>`);
+  assert.match(desktopCspFindings(late).join(), /before any script/);
+  assert.match(desktopCspFindings(desktop.replace(metaTag, metaTag + metaTag)).join(), /the only one/);
   assert.match(remoteCspFindings({ html: remotePage, gatewaySource: gatewaySource.replace("script-src 'self'", "script-src\\x20'self'") }).join(), /escape sequence/);
 });
 

@@ -203,7 +203,15 @@ export function remoteCspFindings({ html, gatewaySource }) {
 // The desktop page (dist/index.html) carries its policy as a meta tag (lib/desktop-csp.mjs).
 // frame-ancestors is ignored in a meta policy, so it is not required there.
 export function desktopCspFindings(html) {
-  const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/i.exec(html || '');
+  // A meta policy counts only inside <head> and only for what follows it, so it must be in the head
+  // before any script or stylesheet, and there must be exactly one.
+  const text = typeof html === 'string' ? html : '';
+  const metas = [...text.matchAll(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"\s*\/?>/gi)];
+  const headStart = text.search(/<head\b[^>]*>/i), headEnd = text.search(/<\/head\s*>/i);
+  const firstResource = text.slice(Math.max(headStart, 0)).search(/<(?:script|link)\b/i);
+  const meta = metas.length === 1 && headStart >= 0 && metas[0].index > headStart && metas[0].index < headEnd
+    && (firstResource < 0 || metas[0].index < headStart + firstResource) ? metas[0] : null;
+  if (metas.length && !meta) return [`desktop CSP: the meta policy must be the only one, inside <head> before any script or stylesheet`, ...inlineScriptFindings(html, 'desktop page')];
   // The browser decodes character references in the attribute; the check reads raw text, so a
   // reference (e.g. &#32;) is a finding instead of being checked in its undecoded form.
   const policy = !meta ? ['desktop CSP: no meta policy in dist/index.html']
