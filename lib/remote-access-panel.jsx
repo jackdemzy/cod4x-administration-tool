@@ -44,7 +44,7 @@ export function SecondFactorSection({ request, de = true, me, onChange = () => {
     </> : enabled ? <>
       <p style={{ ...small, color: T.good }}>{L(de, `Eingerichtet · ${me.recoveryRemaining} Wiederherstellungscodes übrig`, `Enabled · ${me.recoveryRemaining} recovery codes left`)}</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <input style={input} type="password" placeholder={L(de, 'Passwort', 'Password')} value={password} onChange={e => setPassword(e.target.value)} />
+        <input aria-label={L(de, 'Passwort', 'Password')} style={input} type="password" placeholder={L(de, 'Passwort', 'Password')} value={password} onChange={e => setPassword(e.target.value)} />
         <button style={{ ...btn, color: T.bad, borderColor: `${T.bad}55`, background: 'transparent' }} onClick={() => run(async () => { await request('/api/auth/totp/disable', { method: 'POST', body: { password } }); setPassword(''); onChange(); })}>{L(de, 'Ausschalten', 'Disable')}</button>
       </div>
     </> : setup ? <>
@@ -52,7 +52,7 @@ export function SecondFactorSection({ request, de = true, me, onChange = () => {
       <div style={mono}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</div>
       <a href={setup.uri} style={{ ...small, color: T.good, wordBreak: 'break-all' }}>{setup.uri}</a>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <input style={input} inputMode="numeric" autoComplete="one-time-code" placeholder={L(de, '6-stelliger Code', '6-digit code')} value={code} onChange={e => setCode(e.target.value)} />
+        <input aria-label={L(de, '6-stelliger Code', '6-digit code')} style={input} inputMode="numeric" autoComplete="one-time-code" placeholder={L(de, '6-stelliger Code', '6-digit code')} value={code} onChange={e => setCode(e.target.value)} />
         <button style={btn} onClick={() => run(async () => { const data = await request('/api/auth/totp/confirm', { method: 'POST', body: { code } }); setCodes(data.recoveryCodes); setSetup(null); setCode(''); onChange(); })}>{L(de, 'Bestätigen', 'Confirm')}</button>
       </div>
     </> : <button style={btn} onClick={() => run(async () => setSetup(await request('/api/auth/totp/setup', { method: 'POST', body: {} })))}>{L(de, 'Einrichten', 'Set up')}</button>}
@@ -78,17 +78,17 @@ export function GatewaySection({ request, de = true, initial = null }) {
     {!remote.appBuilt && <p style={{ ...small, color: T.warn }}>{L(de, 'Die Web-App ist nicht gebaut (npm run build).', 'The web app is not built (npm run build).')}</p>}
     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
       <label style={{ ...small, display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={form.enabled} onChange={e => setForm({ ...form, enabled: e.target.checked })} />{L(de, 'Eingeschaltet', 'Enabled')}</label>
-      <select style={input} value={form.mode} onChange={e => setForm({ ...form, mode: e.target.value })}><option value="tailscale">{L(de, 'Tailscale (empfohlen)', 'Tailscale (recommended)')}</option><option value="lan">{L(de, 'Heimnetz mit eigenem Zertifikat', 'LAN with own certificate')}</option><option value="proxy">{L(de, 'Öffentliche Domain hinter Caddy', 'Public domain behind Caddy')}</option></select>
+      <select aria-label={L(de, 'Zugangsart', 'Access mode')} style={input} value={form.mode} onChange={e => setForm({ ...form, mode: e.target.value })}><option value="tailscale">{L(de, 'Tailscale (empfohlen)', 'Tailscale (recommended)')}</option><option value="lan">{L(de, 'Heimnetz mit eigenem Zertifikat', 'LAN with own certificate')}</option><option value="proxy">{L(de, 'Öffentliche Domain hinter Caddy', 'Public domain behind Caddy')}</option></select>
       <label style={{ ...small, display: 'flex', gap: 6, alignItems: 'center' }}>Port<input style={{ ...input, width: 90 }} inputMode="numeric" value={form.port} onChange={e => setForm({ ...form, port: e.target.value })} /></label>
     </div>
     {form.mode === 'lan' && <div style={{ display: 'grid', gap: 6 }}>
-      <input style={input} placeholder={L(de, 'LAN-Adresse, z. B. 192.168.1.20', 'LAN address, e.g. 192.168.1.20')} value={form.lanHost || ''} onChange={e => setForm({ ...form, lanHost: e.target.value })} />
-      <input style={input} placeholder={L(de, 'Zertifikat (PEM, absoluter Pfad)', 'Certificate (PEM, absolute path)')} value={form.certFile || ''} onChange={e => setForm({ ...form, certFile: e.target.value })} />
-      <input style={input} placeholder={L(de, 'Schlüssel (PEM, absoluter Pfad)', 'Key (PEM, absolute path)')} value={form.keyFile || ''} onChange={e => setForm({ ...form, keyFile: e.target.value })} />
+      <input aria-label={L(de, 'LAN-Adresse, z. B. 192.168.1.20', 'LAN address, e.g. 192.168.1.20')} style={input} placeholder={L(de, 'LAN-Adresse, z. B. 192.168.1.20', 'LAN address, e.g. 192.168.1.20')} value={form.lanHost || ''} onChange={e => setForm({ ...form, lanHost: e.target.value })} />
+      <input aria-label={L(de, 'Zertifikat (PEM, absoluter Pfad)', 'Certificate (PEM, absolute path)')} style={input} placeholder={L(de, 'Zertifikat (PEM, absoluter Pfad)', 'Certificate (PEM, absolute path)')} value={form.certFile || ''} onChange={e => setForm({ ...form, certFile: e.target.value })} />
+      <input aria-label={L(de, 'Schlüssel (PEM, absoluter Pfad)', 'Key (PEM, absolute path)')} style={input} placeholder={L(de, 'Schlüssel (PEM, absoluter Pfad)', 'Key (PEM, absolute path)')} value={form.keyFile || ''} onChange={e => setForm({ ...form, keyFile: e.target.value })} />
     </div>}
     <label style={{ ...small, display: 'flex', gap: 6, alignItems: 'center', color: form.actions ? T.warn : T.muted }}><input type="checkbox" checked={form.actions === true} onChange={e => setForm({ ...form, actions: e.target.checked })} />{L(de, 'Fernaktionen erlauben (Nachricht, Kick, Neustart) – nur admin/operator mit eigener Freigabe, Code-Fenster von 5 Minuten, Neustart immer mit eigenem Code; gilt auch über die öffentliche Domain', 'Allow remote actions (message, kick, restart) – admin/operator with their own switch only, 5-minute code window, restart always with its own code; also applies over the public domain')}</label>
     {form.mode === 'proxy' && <div style={{ display: 'grid', gap: 6 }}>
-      <input style={input} placeholder={L(de, 'Domain, z. B. monitor.example.org', 'Domain, e.g. monitor.example.org')} value={form.proxyDomain || ''} onChange={e => setForm({ ...form, proxyDomain: e.target.value })} />
+      <input aria-label={L(de, 'Domain, z. B. monitor.example.org', 'Domain, e.g. monitor.example.org')} style={input} placeholder={L(de, 'Domain, z. B. monitor.example.org', 'Domain, e.g. monitor.example.org')} value={form.proxyDomain || ''} onChange={e => setForm({ ...form, proxyDomain: e.target.value })} />
       <p style={{ ...small, color: T.warn }}>{L(de, `Das Gateway steht dann im offenen Internet: Zweiter Faktor ist für alle Rollen Pflicht, nach ${remote.proxyLoginLimit || 5} Fehlversuchen wird gesperrt. Tailscale bleibt die sicherere Wahl.`, `The gateway is then on the open internet: a second factor is required for every role and logins lock after ${remote.proxyLoginLimit || 5} failures. Tailscale remains the safer choice.`)}</p>
     </div>}
     <div><button style={btn} disabled={busy} onClick={() => run(() => request('/api/remote/settings', { method: 'POST', body: { ...form, port: Number(form.port) } }))}>{L(de, 'Speichern', 'Save')}</button></div>
@@ -143,7 +143,7 @@ export function NotificationsSection({ request, de = true, initial = null }) {
     <strong style={{ fontSize: 12, marginTop: 6 }}>Discord</strong>
     <p style={small}>{alerts.discord.configured ? <>{L(de, 'Webhook gesetzt:', 'Webhook set:')} <span style={{ fontFamily: 'monospace' }}>{alerts.discord.url}</span> · {lastText(alerts.discord.last, de)}</> : L(de, 'Kein Webhook. In Discord: Kanal bearbeiten → Integrationen → Webhooks → URL kopieren. Die URL wirkt wie ein Passwort.', 'No webhook. In Discord: edit channel → Integrations → Webhooks → copy URL. The URL works like a password.')}</p>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-      <input style={{ ...input, flex: '1 1 260px' }} type="password" autoComplete="off" placeholder="https://discord.com/api/webhooks/…" value={webhook} onChange={e => setWebhook(e.target.value)} />
+      <input aria-label={L(de, 'Discord-Webhook-Adresse', 'Discord webhook URL')} style={{ ...input, flex: '1 1 260px' }} type="password" autoComplete="off" placeholder="https://discord.com/api/webhooks/…" value={webhook} onChange={e => setWebhook(e.target.value)} />
       <button style={btn} disabled={busy || !webhook.trim()} onClick={async () => { await save({ discordUrl: webhook.trim() }); setWebhook(''); }}>{L(de, 'Setzen', 'Set')}</button>
       {alerts.discord.configured && <button style={{ ...btn, color: T.bad, borderColor: `${T.bad}55`, background: 'transparent' }} disabled={busy} onClick={() => save({ discordUrl: null })}>{L(de, 'Entfernen', 'Remove')}</button>}
     </div>

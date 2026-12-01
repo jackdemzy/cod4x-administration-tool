@@ -13,8 +13,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const APP_ORIGIN = 'http://127.0.0.1:8787';
 
 // A Chromium to drive: COD4X_TEST_CHROMIUM, the Playwright browser of this machine, or an installed
-// Chrome (GitHub runners have one). null when there is none; the caller skips.
+// Chrome (GitHub runners have one). null when there is none; the caller skips. With
+// COD4X_REQUIRE_BROWSER=1 (the CI accessibility job) a missing browser is an error, not a skip.
 export async function launchBrowser() {
+  const browser = await findBrowser();
+  if (!browser && process.env.COD4X_REQUIRE_BROWSER === '1') throw new Error('no Chromium found, but COD4X_REQUIRE_BROWSER=1');
+  return browser;
+}
+
+async function findBrowser() {
   let chromium;
   try { ({ chromium } = await import('playwright-core')); } catch { return null; }
   const candidates = [];
@@ -68,8 +75,8 @@ export async function startBackend() {
   throw new Error(`backend did not start: ${diagnostics}`);
 }
 
-// Opens the page signed in as a fresh administrator. Collects console errors and CSP reports.
-export async function openApp(browser, { indexHtml, backend, lang = 'en' }) {
+// Opens the page signed in as a fresh administrator; onSignInPage(page) runs on the sign-in form first. Collects console errors and CSP reports.
+export async function openApp(browser, { indexHtml, backend, lang = 'en', onSignInPage = null }) {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   await context.addInitScript(value => { try { localStorage.setItem('cod4x.ui.lang', value); } catch {} }, lang);
   await context.route(`${APP_ORIGIN}/**`, async route => {
@@ -89,6 +96,8 @@ export async function openApp(browser, { indexHtml, backend, lang = 'en' }) {
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', error => errors.push(String(error)));
   await page.goto(pathToFileURL(indexHtml).href);
+  await page.locator('input[autocomplete="username"]').waitFor({ timeout: 15000 });
+  if (onSignInPage) await onSignInPage(page);
   const password = `Ui-${crypto.randomBytes(12).toString('hex')}-9!`;
   await page.locator('input[autocomplete="username"]').fill('uiadmin');
   await page.locator('input[type="password"]').first().fill(password);

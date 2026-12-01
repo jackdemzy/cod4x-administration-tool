@@ -45,15 +45,40 @@ None that needed a code change. One limit behaviour, checked by the test: the co
 - Fixed: the alert rules kept their per-instance state (repeat brake, open alerts, B3 and player thresholds) for deleted instances for the life of the process. It is now dropped once an instance has been missing from 20 polls in a row. Not at once, so a single failed instance list does not reset the repeat brake and the B3 and player arming of every server.
 - Test double: the fake CoD4x server recorded every received packet; the load test turns that off (`recordPackets: false`).
 
-## Electron hardening (phase F)
+## Electron hardening (phase F, #91)
 
 - Inventory: permission requests (only clipboard writes of the app page), `will-attach-webview`, new windows, navigation and the sender check of every IPC call were already in place (security audit 4.18.26). Phase F adds what was missing.
 - IPC argument schemas: every channel of `electron-main.cjs` has a fixed schema in `lib/electron-navigation-policy.cjs` (`IPC_SCHEMAS`). `handle()` refuses a call with wrong types, extra or missing arguments, values over the length limit, inherited or symbol keys, or non-plain objects (`IPC_ARGS_REFUSED`) after the sender check and before the listener runs. A test keeps handlers, preload channels and schemas in step and forbids fire-and-forget channels.
 - `release-verify` now also checks the packaged app: the remote page's policy (the `REMOTE_CSP` header of `lib/remote-gateway.mjs`, which is now a required app.asar entry), the desktop page's meta policy, no inline scripts or event handlers in either built page, and that the bundled Electron is a stable release within the three supported major versions (`LATEST_ELECTRON_MAJOR`, 45 on 2026-12-01; a prerelease or a newer major fails until the constant is raised). Character references in the meta policy and escapes in `REMOTE_CSP` are findings, since the check reads the raw text. Policies must keep `default-src` at `'self'`/`'none'`, `script-src` (and `script-src-elem`/`-attr` where set) limited to `'self'`/`'none'` (keywords compared case-insensitively, a repeated directive is a finding), `object-src 'none'`, `base-uri 'none'` and, for the header policy, `frame-ancestors 'none'`.
 
-## Startup time and bundle size (phase G)
+## Startup time and bundle size (phase G, #92)
 
 - The desktop start bundle shrinks from 578 KB to 403 KB (−30 %, gzip 166 → 115 KB): the panels of the runtime, monitoring and Remote Linux pages load with their page (`React.lazy`, fallback with `role="status"`). The backend loads `ssh2` on the first remote call. Measured times: backend ready 234 → 203 ms, first render 50 → 44 ms (medians, noisy at this size). Details in `docs/PERFORMANCE-4.18.32.md`, raw data in `perf/`.
 - `scripts/measure-startup.mjs` measures backend start, first render in Chromium and bundle sizes.
 - `release-verify` enforces a size budget: start bundle and `app.asar` at most 10 % over `RELEASE_BUDGET`.
 - `test/lazy-sections.test.mjs` builds the page, checks that the panels are own chunks the start file does not contain, and opens the runtime, monitoring and Remote Linux pages in Chromium from `file://` under the desktop CSP against a real backend (skipped without a Chromium). The browser harness (`test/support/ui-browser.mjs`, dev dependency `playwright-core` 1.63.0) is reused for accessibility in phase H.
+
+## Accessibility (phase H)
+
+- `test/a11y.test.mjs` (dev dependency `axe-core` 4.14.1) runs axe (WCAG 2.0/2.1 A and AA) on the sign-in page and every page of the main menu in English and German, in the built page from `file://` against a real backend, and fails on any finding of impact serious or critical. It also checks that every enabled control of each page as it opens is in the Tab order, the sign-in focus order, a visible focus ring (at least 2 px), that an inline dialog takes the focus, closes on Escape and gives the focus back, that a wrong value marks its field (`aria-invalid`, error text as description, summary in a live region), and runs axe on the server-rendered markup of the phone web app's views with its stylesheet (sign-in and dashboard in English and German, remote actions in English; no keyboard checks there).
+- New CI job "Accessibility" runs these checks and the lazy-section test in the runner's Chrome; there a missing browser is an error (`COD4X_REQUIRE_BROWSER=1`), locally the tests skip without one.
+
+### Accessibility findings (starting point, same in English and German)
+
+| Page | Finding (axe rule, impact) | Elements |
+| --- | --- | --- |
+| Sign-in | captions not tied to the fields (`label`, critical) | 2 |
+| All 12 pages | sidebar captions and version line below 4.5:1 contrast (`color-contrast`, serious; 2.98:1 and 3.68:1) | 3 |
+| Server Config | fields without a label (`label` 8, `select-name` 17, critical) | 25 |
+| Mods, Security, Diagnostics, Runtime, Version Manager, Monitoring | selects and inputs without a label (`select-name`, `label`, critical) | 5, 7, 5, 2, 5, 1 |
+| Audit | user form, role and level selects without a label (`label` 4, `select-name` 3, critical) | 7 |
+| Tools | a filter button without text (`button-name`, critical); the Dvar list cannot be scrolled by keyboard (`scrollable-region-focusable`, serious) | 2 |
+
+All fixed:
+
+- `Field` ties its caption to the first control inside it (`for`/`id`) and its help text and error text to the control (`aria-describedby`); this covers about 70 fields at once. Controls outside a `Field` (user form, role select, audit level, map rotation, search boxes, remote gateway form, assistant input) got an `aria-label`.
+- The empty Tools filter button was a real bug: a doubled comma in the Dvar catalogue left a hole in the list, which showed up as a nameless filter for an undefined subsystem. Fixed in the catalogue.
+- Sidebar text colour raised to the muted text colour (5.86:1). The Dvar and RCON lists are focusable regions with a name; the map-rotation arrows and remove button name the map they act on.
+- Focus ring: one rule `:focus-visible` with 2 px for every focusable element (before: 1 px, only buttons, inputs and selects, and switched off by the inline `outline: none` of the inputs).
+- Inline dialogs (host key check, B3 kick) take the focus when they open, close on Escape and give the focus back (`lib/use-dialog-focus.mjs`); when the opener is gone (the key was pinned) the focus stays in the section the dialog was in.
+- Error boxes have `role="alert"`; the Server Config summary sits in a polite live region and each wrong field (including the custom mod path) is marked at the field.

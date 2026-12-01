@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_COD4X_VERSION } from './component-versions.mjs';
+import { useDialogFocus } from './use-dialog-focus.mjs';
 import { InstanceRconConsole } from './instance-rcon-console.jsx';
 import { InstanceOnlinePlayers } from './instance-online-players.jsx';
 import { InstanceCredentialEditor } from './instance-credential-editor.jsx';
@@ -76,7 +77,8 @@ export function RemoteError({ de, code, presentedSha256, pinnedSha256, output })
 }
 
 export function HostKeyDialog({ de, host, fingerprint, confirmed, onConfirm, onTrust, onCancel }) {
-  return <div role="dialog" aria-label={text(de, 'Host-Schlüssel prüfen', 'Verify host key')} className="rl-dialog">
+  const dialog = useDialogFocus(onCancel);
+  return <div ref={dialog} tabIndex={-1} role="dialog" aria-label={text(de, 'Host-Schlüssel prüfen', 'Verify host key')} className="rl-dialog">
     <strong>{text(de, 'Host-Schlüssel von ', 'Host key of ')}{host.host || host.id}</strong>
     <p>{text(de, 'Beim ersten Kontakt wird nichts angemeldet und nichts gesendet. Vergleiche den Fingerabdruck mit dem Server (z. B. mit „ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub“ dort).', 'On first contact nothing is sent and nobody is logged in. Compare the fingerprint with the server (for example with “ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub” there).')}</p>
     <p>SHA-256 (hex): <code>{fingerprint.sha256Hex}</code></p>
@@ -299,7 +301,7 @@ export function RemoteHostsPanel({ de, request }) {
       <p role="note" className="rl-note">{text(de, 'B3 startet CONTROL für Remote-Server nicht: B3 läuft auf dem Server, CONTROL verwaltet nur seine Datenbank. RCON läuft über SSH (auf dem Server wird python3 gebraucht).', 'CONTROL does not start B3 for remote servers: B3 runs on the server, CONTROL only manages its database. RCON runs over SSH (python3 is needed on the server).')}</p>
       <p className="rl-text">{text(de, 'Die Verbindung läuft über SSH mit Schlüssel. Es gibt keinen Passwort-Login und keinen Agenten. Der SSH-Schlüssel liegt nur im verschlüsselten Tresor.', 'The connection uses SSH with a key. There is no password login and no agent. The key lives only in the encrypted vault.')}</p>
       <div className="rl-actions"><button type="button" className="rl-primary" disabled={busy} onClick={refresh}>{text(de, 'Laden / aktualisieren', 'Load / refresh')}</button></div>
-      {error && <div className="rl-error"><RemoteError de={de} {...error} /></div>}
+      {error && <div role="alert" className="rl-error"><RemoteError de={de} {...error} /></div>}
       {message && <p role="status" className="rl-status">{message}</p>}
     </div>
 

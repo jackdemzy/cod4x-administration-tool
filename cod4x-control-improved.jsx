@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useState, useRef, useEffect, useMemo } from "react";
+import { Component, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
 import { RuntimePersistenceWarning } from "./lib/runtime-persistence-warning.mjs";
 import { MENU_LABELS, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FPS_PROMOD_RELEASES, DEFAULT_FPS_PROMOD_VERSION, FPSAC_VERSION, normalizeCod4xVersion } from "./lib/component-versions.mjs";
@@ -266,7 +266,7 @@ const DVARS = [
   ["developer_script","0","Developer","Script-Debugging; CVAR_INIT/Startup-Kontext beachten."],
   ["logfile","2","Developer","Log-Modus."],
   ["g_log","games_mp.log","Developer","Log-Dateiname."],
-  ["g_logSync","0","Developer","Synchrones Log-Flushen."],,
+  ["g_logSync","0","Developer","Synchrones Log-Flushen."],
   ["thereisacow","1337","COD4 Stock / Developer","Classic CoD4 developer unlock variable; not a normal server tuning DVAR."],
   ["g_gravity","800","COD4 Stock / Gameplay","Gravity."],
   ["g_knockback","1000","COD4 Stock / Gameplay","Weapon knockback."],
@@ -617,11 +617,27 @@ function SectionHeader({children,sub}) {
   </div>;
 }
 
-function Field({label,children,help}) {
-  return <div style={{marginBottom:13}}>
-    <label style={{display:"block",color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".08em",marginBottom:5}}>{label}</label>
+// Ties the caption to the first form control inside the field (and the help text to it as a
+// description), whatever shape the children have: a bare input, or a row of input and buttons.
+function Field({label,children,help,error}) {
+  const base = useId();
+  const box = useRef(null);
+  const labelRef = useRef(null);
+  useLayoutEffect(() => {
+    const control = box.current?.querySelector("input,select,textarea");
+    if (!control || !labelRef.current) return;
+    if (!control.id) control.id = `${base}-control`;
+    labelRef.current.htmlFor = control.id;
+    const described = [help && `${base}-help`, error && `${base}-error`].filter(Boolean).join(" ");
+    if (described) control.setAttribute("aria-describedby", described);
+    else if ((control.getAttribute("aria-describedby") || "").startsWith(base)) control.removeAttribute("aria-describedby");
+    if (error) control.setAttribute("aria-invalid", "true"); else control.removeAttribute("aria-invalid");
+  });
+  return <div ref={box} style={{marginBottom:13}}>
+    <label ref={labelRef} style={{display:"block",color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".08em",marginBottom:5}}>{label}</label>
     {children}
-    {help && <div style={{color:C.muted,fontSize:10,marginTop:4}}>{help}</div>}
+    {help && <div id={`${base}-help`} style={{color:C.muted,fontSize:10,marginTop:4}}>{help}</div>}
+    {error && <div id={`${base}-error`} style={{color:C.danger,fontSize:10,marginTop:4}}>{error}</div>}
   </div>;
 }
 
@@ -699,16 +715,18 @@ function ConfigBuilder({t,lang}) {
 
   useEffect(()=>{set("fs_game",effectiveMod);},[effectiveMod]);
 
-  const errors = [];
+  const errors = [], fieldError = {};
+  const fail = (key,message) => { errors.push(message); fieldError[key] = message; };
   const clients = Number(cfg.sv_maxclients), port=Number(cfg.net_port);
-  if (!Number.isInteger(clients) || clients<1 || clients>64) errors.push("sv_maxclients: 1–64");
-  if (!Number.isInteger(port) || port<1 || port>65535) errors.push("net_port: 1–65535");
-  if (Number(cfg.sv_maxrate)<0) errors.push("sv_maxRate: >= 0");
-  if (Number(cfg.g_inactivity)<0) errors.push("g_inactivity: >= 0");
-  for (const [value,label,max] of [[cfg.sv_hostname,"Hostname",128],[cfg.sv_password,lang==="de"?"Server-Passwort":"Server password",128],[cfg.g_log,"g_log",128]]) {
-    const err=cfgTextError(value,label,max,lang==="de"); if(err) errors.push(err);
+  if (!Number.isInteger(clients) || clients<1 || clients>64) fail("sv_maxclients","sv_maxclients: 1–64");
+  if (!Number.isInteger(port) || port<1 || port>65535) fail("net_port","net_port: 1–65535");
+  if (Number(cfg.sv_maxrate)<0) fail("sv_maxrate","sv_maxRate: >= 0");
+  if (Number(cfg.g_inactivity)<0) fail("g_inactivity","g_inactivity: >= 0");
+  for (const [key,label,max] of [["sv_hostname","Hostname",128],["sv_password",lang==="de"?"Server-Passwort":"Server password",128],["g_log","g_log",128]]) {
+    const err=cfgTextError(cfg[key],label,max,lang==="de"); if(err) fail(key,err);
   }
-  const fsErr=fsGameError(effectiveMod,lang==="de"); if(fsErr) errors.push(fsErr);
+  // A bad fs_game can only come from the custom-mod field (presets and Bot Warfare are fixed names).
+  const fsErr=fsGameError(effectiveMod,lang==="de"); if(fsErr) fail("customMod",fsErr);
 
   const generated = errors.length ? "// CFG-Erzeugung blockiert — Eingaben korrigieren.\n// " + errors.join("\n// ") : `// server.cfg — COD4X CONTROL
 // ${new Date().toLocaleDateString(lang==="de"?"de-DE":"en-US")}
@@ -767,16 +785,16 @@ set g_log "${cfg.g_log}"
     {!String(cfg.rcon_password||"").trim() && <div style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}44`,borderRadius:6,padding:"9px 12px",marginBottom:16,fontSize:12,color:C.danger}}>
       ⚠ {t.noRcon}
     </div>}
-    {errors.length>0 && <div style={{background:"rgba(239,68,68,.08)",border:`1px solid ${C.danger}55`,borderRadius:6,padding:"9px 12px",marginBottom:16,fontSize:11,color:C.danger}}>
+    <div aria-live="polite">{errors.length>0 && <div style={{background:"rgba(239,68,68,.08)",border:`1px solid ${C.danger}55`,borderRadius:6,padding:"9px 12px",marginBottom:16,fontSize:11,color:C.danger}}>
       {errors.join(" · ")}
-    </div>}
+    </div>}</div>
 
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:28}}>
       <div>
         <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:12}}>{t.identity}</div>
-        <Field label={t.hostname}><input style={inputStyle} value={cfg.sv_hostname} onChange={e=>set("sv_hostname",e.target.value)}/></Field>
-        <Field label={t.clients}><input style={inputStyle} type="number" min="1" max="64" value={cfg.sv_maxclients} onChange={e=>set("sv_maxclients",e.target.value)}/></Field>
-        <Field label={t.joinPassword} help={t.public}><input type="password" style={inputStyle} value={cfg.sv_password} onChange={e=>set("sv_password",e.target.value)}/></Field>
+        <Field label={t.hostname} error={fieldError.sv_hostname}><input style={inputStyle} value={cfg.sv_hostname} onChange={e=>set("sv_hostname",e.target.value)}/></Field>
+        <Field label={t.clients} error={fieldError.sv_maxclients}><input style={inputStyle} type="number" min="1" max="64" value={cfg.sv_maxclients} onChange={e=>set("sv_maxclients",e.target.value)}/></Field>
+        <Field label={t.joinPassword} help={t.public} error={fieldError.sv_password}><input type="password" style={inputStyle} value={cfg.sv_password} onChange={e=>set("sv_password",e.target.value)}/></Field>
         <Field label={t.rconPassword}>
           <div style={{display:"flex",gap:6}}><input type={showRcon?"text":"password"} autoComplete="new-password" spellCheck={false} style={{...inputStyle,flex:1}} value={cfg.rcon_password} onChange={e=>set("rcon_password",e.target.value)} placeholder="••••••••"/>
           <button onClick={()=>setShowRcon(x=>!x)} style={{...inputStyle,width:70,cursor:"pointer"}}>{showRcon?"Hide":"Show"}</button></div>
@@ -788,7 +806,7 @@ set g_log "${cfg.g_log}"
             {MODS.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </Field>
-        <Field label={t.customMod} help="Beispiel: mods/pml220_custom">
+        <Field label={t.customMod} help="Beispiel: mods/pml220_custom" error={fieldError.customMod}>
           <input style={inputStyle} value={customMod} onChange={e=>{setCustomMod(e.target.value);setModPreset("");setBotEnabled(false);}} placeholder="mods/my_mod"/>
         </Field>
         <Field label={t.anticheatProvider || "Anti-Cheat"}>
@@ -967,22 +985,22 @@ set g_log "${cfg.g_log}"
 
       <div>
         <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:12}}>{t.network}</div>
-        <Field label={t.port}><input style={inputStyle} type="number" min="1" max="65535" value={cfg.net_port} onChange={e=>set("net_port",e.target.value)}/></Field>
+        <Field label={t.port} error={fieldError.net_port}><input style={inputStyle} type="number" min="1" max="65535" value={cfg.net_port} onChange={e=>set("net_port",e.target.value)}/></Field>
         <Field label={t.fps} help={lang==="de"?"Engine-FPS; nicht mit einer frei konfigurierbaren Netzwerk-Tickrate gleichsetzen.":"Engine FPS; not the same as a freely configurable network tick rate."}><input style={inputStyle} type="number" value={cfg.sv_fps} onChange={e=>set("sv_fps",e.target.value)}/></Field>
-        <Field label={t.maxrate}><input style={inputStyle} type="number" min="0" value={cfg.sv_maxrate} onChange={e=>set("sv_maxrate",e.target.value)}/></Field>
+        <Field label={t.maxrate} error={fieldError.sv_maxrate}><input style={inputStyle} type="number" min="0" value={cfg.sv_maxrate} onChange={e=>set("sv_maxrate",e.target.value)}/></Field>
 
         <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",margin:"20px 0 12px"}}>{t.gameplay}</div>
         <Field label={t.mode}><select style={selectStyle} value={cfg.g_gametype} onChange={e=>set("g_gametype",e.target.value)}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id} — {m.name}</option>)}</select></Field>
         <Field label={t.friendlyfire}><select style={selectStyle} value={cfg.g_friendlyfire} onChange={e=>set("g_friendlyfire",e.target.value)}>{["0 — Off","1 — On","2 — Reflect","3 — Shared"].map((x,i)=><option key={i} value={i}>{x}</option>)}</select></Field>
         <Field label={t.vote}><select style={selectStyle} value={cfg.g_allowvote} onChange={e=>set("g_allowvote",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
         <Field label={t.pure}><select style={selectStyle} value={cfg.sv_pure} onChange={e=>set("sv_pure",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
-        <Field label={t.inactivity}><input style={inputStyle} type="number" min="0" value={cfg.g_inactivity} onChange={e=>set("g_inactivity",e.target.value)}/></Field>
+        <Field label={t.inactivity} error={fieldError.g_inactivity}><input style={inputStyle} type="number" min="0" value={cfg.g_inactivity} onChange={e=>set("g_inactivity",e.target.value)}/></Field>
         <Field label={t.killstreaks}><select style={selectStyle} value={cfg.scr_game_killstreaks} onChange={e=>set("scr_game_killstreaks",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
         <Field label={t.perks}><select style={selectStyle} value={cfg.scr_game_perks} onChange={e=>set("scr_game_perks",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
 
         <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",margin:"20px 0 12px"}}>{t.logging}</div>
         <Field label={t.logfile}><select style={selectStyle} value={cfg.logfile} onChange={e=>set("logfile",e.target.value)}><option value="0">0 — Off</option><option value="1">1 — Buffered</option><option value="2">2 — Line buffered</option></select></Field>
-        <Field label="g_log"><input style={inputStyle} value={cfg.g_log} onChange={e=>set("g_log",e.target.value)}/></Field>
+        <Field label="g_log" error={fieldError.g_log}><input style={inputStyle} value={cfg.g_log} onChange={e=>set("g_log",e.target.value)}/></Field>
       </div>
     </div>
 
@@ -1010,14 +1028,14 @@ function MapRotationBuilder({t}) {
     <SectionHeader sub={t.rotationSub}>{t.rotationTitle}</SectionHeader>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(300px,1fr))",gap:24}}>
       <div><div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:10}}>{t.maps} ({t.addHint})</div>
-        <div style={{display:"flex",gap:8,marginBottom:10}}><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.search} style={{...inputStyle,flex:1}}/><select value={defMode} onChange={e=>setDefMode(e.target.value)} style={{...selectStyle,width:95}}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}</select></div>
+        <div style={{display:"flex",gap:8,marginBottom:10}}><input aria-label={t.search} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.search} style={{...inputStyle,flex:1}}/><select value={defMode} onChange={e=>setDefMode(e.target.value)} style={{...selectStyle,width:95}}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}</select></div>
         <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,maxHeight:390,overflow:"auto"}}>{filtered.map(m=>{const count=rotation.filter(x=>x.map===m.id).length;return <button key={m.id} onClick={()=>addMap(m)} style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"center",padding:"9px 12px",background:"transparent",border:0,borderBottom:`1px solid ${C.border}`,color:C.text,cursor:"pointer",textAlign:"left"}}><span><span style={{display:"block",fontSize:13}}>{m.name}</span><span style={{color:C.muted,fontSize:10,fontFamily:"monospace"}}>{m.id}</span></span><span style={{display:"flex",gap:6,alignItems:"center"}}>{count>0&&<Tag color={C.accent}>{count}×</Tag>}<b style={{color:C.accent,fontSize:18}}>+</b></span></button>})}</div>
       </div>
       <div><div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:10}}>{t.rotation} — {rotation.length} {t.entries}</div>
         <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,maxHeight:430,overflow:"auto"}}>{rotation.length===0?<div style={{padding:28,color:C.muted,textAlign:"center"}}>{t.noMaps}</div>:rotation.map((e,i)=><div key={`${e.map}-${i}`} style={{display:"flex",alignItems:"center",gap:7,padding:"7px 10px",borderBottom:`1px solid ${C.border}`}}>
           <span style={{color:C.muted,fontSize:10,minWidth:18,textAlign:"right"}}>{i+1}</span><div style={{flex:1,minWidth:0}}><div style={{color:C.text,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{MAPS.find(m=>m.id===e.map)?.name||e.map}</div><div style={{color:C.muted,fontSize:10,fontFamily:"monospace"}}>{e.map}</div></div>
-          <select value={e.mode} onChange={ev=>setRotation(r=>r.map((x,j)=>j===i?{...x,mode:ev.target.value}:x))} style={{background:C.card,border:`1px solid ${C.border}`,color:C.accent,borderRadius:4,padding:"3px 5px",fontSize:11}}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}</select>
-          <button onClick={()=>move(i,-1)} style={iconBtn}>▲</button><button onClick={()=>move(i,1)} style={iconBtn}>▼</button><button onClick={()=>setRotation(r=>r.filter((_,j)=>j!==i))} style={{...iconBtn,color:C.danger}}>✕</button>
+          <select aria-label={`${t.mode} ${i+1}`} value={e.mode} onChange={ev=>setRotation(r=>r.map((x,j)=>j===i?{...x,mode:ev.target.value}:x))} style={{background:C.card,border:`1px solid ${C.border}`,color:C.accent,borderRadius:4,padding:"3px 5px",fontSize:11}}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}</select>
+          <button aria-label={t.code==="de"?`Nach oben: ${e.map}`:`Move up: ${e.map}`} onClick={()=>move(i,-1)} style={iconBtn}>▲</button><button aria-label={t.code==="de"?`Nach unten: ${e.map}`:`Move down: ${e.map}`} onClick={()=>move(i,1)} style={iconBtn}>▼</button><button aria-label={t.code==="de"?`Entfernen: ${e.map}`:`Remove: ${e.map}`} onClick={()=>setRotation(r=>r.filter((_,j)=>j!==i))} style={{...iconBtn,color:C.danger}}>✕</button>
         </div>)}</div>
       </div>
     </div>
@@ -1034,10 +1052,10 @@ function RCONCommands({t}) {
   const [search,setSearch]=useState("");
   const rows=RCON_CMDS.map(c=>({...c,desc:localizedDesc(t,RCON_DESC_EN,c.cmd,c.desc)}));
   const filtered=rows.filter(c=>c.cmd.toLowerCase().includes(search.toLowerCase())||c.desc.toLowerCase().includes(search.toLowerCase()));
-  return <div><SectionHeader sub={t.rconSub}>{t.rconTitle}</SectionHeader><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.commandSearch} style={{...inputStyle,marginBottom:14}}/>
+  return <div><SectionHeader sub={t.rconSub}>{t.rconTitle}</SectionHeader><input aria-label={t.commandSearch} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.commandSearch} style={{...inputStyle,marginBottom:14}}/>
     <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden"}}>
       <div style={{display:"grid",gridTemplateColumns:"150px 170px 1fr 70px",padding:"8px 12px",borderBottom:`1px solid ${C.border}`,color:C.muted,fontSize:10,textTransform:"uppercase"}}><span>{t.command}</span><span>{t.args}</span><span>{t.description}</span><span/></div>
-      <div style={{maxHeight:520,overflow:"auto"}}>{filtered.map(c=><div key={c.cmd} style={{display:"grid",gridTemplateColumns:"150px 170px 1fr 70px",padding:"9px 12px",borderBottom:`1px solid ${C.border}`,alignItems:"center"}}><span style={{fontFamily:"monospace",color:C.accent,fontSize:12}}>{c.cmd}</span><span style={{fontFamily:"monospace",color:C.blue,fontSize:11}}>{c.args||"—"}</span><span style={{color:C.text,fontSize:12}}>{c.desc}</span><CopyBtn text={c.cmd+(c.args?" "+c.args:"")} t={t}/></div>)}</div>
+      <div tabIndex={0} role="region" aria-label={t.rconTitle} style={{maxHeight:520,overflow:"auto"}}>{filtered.map(c=><div key={c.cmd} style={{display:"grid",gridTemplateColumns:"150px 170px 1fr 70px",padding:"9px 12px",borderBottom:`1px solid ${C.border}`,alignItems:"center"}}><span style={{fontFamily:"monospace",color:C.accent,fontSize:12}}>{c.cmd}</span><span style={{fontFamily:"monospace",color:C.blue,fontSize:11}}>{c.args||"—"}</span><span style={{color:C.text,fontSize:12}}>{c.desc}</span><CopyBtn text={c.cmd+(c.args?" "+c.args:"")} t={t}/></div>)}</div>
     </div>
   </div>;
 }
@@ -1049,7 +1067,7 @@ function DvarBrowser({t}) {
   const filtered=rows.filter(d=>(sub==="*"||d.sub===sub)&&(d.name.toLowerCase().includes(search.toLowerCase())||d.desc.toLowerCase().includes(search.toLowerCase())));
   return <div><SectionHeader sub={t.dvarSub}>{t.dvarTitle}</SectionHeader><div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:6,padding:"8px 11px",fontSize:11,color:C.muted,marginBottom:10}}>
       {t.dvarCatalogNote}
-    </div><div style={{display:"flex",gap:10,marginBottom:12}}><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.dvarSearch} style={{...inputStyle,flex:1}}/></div>
+    </div><div style={{display:"flex",gap:10,marginBottom:12}}><input aria-label={t.dvarSearch} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.dvarSearch} style={{...inputStyle,flex:1}}/></div>
     <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:14}}>{subs.map(s=><button key={s} onClick={()=>setSub(s)} style={{background:sub===s?C.accentDim:C.surface,border:`1px solid ${sub===s?C.accent:C.border}`,color:sub===s?C.accent:C.muted,borderRadius:6,padding:"5px 11px",fontSize:11,cursor:"pointer"}}>{s==="*"?t.all:s}</button>)}</div>
     <div style={{color:C.muted,fontSize:11,marginBottom:8}}>{filtered.length} Dvars</div>
     <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden"}}>
@@ -1058,7 +1076,7 @@ function DvarBrowser({t}) {
           <div style={{display:"grid",gridTemplateColumns:"190px 90px 205px minmax(360px,1fr)",padding:"7px 12px",borderBottom:`1px solid ${C.border}`,background:C.code,color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".07em",position:"sticky",top:0,zIndex:2}}>
             <span>{t.name}</span><span>{t.default}</span><span>{t.subsystem}</span><span>{t.description}</span>
           </div>
-          <div style={{maxHeight:520,overflowY:"auto"}}>
+          <div tabIndex={0} role="region" aria-label={t.dvarTitle} style={{maxHeight:520,overflowY:"auto"}}>
             {filtered.map((d,i)=><div key={`${d.name}-${i}`} style={{display:"grid",gridTemplateColumns:"190px 90px 205px minmax(360px,1fr)",padding:"6px 12px",minHeight:34,borderBottom:`1px solid ${C.border}`,alignItems:"center",background:i%2===0?"transparent":"rgba(255,255,255,.012)"}}>
               <span style={{fontFamily:"monospace",color:C.accent,fontSize:11,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",paddingRight:10}}>{d.name}</span>
               <span style={{fontFamily:"monospace",color:C.blue,fontSize:11,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",paddingRight:10}}>{d.def||'""'}</span>
@@ -1109,8 +1127,8 @@ function GSCAssistant({t,lang}) {
       {messages.map((m,i)=><div key={i} style={{display:"flex",justifyContent:m.role==="user"?"flex-end":"flex-start"}}><div style={{maxWidth:"88%",background:m.role==="user"?C.accentDim:C.card,border:`1px solid ${m.role==="user"?C.accent+"33":C.border}`,borderRadius:8,padding:"9px 13px",color:C.text,fontSize:13,lineHeight:1.7}}><MsgContent content={m.content} t={t}/></div></div>)}
       {loading&&<div style={{color:C.muted,fontFamily:"monospace",fontSize:12}}>{t.analyzing}...</div>}<div ref={bottomRef}/>
     </div>
-    {error&&<div style={{color:C.danger,fontSize:11,marginTop:7}}>{error}</div>}
-    <div style={{display:"flex",gap:10,marginTop:10}}><input ref={inputRef} value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} placeholder={t.ask} style={{...inputStyle,flex:1,padding:"10px 14px"}}/><button onClick={()=>send()} disabled={loading||!input.trim()} style={{background:loading||!input.trim()?C.surface:C.accent,border:`1px solid ${loading||!input.trim()?C.border:C.accent}`,color:loading||!input.trim()?C.muted:"#000",borderRadius:8,padding:"10px 22px",fontSize:13,fontWeight:700,cursor:loading||!input.trim()?"not-allowed":"pointer"}}>{t.send} ↵</button></div>
+    {error&&<div role="alert" style={{color:C.danger,fontSize:11,marginTop:7}}>{error}</div>}
+    <div style={{display:"flex",gap:10,marginTop:10}}><input aria-label={t.ask} ref={inputRef} value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} placeholder={t.ask} style={{...inputStyle,flex:1,padding:"10px 14px"}}/><button onClick={()=>send()} disabled={loading||!input.trim()} style={{background:loading||!input.trim()?C.surface:C.accent,border:`1px solid ${loading||!input.trim()?C.border:C.accent}`,color:loading||!input.trim()?C.muted:"#000",borderRadius:8,padding:"10px 22px",fontSize:13,fontWeight:700,cursor:loading||!input.trim()?"not-allowed":"pointer"}}>{t.send} ↵</button></div>
   </div>;
 }
 
@@ -1720,7 +1738,7 @@ function RBACPanel({lang}){
 
   return <div>
     <SectionHeader sub={lang==="de"?"Rollen, Permissions und Session-Bindung":"Roles, permissions and session binding"}>Fine-Grained RBAC</SectionHeader>
-    {error&&<div style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"9px 11px",fontSize:11,marginBottom:12}}>{error}</div>}
+    {error&&<div role="alert" style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"9px 11px",fontSize:11,marginBottom:12}}>{error}</div>}
     <Section title={lang==="de"?"Aktive Session":"Active session"}>
       <div style={{display:"flex",gap:18,alignItems:"center",flexWrap:"wrap"}}>
         <Tag color={C.accent}>{me?.user?.role||"—"}</Tag>
@@ -1825,14 +1843,14 @@ function UserAdministrationPanel({lang, user}){
   }
   if(user?.role!=="admin") return null;
   return <Section title={lang==="de"?"Benutzer & Rollen":"Users & roles"}>
-    {error&&<div style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>{error}</div>}
+    {error&&<div role="alert" style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>{error}</div>}
     {message&&<div style={{background:"rgba(34,197,94,.08)",border:`1px solid ${C.success}55`,color:C.success,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>{message}</div>}
     <div style={{display:"grid",gridTemplateColumns:"1.2fr 1.2fr .8fr auto",gap:8,marginBottom:14}}>
-      <input style={inputStyle} placeholder={de?"Benutzername":"Username"} value={form.username} onChange={e=>setForm({...form,username:e.target.value})}/><input style={inputStyle} type="password" placeholder={de?"Passwort (≥12)":"Password (≥12)"} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/><select style={selectStyle} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{["admin","operator","auditor","viewer","monitor"].map(r=><option key={r}>{r}</option>)}</select><button onClick={create} disabled={busy} style={buttonStyle}>{de?"Anlegen":"Create"}</button>
+      <input aria-label={de?"Benutzername":"Username"} style={inputStyle} placeholder={de?"Benutzername":"Username"} value={form.username} onChange={e=>setForm({...form,username:e.target.value})}/><input aria-label={de?"Passwort":"Password"} style={inputStyle} type="password" placeholder={de?"Passwort (≥12)":"Password (≥12)"} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/><select aria-label={de?"Rolle":"Role"} style={selectStyle} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{["admin","operator","auditor","viewer","monitor"].map(r=><option key={r}>{r}</option>)}</select><button onClick={create} disabled={busy} style={buttonStyle}>{de?"Anlegen":"Create"}</button>
     </div>
     <div style={{display:"grid",gap:6}}>
       {users.map(u=><div key={u.username} style={{display:"grid",gridTemplateColumns:"1.3fr .8fr .8fr auto auto auto auto auto",gap:8,alignItems:"center",background:C.code,border:`1px solid ${C.border}`,borderRadius:5,padding:"8px 10px"}}>
-        <span style={{fontSize:11,color:C.text,fontFamily:"monospace"}}>{u.username}</span><select style={{...selectStyle,padding:"5px 7px"}} value={u.role} onChange={e=>update(u.username,{role:e.target.value})}>{["admin","operator","auditor","viewer","monitor"].map(r=><option key={r}>{r}</option>)}</select><span style={{fontSize:10,color:u.disabled?C.danger:C.success}}>{u.disabled?(de?"DEAKTIVIERT":"DISABLED"):(de?"AKTIV":"ACTIVE")}</span><label title={de?"Fernzugriff (Block 24b)":"Remote access (Block 24b)"} style={{fontSize:10,color:u.remoteAccess?C.success:C.muted,display:"flex",gap:4,alignItems:"center"}}><input type="checkbox" checked={u.remoteAccess===true} onChange={e=>update(u.username,{remoteAccess:e.target.checked})}/>{de?"Fern":"Remote"}{u.totpEnabled?" · 2FA":""}</label><label title={de?"Fernaktionen: Nachricht, Kick, Neustart vom Handy (Block 24d, nur admin/operator)":"Remote actions: message, kick, restart from the phone (Block 24d, admin/operator only)"} style={{fontSize:10,color:u.remoteActions?C.success:C.muted,display:"flex",gap:4,alignItems:"center"}}><input type="checkbox" checked={u.remoteActions===true} disabled={!["admin","operator"].includes(u.role)} onChange={e=>update(u.username,{remoteActions:e.target.checked})}/>{de?"Aktionen":"Actions"}</label>{u.totpEnabled?<button onClick={()=>{ if(window.confirm(de?`Zweiten Faktor von ${u.username} zurücksetzen? Fern-Sitzungen enden sofort.`:`Reset the second factor of ${u.username}? Remote sessions end at once.`)) update(u.username,{totpReset:true}); }} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{de?"2FA zurücksetzen":"Reset 2FA"}</button>:<span/>}<button onClick={()=>update(u.username,{disabled:!u.disabled})} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{u.disabled?(de?"Aktivieren":"Enable"):(de?"Deaktivieren":"Disable")}</button><button onClick={()=>revoke(u.username)} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{de?"Sessions widerrufen":"Revoke sessions"}</button>
+        <span style={{fontSize:11,color:C.text,fontFamily:"monospace"}}>{u.username}</span><select aria-label={de?`Rolle von ${u.username}`:`Role of ${u.username}`} style={{...selectStyle,padding:"5px 7px"}} value={u.role} onChange={e=>update(u.username,{role:e.target.value})}>{["admin","operator","auditor","viewer","monitor"].map(r=><option key={r}>{r}</option>)}</select><span style={{fontSize:10,color:u.disabled?C.danger:C.success}}>{u.disabled?(de?"DEAKTIVIERT":"DISABLED"):(de?"AKTIV":"ACTIVE")}</span><label title={de?"Fernzugriff (Block 24b)":"Remote access (Block 24b)"} style={{fontSize:10,color:u.remoteAccess?C.success:C.muted,display:"flex",gap:4,alignItems:"center"}}><input type="checkbox" checked={u.remoteAccess===true} onChange={e=>update(u.username,{remoteAccess:e.target.checked})}/>{de?"Fern":"Remote"}{u.totpEnabled?" · 2FA":""}</label><label title={de?"Fernaktionen: Nachricht, Kick, Neustart vom Handy (Block 24d, nur admin/operator)":"Remote actions: message, kick, restart from the phone (Block 24d, admin/operator only)"} style={{fontSize:10,color:u.remoteActions?C.success:C.muted,display:"flex",gap:4,alignItems:"center"}}><input type="checkbox" checked={u.remoteActions===true} disabled={!["admin","operator"].includes(u.role)} onChange={e=>update(u.username,{remoteActions:e.target.checked})}/>{de?"Aktionen":"Actions"}</label>{u.totpEnabled?<button onClick={()=>{ if(window.confirm(de?`Zweiten Faktor von ${u.username} zurücksetzen? Fern-Sitzungen enden sofort.`:`Reset the second factor of ${u.username}? Remote sessions end at once.`)) update(u.username,{totpReset:true}); }} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{de?"2FA zurücksetzen":"Reset 2FA"}</button>:<span/>}<button onClick={()=>update(u.username,{disabled:!u.disabled})} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{u.disabled?(de?"Aktivieren":"Enable"):(de?"Deaktivieren":"Disable")}</button><button onClick={()=>revoke(u.username)} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{de?"Sessions widerrufen":"Revoke sessions"}</button>
       </div>)}
     </div>
   </Section>;
@@ -1870,7 +1888,7 @@ function SessionManagementPanel({lang, user}){
   if(user?.role!=="admin") return null;
   const fmt=ts=>ts?new Date(ts).toLocaleString(lang==="de"?"de-DE":"en-US"):"—";
   return <Section title={lang==="de"?"Session Management & Security Controls":"Session Management & Security Controls"}>
-    {error&&<div style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>{error}</div>}
+    {error&&<div role="alert" style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>{error}</div>}
     {message&&<div style={{background:"rgba(34,197,94,.08)",border:`1px solid ${C.success}55`,color:C.success,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>{message}</div>}
     <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
       <button onClick={load} disabled={busy} style={buttonStyle}>{busy?(lang==="de"?"Lade…":"Loading…"):(lang==="de"?"Sessions aktualisieren":"Refresh sessions")}</button>
@@ -1950,7 +1968,7 @@ function BackupRecoveryPanel({lang}){
     try{const r=await apiFetch(apiUrl(`/api/backups/${encodeURIComponent(id)}/restore`),{method:"POST"});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error||`HTTP ${r.status}`);setMessage(`Restore PASS · Safety Snapshot: ${d.safetySnapshotId}`);await load()}catch(e){setError(e.message)}
   }
   return <Section title={lang==="de"?"Production Backup & Integrity-Gated Restore":"Production Backup & Integrity-Gated Restore"}>
-    {error&&<div style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>{error}</div>}
+    {error&&<div role="alert" style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>{error}</div>}
     {message&&<div style={{background:"rgba(34,197,94,.08)",border:`1px solid ${C.success}55`,color:C.success,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10,wordBreak:"break-word"}}>{message}</div>}
     <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
       <button onClick={load} disabled={busy} style={buttonStyle}>{busy?(de?"Lade…":"Loading…"):(de?"Aktualisieren":"Refresh")}</button>
@@ -2010,14 +2028,14 @@ function AuditTrailPanel({lang}){
     </SectionHeader>
     <Section title={lang==="de"?"Audit-Übersicht":"Audit overview"}>
       <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-        <select style={{...selectStyle,width:150}} value={level} onChange={e=>setLevel(e.target.value)}>
+        <select aria-label={lang==="de"?"Level filtern":"Filter by level"} style={{...selectStyle,width:150}} value={level} onChange={e=>setLevel(e.target.value)}>
           <option value="">{lang==="de"?"Alle Level":"All levels"}</option><option value="info">info</option><option value="warn">warn</option><option value="error">error</option>
         </select>
         <button onClick={loadAudit} disabled={busy} style={{...buttonStyle,opacity:busy?.65:1}}>{busy?(lang==="de"?"Lade…":"Loading…"):(lang==="de"?"Aktualisieren":"Refresh")}</button>
         <button onClick={testEvent} style={buttonStyle}>{lang==="de"?"Test-Event":"Test event"}</button>
         <span style={{fontSize:10,color:C.muted,marginLeft:"auto"}}>{bounded?`bounded / ${maxEvents}`:"unbounded"} · {events.length} {lang==="de"?"Ereignisse":"events"}</span>
       </div>
-      {error&&<div style={{marginTop:10,color:C.danger,fontSize:11}}>{error}</div>}
+      {error&&<div role="alert" style={{marginTop:10,color:C.danger,fontSize:11}}>{error}</div>}
     </Section>
     <Section title={lang==="de"?"Ereignisse":"Events"}>
       {events.length===0?<div style={{fontSize:11,color:C.muted}}>{lang==="de"?"Noch keine Audit-Ereignisse vorhanden.":"No audit events yet."}</div>:
@@ -2118,7 +2136,7 @@ function PersistentLogHardeningPanel({lang}){
         {result.bytes} / {result.maxBytes} bytes · {result.rotatedCount}/{result.maxRotated} rotated
       </span>}
     </div>
-    {error&&<div style={{marginTop:9,color:C.danger,fontSize:11}}>{error}</div>}
+    {error&&<div role="alert" style={{marginTop:9,color:C.danger,fontSize:11}}>{error}</div>}
     {result&&<div style={{display:"grid",gap:6,marginTop:12}}>
       {(result.checks||[]).map(c=><div key={c.id} style={{display:"grid",gridTemplateColumns:"24px minmax(180px,250px) 1fr",gap:8,alignItems:"center",background:C.code,border:`1px solid ${C.border}`,borderRadius:5,padding:"7px 9px"}}>
         <span style={{color:c.pass?C.success:C.danger,fontWeight:800,textAlign:"center"}}>{c.pass?"✓":"×"}</span>
@@ -2214,7 +2232,7 @@ function ConfigurationProfilesPanel({lang}){
       </div>
     </div>
     {message&&<div style={{marginTop:9,fontSize:10,color:C.success}}>{message}</div>}
-    {error&&<div style={{marginTop:9,fontSize:10,color:C.danger}}>{error}</div>}
+    {error&&<div role="alert" style={{marginTop:9,fontSize:10,color:C.danger}}>{error}</div>}
   </Section>;
 }
 
@@ -2279,7 +2297,7 @@ function ConfigurationPolicyPanel({lang}){
       {policy&&<span style={{fontSize:9,color:C.muted}}>v{policy.version} · {policy.security.allowedCod4xVersions.join(" / ")} · {policy.security.targets.join(" / ")}</span>}
     </div>}
     {message&&<div style={{marginTop:9,fontSize:10,color:C.success}}>{message}</div>}
-    {error&&<div style={{marginTop:9,fontSize:10,color:C.danger}}>{error}</div>}
+    {error&&<div role="alert" style={{marginTop:9,fontSize:10,color:C.danger}}>{error}</div>}
   </Section>;
 }
 
@@ -2576,7 +2594,7 @@ function AuthGate(){
           {rememberAvailable?(de?"Das Passwort wird verschlüsselt über den Windows-Anmeldekontext gespeichert und nicht als Klartext abgelegt.":"The password is stored encrypted through the Windows sign-in context, never as plain text."):`${de?"Nicht verfügbar":"Not available"}: ${(REMEMBER_ERRORS[rememberError]&&pick(de,REMEMBER_ERRORS[rememberError]))||rememberError||(de?"Windows Secure Storage konnte nicht aktiviert werden.":"Windows secure storage could not be enabled.")}`}
         </div>
       </div>}
-      {error&&<div style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:12}}>{error}</div>}
+      {error&&<div role="alert" style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:12}}>{error}</div>}
       <button type="submit" disabled={busy} style={{...buttonStyle,width:"100%",opacity:busy?.65:1}}>{busy?(mode==="init"?(de?"Initialisiere…":"Initializing…"):(de?"Anmeldung…":"Signing in…")):(mode==="init"?(de?"Administrator initialisieren":"Initialize administrator"):(de?"Anmelden":"Sign in"))}</button>
       {mode==="init"&&<div style={{fontSize:10,color:C.muted,marginTop:12,lineHeight:1.5}}>{de?"Das Passwort wird als scrypt-Hash gespeichert. Der Klartext wird nicht persistiert.":"The password is stored as a scrypt hash. The plain text is never persisted."}</div>}
     </form>

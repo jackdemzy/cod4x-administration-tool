@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { B3_ADMIN_MESSAGES, loadAdminView, actionMessage } from './b3-admin-messages.mjs';
+import { useDialogFocus } from './use-dialog-focus.mjs';
 
 // Block 15: B3 in-game administration. B3 stays the authority; CONTROL shows
 // B3's data (masked unless config.manage) and changes only B3's own records.
@@ -99,11 +100,9 @@ export function InstanceB3Admin({ instance, request, de, initial = null, basePat
         <p>{de ? 'IP-Historie' : 'IP history'}: {state.detail.ips.map(entry => `${entry.ip} (${entry.used}×, ${when(entry.lastSeen)})`).join(', ') || '—'}</p>
         <button onClick={() => patch({ detail: null })}>{de ? 'Schließen' : 'Close'}</button>
       </section>}
-      {manage && state.kickFor && <section role="dialog">
-        <p>{de ? `${state.kickFor.name} jetzt vom Server kicken?` : `Kick ${state.kickFor.name} from the server now?`}</p>
-        <button disabled={busy} onClick={() => act('kick', `players/${state.kickFor.id}/kick`, { reason: '' }).then(() => patch({ kickFor: null }))}>{de ? 'Ja, kicken' : 'Yes, kick'}</button>
-        <button onClick={() => patch({ kickFor: null })}>{de ? 'Abbrechen' : 'Cancel'}</button>
-      </section>}
+      {manage && state.kickFor && <KickDialog de={de} name={state.kickFor.name} busy={busy}
+        onKick={() => act('kick', `players/${state.kickFor.id}/kick`, { reason: '' }).then(() => patch({ kickFor: null }))}
+        onCancel={() => patch({ kickFor: null })} />}
       {manage && state.banFor && <form onSubmit={event => { event.preventDefault(); const minutes = ban.kind === 'TempBan' ? Number(ban.amount) * UNITS[ban.unit] : undefined;
         void act('ban', `players/${state.banFor.id}/ban`, { kind: ban.kind, ...(minutes ? { durationMinutes: minutes } : {}), reason: ban.reason, kick: ban.kick })
           .then(ok => { if (ok) { patch({ banFor: null }); setBan(current => ({ ...current, reason: '' })); } }); }}>
@@ -119,4 +118,14 @@ export function InstanceB3Admin({ instance, request, de, initial = null, basePat
       </form>}
     </>}
   </details>;
+}
+
+function KickDialog({ de, name, busy, onKick, onCancel }) {
+  const dialog = useDialogFocus(onCancel);
+  const question = de ? `${name} jetzt vom Server kicken?` : `Kick ${name} from the server now?`;
+  return <section ref={dialog} tabIndex={-1} role="dialog" aria-label={question}>
+    <p>{question}</p>
+    <button disabled={busy} onClick={onKick}>{de ? 'Ja, kicken' : 'Yes, kick'}</button>
+    <button onClick={onCancel}>{de ? 'Abbrechen' : 'Cancel'}</button>
+  </section>;
 }
