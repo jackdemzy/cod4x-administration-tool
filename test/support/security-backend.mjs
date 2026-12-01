@@ -29,7 +29,7 @@ export async function backend(t, extraEnv = {}) {
   let diagnostics = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { diagnostics = (diagnostics + chunk.toString()).slice(-8000); });
   const closed = new Promise(resolve => child.once('close', resolve));
-  t.after(async () => { child.kill(); await closed; await fs.rm(root, { recursive: true, force: true }); });
+  t.after(async () => { child.kill(); await closed; await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }); // Windows: the exited backend may hold the folder for a moment (EBUSY)
   const url = `http://127.0.0.1:${port}`;
   let ready = false;
   for (let attempt = 0; attempt < 80 && child.exitCode === null; attempt++) {

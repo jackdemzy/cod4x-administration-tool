@@ -76,7 +76,9 @@ test('hostile values are refused with a named code', () => {
     assert.equal(code(fn), 'REMOTE_ARGUMENT_INVALID');
 });
 
-test('paths with spaces and quotes, and core arguments with shell characters, arrive unchanged', () => {
+// The command line runs on the remote Linux host; here it needs a POSIX sh (Git Bash on Windows CI).
+const hasSh = (() => { try { execFileSync('sh', ['-c', 'true'], { stdio: 'ignore' }); return true; } catch { return false; } })();
+test('paths with spaces and quotes, and core arguments with shell characters, arrive unchanged', { skip: !hasSh && 'needs a POSIX sh' }, () => {
   const args = ['+set', 'sv_hostname', "it's $(id) `x` ; \"q\"", 'a b'];
   const line = runContainerCommand({ ...base, basePath: "/srv/my games/it's", args });
   // run the line with `docker` replaced by a printer of its arguments
