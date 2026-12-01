@@ -1,8 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fc, hostileText, fuzzProperty, FUZZ_SEED } from './support/fuzz.js';
+import { fc, hostileText, fuzzProperty, envInteger, FUZZ_SEED } from './support/fuzz.js';
 
 const SEEDS = ['set sv_hostname "x"', 'map mp_crash'];
+
+test('environment numbers: 0 is a real seed, junk falls back', () => {
+  assert.equal(envInteger('0', 7), 0);
+  assert.equal(envInteger('-3', 7), -3);
+  assert.equal(envInteger(undefined, 7), 7);
+  assert.equal(envInteger('', 7), 7);
+  assert.equal(envInteger('abc', 7), 7);
+  assert.equal(envInteger('1.5', 7), 7);
+  assert.equal(envInteger('0', 500, 1), 500);
+  assert.equal(envInteger('20000', 500, 1), 20000);
+});
 
 test('the same seed gives the same inputs', () => {
   const a = fc.sample(hostileText(SEEDS), { seed: 7, numRuns: 50 });

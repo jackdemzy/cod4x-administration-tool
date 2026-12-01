@@ -7,11 +7,17 @@
 import fc from 'fast-check';
 
 export { fc };
-export const FUZZ_RUNS = Number(process.env.FUZZ_RUNS) || 500;
-export const FUZZ_SEED = Number(process.env.FUZZ_SEED) || 0x24c0d4;
+// An unset, empty or non-integer value (or one below `min`) falls back; 0 is a valid seed.
+export function envInteger(value, fallback, min = -Infinity) {
+  if (value === undefined || String(value).trim() === '') return fallback;
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min ? number : fallback;
+}
+export const FUZZ_RUNS = envInteger(process.env.FUZZ_RUNS, 500, 1);
+export const FUZZ_SEED = envInteger(process.env.FUZZ_SEED, 0x24c0d4);
 // Generous on purpose: the clock also counts GC pauses and a busy CI runner. The limit is
 // there to catch catastrophic (super-linear) inputs, which take seconds, not milliseconds.
-export const FUZZ_TIME_LIMIT_MS = Number(process.env.FUZZ_TIME_LIMIT_MS) || 1000;
+export const FUZZ_TIME_LIMIT_MS = envInteger(process.env.FUZZ_TIME_LIMIT_MS, 1000, 1);
 
 const SPECIAL = ['\n', '\r', '\r\n', '\0', '\t', ' ', '"', "'", ';', '/', '//', '/*', '*', '\\', '^', '=', ':', '[', ']', '<', '>', '&', '#', '..', '~', '%', 'ÿ', '\ud800', '__proto__', 'constructor'];
 
