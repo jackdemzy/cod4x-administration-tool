@@ -29,6 +29,7 @@ for (const [name, file, change, expected] of [
   ['no accessibility job', '.github/workflows/ci.yml', text => text.replace(/^  a11y:\n[\s\S]*?(?=^  zizmor:)/m, ''), 'CI job a11y'],
   ['a11y job without the browser requirement', '.github/workflows/ci.yml', text => text.replace('COD4X_REQUIRE_BROWSER: "1"', 'COD4X_REQUIRE_BROWSER: "0"'), 'CI job a11y'],
   ['a11y test step commented out', '.github/workflows/ci.yml', text => text.replace(/^(\s+)(run: node --test test\/a11y)/m, '$1# $2'), 'CI job a11y'],
+  ['lazy-section test dropped from the browser job', '.github/workflows/ci.yml', text => text.replace(' test/lazy-sections.test.mjs', ''), 'CI job a11y'],
   ['zizmor gate allowed to fail', '.github/workflows/ci.yml', text => text.replace(/^(  zizmor:\n)/m, '$1    continue-on-error: true\n'), 'CI job zizmor'],
   ['coverage job without the baseline comparison', '.github/workflows/ci.yml', text => text.replace('run: npm run coverage:check', 'run: echo skipped'), 'CI job coverage'],
   ['no SBOM check', 'scripts/release-verify.mjs', text => text.replaceAll('sbomFindings(', 'sbomIgnored('), 'SBOM'],

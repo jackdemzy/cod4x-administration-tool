@@ -25,7 +25,7 @@ const checks = [
   ["CI job zizmor gates findings of medium severity", job("zizmor", "zizmor[^\\n]*--min-severity medium")],
   ["Scorecard workflow runs the Scorecard action", /uses: ossf\/scorecard-action@[0-9a-f]{40}/.test(scorecard)],
   ["CI job coverage runs the suite with coverage and compares with the baseline", job("coverage", "run: npm run coverage\\s*$") && job("coverage", "run: npm run coverage:check") && fs.existsSync(path.join(root, "coverage/baseline.json"))],
-  ["CI job a11y runs the accessibility test and requires a browser", job("a11y", "COD4X_REQUIRE_BROWSER: \"1\"") && job("a11y", "node --test test/a11y\\.test\\.mjs")],
+  ["CI job a11y runs the accessibility and lazy-section tests and requires a browser", job("a11y", "COD4X_REQUIRE_BROWSER: \"1\"") && job("a11y", "node --test[^\\n]*test/a11y\\.test\\.mjs") && job("a11y", "node --test[^\\n]*test/lazy-sections\\.test\\.mjs")],
   ["release-verify writes and checks the SBOM", /sbomFindings\(/.test(verify) && /PASS SBOM/.test(verify)],
   ["release workflow attests build provenance", /uses: actions\/attest-build-provenance@[0-9a-f]{40}/.test(release) && /attestations: write/.test(release)],
   ["release-verify checks the remote and desktop CSP and inline scripts", /remoteCspFindings\(/.test(verify) && /desktopCspFindings\(/.test(verify) && (read("scripts/release-lib.mjs").match(/inlineScriptFindings\(/g) || []).length >= 3],
