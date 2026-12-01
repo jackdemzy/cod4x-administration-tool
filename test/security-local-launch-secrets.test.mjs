@@ -73,3 +73,17 @@ test('Phase J (native Linux core 21.2): "execing <file>" on stderr counts as rea
   assert.equal(rconService.status('argv-d').provisioning, 'PROVISIONED');
   assert.equal((await masterService.status('argv-d')).transfer, 'PROVISIONED');
 });
+
+test('Phase J (native Windows core): "execing <file>" only in qconsole.log counts as read', async t => {
+  const value = await createRconFixture({ printExecing: 'qconsole', managerOptions: { launchFileWaitMs: 15_000 } });
+  t.after(value.cleanup);
+  const { manager, create, setRcon, setMaster, rconService, masterService } = value;
+  await create('argv-w');
+  await setRcon('argv-w', rcon);
+  await setMaster('argv-w', master);
+  const started = performance.now();
+  await manager.launch('argv-w');
+  assert.ok(performance.now() - started < 4_900, 'the start does not wait out the full launch-file timeout');
+  assert.equal(rconService.status('argv-w').provisioning, 'PROVISIONED');
+  assert.equal((await masterService.status('argv-w')).transfer, 'PROVISIONED');
+});
