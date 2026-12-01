@@ -46,6 +46,11 @@ test('a change to a built-in prototype fails the run and is undone', () => {
   assert.equal(Array.prototype.includes, original);
   assert.throws(() => fuzzProperty('read-only', [fc.constant('x')], () => { Object.defineProperty(Array.prototype, 'includes', { writable: false }); }, { numRuns: 1 }), /changed: includes/);
   assert.equal(Object.getOwnPropertyDescriptor(Array.prototype, 'includes').writable, true);
+  // Deleting the helpers the restore could have used must not break the restore.
+  const ownCheck = Object.prototype.hasOwnProperty, push = Array.prototype.push;
+  assert.throws(() => fuzzProperty('delete helpers', [fc.constant('x')], () => { delete Object.prototype.hasOwnProperty; delete Array.prototype.push; }, { numRuns: 1 }), /changed: .*hasOwnProperty/);
+  assert.equal(Object.prototype.hasOwnProperty, ownCheck);
+  assert.equal(Array.prototype.push, push);
   const marker = Symbol('marker');
   assert.throws(() => fuzzProperty('symbol', [fc.constant('x')], () => { Object.prototype[marker] = 1; }, { numRuns: 1 }), /changed/);
   assert.equal(Object.prototype[marker], undefined);

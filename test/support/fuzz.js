@@ -46,27 +46,34 @@ const PROTOTYPES = [Object.prototype, Array.prototype, String.prototype, Functio
 const snapshot = () => PROTOTYPES.map(proto => new Map(Reflect.ownKeys(proto).map(key => [key, Object.getOwnPropertyDescriptor(proto, key)])));
 // Value, accessors and all three flags: a check that only makes a built-in read-only is a change too.
 const FIELDS = ['value', 'get', 'set', 'writable', 'enumerable', 'configurable'];
-const sameDescriptor = (a, b) => FIELDS.every(field => a[field] === b[field]);
+// The restore must not depend on the prototypes it repairs (a check may delete
+// Object.prototype.hasOwnProperty or Array.prototype.push), so it uses intrinsics captured
+// here and plain loops with index writes.
+const { defineProperty, getOwnPropertyDescriptor, hasOwn } = Object;
+const { ownKeys, deleteProperty } = Reflect;
+function sameDescriptor(a, b) {
+  for (let i = 0; i < FIELDS.length; i++) if (a[FIELDS[i]] !== b[FIELDS[i]]) return false;
+  return true;
+}
 // A property the check made non-configurable cannot be put back; say so instead of throwing.
 function put(proto, key, descriptor, changed) {
-  try { Object.defineProperty(proto, key, descriptor); changed.push(String(key)); }
-  catch { changed.push(`${String(key)} (not restorable)`); }
+  let restored = true;
+  try { defineProperty(proto, key, descriptor); } catch { restored = false; }
+  changed[changed.length] = restored ? String(key) : `${String(key)} (not restorable)`;
 }
 
 function restorePrototypes(before) {
   const changed = [];
-  PROTOTYPES.forEach((proto, index) => {
-    const saved = before[index];
-    for (const key of Reflect.ownKeys(proto)) {
-      const now = Object.getOwnPropertyDescriptor(proto, key);
-      if (!saved.has(key)) changed.push(Reflect.deleteProperty(proto, key) ? String(key) : `${String(key)} (not restorable)`);
-      else if (!sameDescriptor(saved.get(key), now)) put(proto, key, saved.get(key), changed);
+  for (let index = 0; index < PROTOTYPES.length; index++) {
+    const proto = PROTOTYPES[index], saved = before[index], keys = ownKeys(proto);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (!saved.has(key)) changed[changed.length] = deleteProperty(proto, key) ? String(key) : `${String(key)} (not restorable)`;
+      else if (!sameDescriptor(saved.get(key), getOwnPropertyDescriptor(proto, key))) put(proto, key, saved.get(key), changed);
     }
     // A deleted built-in is missing from the loop above: put it back from the snapshot.
-    for (const [key, descriptor] of saved) {
-      if (!Object.prototype.hasOwnProperty.call(proto, key)) put(proto, key, descriptor, changed);
-    }
-  });
+    for (const [key, descriptor] of saved) if (!hasOwn(proto, key)) put(proto, key, descriptor, changed);
+  }
   return changed;
 }
 
