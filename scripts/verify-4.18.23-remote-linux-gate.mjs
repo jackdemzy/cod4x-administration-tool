@@ -32,7 +32,7 @@ const transport = code("lib/ssh-transport.mjs");
 const server = read("installer-server.mjs");
 
 const checks = [
-  ["ssh2 is imported in lib/ssh-transport.mjs only", lib.concat(["installer-server.mjs"]).filter(file => /from ["']ssh2["']|require\(["']ssh2["']\)/.test(code(file))).join() === "lib/ssh-transport.mjs"],
+  ["ssh2 is imported in lib/ssh-transport.mjs only", lib.concat(["installer-server.mjs"]).filter(file => /from ["']ssh2["']|require\(["']ssh2["']\)|import\(["']ssh2["']\)/.test(code(file))).join() === "lib/ssh-transport.mjs"],
   ["no child_process in the remote modules (no local ssh client, no shell)", remoteFiles.every(file => !/child_process/.test(code(file)))],
   ["every command sent to a server is built by lib/remote-commands.mjs (docker lines by lib/docker-commands.mjs)", exec.length >= 8 && exec.every(([, builder]) => BUILDERS.includes(builder) || DOCKER_BUILDERS.includes(builder)) && BUILDERS.every(builder => exported("lib/remote-commands.mjs", builder)) && DOCKER_BUILDERS.every(builder => exported("lib/docker-commands.mjs", builder))],
   ["no password, agent or keyboard-interactive login in the transport", !/\bpassword\s*:|\bagent\s*:|tryKeyboard|keyboard-interactive/.test(transport) && /privateKey/.test(transport)],

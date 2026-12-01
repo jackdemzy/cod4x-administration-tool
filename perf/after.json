@@ -1,0 +1,159 @@
+{
+  "node": "v22.23.5",
+  "platform": "linux-x64",
+  "cpus": 4,
+  "backend": {
+    "healthMs": 203,
+    "runs": [
+      192,
+      221,
+      196,
+      188,
+      179,
+      203,
+      221,
+      220,
+      221
+    ]
+  },
+  "renderer": {
+    "firstRenderMs": 44,
+    "runs": [
+      47,
+      46,
+      40,
+      48,
+      42,
+      48,
+      43,
+      42,
+      44
+    ]
+  },
+  "bundles": {
+    "desktop": [
+      {
+        "file": "assets/b3-admin-messages-R00WbvGH.js",
+        "bytes": 3735,
+        "gzip": 1766
+      },
+      {
+        "file": "assets/b3-database-messages-BBbi7-U4.js",
+        "bytes": 4401,
+        "gzip": 1975
+      },
+      {
+        "file": "assets/b3-dependency-panel-CDHaRIqU.js",
+        "bytes": 6628,
+        "gzip": 2868
+      },
+      {
+        "file": "assets/b3-integration-constants-D4ubwOr9.js",
+        "bytes": 414,
+        "gzip": 303
+      },
+      {
+        "file": "assets/index-BpBXOa7Q.js",
+        "bytes": 403340,
+        "gzip": 114795
+      },
+      {
+        "file": "assets/index-DBQA1Ft4.css",
+        "bytes": 7123,
+        "gzip": 2120
+      },
+      {
+        "file": "assets/instance-b3-admin-0uStpZ9X.js",
+        "bytes": 11376,
+        "gzip": 3814
+      },
+      {
+        "file": "assets/instance-b3-database-I2Vl1Fj9.js",
+        "bytes": 6346,
+        "gzip": 2916
+      },
+      {
+        "file": "assets/instance-b3-runtime-BW5nypyM.js",
+        "bytes": 29600,
+        "gzip": 10084
+      },
+      {
+        "file": "assets/instance-config-editor-CLm8Twlu.js",
+        "bytes": 7531,
+        "gzip": 3040
+      },
+      {
+        "file": "assets/instance-credential-editor-BkutwqWJ.js",
+        "bytes": 11611,
+        "gzip": 4059
+      },
+      {
+        "file": "assets/instance-master-status-BAZ8zvDn.js",
+        "bytes": 11465,
+        "gzip": 4534
+      },
+      {
+        "file": "assets/instance-online-players-C47DIyJ5.js",
+        "bytes": 3427,
+        "gzip": 1577
+      },
+      {
+        "file": "assets/instance-plugin-manager-G7DyQP3p.js",
+        "bytes": 7633,
+        "gzip": 3250
+      },
+      {
+        "file": "assets/instance-rcon-console-B-UdNuV3.js",
+        "bytes": 8742,
+        "gzip": 3768
+      },
+      {
+        "file": "assets/monitor-dashboard-DAfbNCI_.js",
+        "bytes": 9450,
+        "gzip": 3657
+      },
+      {
+        "file": "assets/remote-access-panel-m88Nyo2W.js",
+        "bytes": 18508,
+        "gzip": 6257
+      },
+      {
+        "file": "assets/remote-hosts-6U4ISH5h.js",
+        "bytes": 31457,
+        "gzip": 10099
+      },
+      {
+        "file": "assets/restore-points-panel-DguNwkmR.js",
+        "bytes": 9020,
+        "gzip": 3534
+      },
+      {
+        "file": "index.html",
+        "bytes": 619,
+        "gzip": 400
+      }
+    ],
+    "remote": [
+      {
+        "file": "assets/remote-B8bZ-vwU.js",
+        "bytes": 247894,
+        "gzip": 77299
+      },
+      {
+        "file": "assets/remote-Ce-u0C4D.css",
+        "bytes": 347,
+        "gzip": 235
+      },
+      {
+        "file": "remote.html",
+        "bytes": 630,
+        "gzip": 366
+      },
+      {
+        "file": "sw.js",
+        "bytes": 2481,
+        "gzip": 1011
+      }
+    ]
+  }
+}

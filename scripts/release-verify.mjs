@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { PLATFORMS, SBOM_FILE, WINDOWS_APP_EXE, asarPolicy, desktopCspFindings, electronSupportFindings, remoteCspFindings, authenticodeOfFile, checkSums, formatSums, fuseFindings, manifest, matchArtifacts, sbomFromLock, sbomFindings, sha256File, unpackedDir } from './release-lib.mjs';
+import { PLATFORMS, RELEASE_BUDGET, SBOM_FILE, WINDOWS_APP_EXE, asarPolicy, budgetFindings, desktopCspFindings, startScriptOf, electronSupportFindings, remoteCspFindings, authenticodeOfFile, checkSums, formatSums, fuseFindings, manifest, matchArtifacts, sbomFromLock, sbomFindings, sha256File, unpackedDir } from './release-lib.mjs';
 
 // Block 23 (4.18.30): artifact verification of a release build.
 //   node scripts/release-verify.mjs --platform win|linux [--dir dist-installer]
@@ -75,6 +75,14 @@ console.log('PASS remote CSP (gateway header, no inline scripts in dist/remote/r
 const desktopCsp = desktopCspFindings(fromAsar('dist/index.html'));
 if (desktopCsp.length) fail(desktopCsp.join('; '));
 console.log('PASS desktop CSP (meta policy in dist/index.html, no inline scripts)');
+
+// Block 24 phase G: size budget of the start bundle and app.asar.
+const startScript = startScriptOf(fromAsar('dist/index.html'));
+const sizes = { startBundleBytes: startScript ? asar.extractFile(archive, path.join('dist', ...startScript.split('/'))).length : null, asarBytes: fs.statSync(archive).size };
+console.log(`INFO sizes: start bundle ${sizes.startBundleBytes} bytes (${startScript}), app.asar ${sizes.asarBytes} bytes`);
+const budget = budgetFindings(sizes, { startBundleBytes: RELEASE_BUDGET.startBundleBytes, asarBytes: RELEASE_BUDGET.asarBytes[platform] });
+if (budget.length) fail(budget.join('; '));
+console.log('PASS size budget (start bundle and app.asar within 10 % of RELEASE_BUDGET)');
 
 // Issue #67 (A6-8): the packaged executable carries the release fuses.
 const appExe = path.join(dir, unpackedDir(platform), platform === 'win' ? WINDOWS_APP_EXE : pkg.build?.linux?.executableName || 'cod4x-control');

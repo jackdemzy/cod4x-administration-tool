@@ -154,3 +154,17 @@ test('phase F: Electron must be one of the three supported major versions', () =
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.deepEqual(electronSupportFindings(String(pkg.devDependencies.electron).replace(/^[^\d]*/, '')), [], 'the pinned Electron is supported');
 });
+
+// Block 24 phase G: size budget.
+test('phase G: budgetFindings allows exactly 10 % growth and flags one byte more', async () => {
+  const { budgetFindings, startScriptOf, RELEASE_BUDGET } = await import('../scripts/release-lib.mjs');
+  const budget = { startBundleBytes: 1000, asarBytes: 2000 };
+  assert.deepEqual(budgetFindings({ startBundleBytes: 1100, asarBytes: 2200 }, budget), []);
+  assert.match(budgetFindings({ startBundleBytes: 1101, asarBytes: 2200 }, budget).join(), /startBundleBytes 1101 bytes is over the budget 1000 \+ 10 % \(1100\)/);
+  assert.match(budgetFindings({ startBundleBytes: 1000, asarBytes: 2201 }, budget).join(), /asarBytes 2201/);
+  assert.match(budgetFindings({ startBundleBytes: null, asarBytes: 1 }, budget).join(), /startBundleBytes: size not measured/);
+  assert.match(budgetFindings({ startBundleBytes: 1, asarBytes: 1 }, { startBundleBytes: 1, asarBytes: 0 }).join(), /asarBytes: no budget set/);
+  assert.equal(startScriptOf('<script type="module" crossorigin src="./assets/index-AbC123.js"></script>'), 'assets/index-AbC123.js');
+  assert.equal(startScriptOf('<html></html>'), null);
+  for (const platform of ['linux', 'win']) assert.ok(RELEASE_BUDGET.asarBytes[platform] > 0, `asar budget for ${platform}`);
+});
