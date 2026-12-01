@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { ALERT_DEFAULTS, MonitorAlerts, formatDuration, validateAlertRules } from '../lib/monitor-alerts.mjs';
+import { ALERT_DEFAULTS, FORGET_AFTER_TICKS, MonitorAlerts, formatDuration, validateAlertRules } from '../lib/monitor-alerts.mjs';
 import { discordMessage, maskDiscordWebhookUrl, sendDiscord, validateDiscordWebhookUrl } from '../lib/discord-webhook.mjs';
 import { createVapidKeys, decryptPushPayload, encryptPushPayload, sendPush, vapidAuthorization, validatePushSubscription } from '../lib/web-push.mjs';
 import { AlertNotifier } from '../lib/alert-notifier.mjs';
@@ -184,6 +184,27 @@ test('alert rules: disk space, B3 and player thresholds', async () => {
   assert.equal(sent.length, count, 'brake holds within 30 min');
   now = 31 * 60e3; await tick(50, { b3: true, players: players(2) }); await tick(50, { b3: true, players: players(10) });
   assert.equal(sent.length, count + 1);
+});
+
+test('alert state of an instance that is gone is dropped after a run of polls without it (phase E)', async () => {
+  const rules = { ...ALERT_DEFAULTS, enabled: true, playersAtLeast: 1 };
+  const sent = [];
+  const alerts = new MonitorAlerts({ rules: () => rules, send: async alert => { sent.push(alert); } });
+  const live = id => ({ id, name: id, up: true, players: [{ name: 'p' }], b3: true });
+  await alerts.handleEvent({ kind: 'down', id: 'gone', cause: { kind: 'crash' } }, live('gone'));
+  await alerts.handleTick({ instances: [live('gone'), live('stay')] });
+  assert.equal(alerts.trackedInstances(), 2);
+  assert.deepEqual(alerts.state().open, ['server:gone']);
+  // One poll without it (a failed instance list) keeps the open outage.
+  await alerts.handleTick({ instances: [] });
+  assert.deepEqual(alerts.state().open, ['server:gone']);
+  for (let i = 0; i < FORGET_AFTER_TICKS; i++) await alerts.handleTick({ instances: [live('stay')] });
+  assert.equal(alerts.trackedInstances(), 1);
+  assert.deepEqual(alerts.state().open, []);
+  // "stay" was never forgotten: its player alert is still braked.
+  const before = sent.length;
+  await alerts.handleTick({ instances: [live('stay')] });
+  assert.equal(sent.length, before);
 });
 
 test('alert notifier: masked status, 0600 files, push only to eligible users, gone subscriptions dropped', async t => {

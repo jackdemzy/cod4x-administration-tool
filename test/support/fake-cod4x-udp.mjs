@@ -7,7 +7,7 @@ import dgram from 'node:dgram';
 const OOB = Buffer.from([0xff, 0xff, 0xff, 0xff]);
 const REDIRECT_BUFFER = 1024;
 
-export async function startFakeCod4xServer({ port = 0, password = '', hostname = 'Fake CoD4x', mapname = 'mp_backlot', silent = false, plugins = [], statusPlayers = [], joinable = false } = {}) {
+export async function startFakeCod4xServer({ port = 0, password = '', hostname = 'Fake CoD4x', mapname = 'mp_backlot', silent = false, plugins = [], statusPlayers = [], joinable = false, recordPackets = true } = {}) {
   const socket = dgram.createSocket('udp4');
   const state = { password, hostname, mapname, commands: [], denied: 0, lastDenyAt: 0, silent, rawPackets: [], joined: [] };
   const send = (text, remote) => socket.send(Buffer.concat([OOB, Buffer.from(text, 'latin1')]), remote.port, remote.address);
@@ -21,7 +21,8 @@ export async function startFakeCod4xServer({ port = 0, password = '', hostname =
     send(`print\n${buffer}`, remote);
   };
   socket.on('message', (message, remote) => {
-    state.rawPackets.push(Buffer.from(message));
+    // Block 24 phase E: the load test turns this off, or the double itself would grow.
+    if (recordPackets) state.rawPackets.push(Buffer.from(message));
     if (state.silent || message.length < 5 || !message.subarray(0, 4).equals(OOB)) return;
     const line = message.subarray(4).toString('latin1').split('\n')[0];
     const [verb, ...rest] = line.split(' ');
