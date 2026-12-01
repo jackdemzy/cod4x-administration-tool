@@ -1,6 +1,6 @@
 # COD4X CONTROL 4.18.32 – testing and hardening (Block 24)
 
-Base: 4.18.31. Work in progress; each phase of Block 24 adds its part here.
+Base: 4.18.31. Block 24 (testing, hardening and optimisation), phases A to I; the native runs (phase J) are open. Functions unchanged.
 
 ## Workflow audit, Scorecard, SBOM and provenance (phase A, #86)
 
@@ -58,7 +58,7 @@ None that needed a code change. One limit behaviour, checked by the test: the co
 - `release-verify` enforces a size budget: start bundle and `app.asar` at most 10 % over `RELEASE_BUDGET`.
 - `test/lazy-sections.test.mjs` builds the page, checks that the panels are own chunks the start file does not contain, and opens the runtime, monitoring and Remote Linux pages in Chromium from `file://` under the desktop CSP against a real backend (skipped without a Chromium). The browser harness (`test/support/ui-browser.mjs`, dev dependency `playwright-core` 1.63.0) is reused for accessibility in phase H.
 
-## Accessibility (phase H)
+## Accessibility (phase H, #93)
 
 - `test/a11y.test.mjs` (dev dependency `axe-core` 4.14.1) runs axe (WCAG 2.0/2.1 A and AA) on the sign-in page and every page of the main menu in English and German, in the built page from `file://` against a real backend, and fails on any finding of impact serious or critical. It also checks that every enabled control of each page as it opens is in the Tab order, the sign-in focus order, a visible focus ring (at least 2 px), that an inline dialog takes the focus, closes on Escape and gives the focus back, that a wrong value marks its field (`aria-invalid`, error text as description, summary in a live region), and runs axe on the server-rendered markup of the phone web app's views with its stylesheet (sign-in and dashboard in English and German, remote actions in English; no keyboard checks there).
 - New CI job "Accessibility" runs these checks and the lazy-section test in the runner's Chrome; there a missing browser is an error (`COD4X_REQUIRE_BROWSER=1`), locally the tests skip without one.
@@ -82,3 +82,18 @@ All fixed:
 - Focus ring: one rule `:focus-visible` with 2 px for every focusable element (before: 1 px, only buttons, inputs and selects, and switched off by the inline `outline: none` of the inputs).
 - Inline dialogs (host key check, B3 kick) take the focus when they open, close on Escape and give the focus back (`lib/use-dialog-focus.mjs`); when the opener is gone (the key was pinned) the focus stays in the section the dialog was in.
 - Error boxes have `role="alert"`; the Server Config summary sits in a polite live region and each wrong field (including the custom mod path) is marked at the field.
+
+## Coverage gaps, version and quality gate (phase I)
+
+- Coverage gaps closed in seven of the ten risk-0 files with the lowest branch coverage (`test/coverage-gaps-4.18.32.test.mjs`; branches before → after): `runtime-secret-redaction` 64 → 100 %, `launch-secrets-file` 76 → 95 %, `web-push` 82 → 97 %, `monitor-store` 82 → 94 %, `remote-session-pool` 83 → 92 %, `remote-sessions` 83 → 97 %, `b3-plugin-validate` 84 → 99 %. The tests found no defect. Still below 86 %: `pidfd-signal` (Windows and kernel branches), `credential-vault-storage` and `archive-install` (file-system failure paths); left for later.
+- Totals 84.93 % lines, 87.99 % branches, 77.73 % functions (before the block: 84.77 / 86.94 / 77.27); the CI floor moved up to the new baseline minus one point. Report: `docs/COVERAGE.md`.
+- `scripts/verify-4.18.32-quality-gate.mjs` (part of `npm run preflight`) checks that every check of the block stays wired: zizmor, Scorecard, coverage and accessibility jobs, SBOM, provenance, CSP, Electron support window and size budget, the fuzz, upgrade, load, accessibility and coverage-gap tests and the pinned dev dependencies. `test/quality-gate-4.18.32.test.mjs` runs it against a copy with one point removed (each case fails). A CI check only counts when its line is not commented out and the job is not switched off (any `continue-on-error`, a job-level `if:` or a condition naming `false`, also as an expression).
+- Dependencies: `cross-spawn` 7.1.2 via `overrides` (GHSA-ghv9-86vm-4v8m, command injection on Windows with batch files; dev dependency of electron-builder; Dependabot alert #91).
+- Version 4.18.32 in `package.json`, lock file, `BUILD_INFO.json`, `build.ps1`, UI, README and `cod4x-control-features.md`; `npm run preflight` runs `scripts/preflight-4.18.32.mjs`.
+
+### Runs
+
+Cloud container, Linux, Node 22, non-root user, `umask 022`, from `git archive`:
+- `npm run preflight` (preflight-4.18.32): PASS. SKIP without a release build (installer gate), Python 2.7/eBc-B3, a Docker daemon, a real core.
+- Full suite `node --test "test/*.test.mjs"`: 1206 tests, 1192 PASS / 0 FAIL / 14 SKIP.
+- `npm run coverage` and `npm run coverage:check`: PASS.

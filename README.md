@@ -1,6 +1,6 @@
 # COD4X CONTROL – Features
 
-Version 4.18.26 · development source, not a release
+Version 4.18.32 · release candidate (development source; releases are drafted by the Release workflow)
 
 - Desktop app for Windows and Linux
 - Install, configure, run and monitor CoD4x dedicated servers
@@ -90,10 +90,24 @@ Version 4.18.26 · development source, not a release
   - chat message, kick, restart
   - fresh authenticator code per action
 
+## Quality and supply chain
+
+- **Tests**: unit, integration, end-to-end against the real backend, fuzzing of the parsers (fast-check), upgrade from the saved data of six earlier releases (4.18.3 to 4.18.31), load and leak test, accessibility (axe-core, WCAG 2.1 AA, keyboard)
+- **Gates**: one per roadmap block, run together by `npm run preflight`; the 4.18.32 quality gate checks that every check below stays wired
+- **CI**: preflight and build on Windows and Linux (Node 22 and 24), coverage with a floor, accessibility in Chrome, CodeQL (GitHub default setup), zizmor workflow audit, OpenSSF Scorecard
+- **Releases**: NSIS installer, portable exe and AppImage built only by `scripts/release.mjs`; `release-verify` checks files, SHA-256, `app.asar` contents, CSP of both pages, Electron support window, size budget and writes a CycloneDX SBOM; every file of a draft release gets signed build provenance (`gh attestation verify <file> -R jackdemzy/cod4x-administration-tool`)
+
+## Components
+
+- Electron 45.5, React 19.3, Vite 8.4 (desktop page and phone web app)
+- Node.js 22.12 or newer, Express 5.3 (local backend), ssh2 1.17 (Remote Linux)
+- electron-builder 26.18 (release builds)
+
 ## Development
 
-- 381 tests plus one gate per roadmap block (`npm run preflight`)
+- About 1,200 tests plus one gate per roadmap block (`npm run preflight`)
 - CI on Windows and Linux
+- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.18.32.md`)
 - License: AGPL-3.0-or-later
 
 <img width="2800" height="1800" alt="admin-start" src="https://github.com/user-attachments/assets/6e96a099-ad43-4db0-8950-f600e1f0a4cf" />
@@ -427,6 +441,10 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 ## 4.18.25 Docker deployment note
 
 4.18.25 implements roadmap Block 19. A server on an SSH host (Block 18) can run as a Docker container instead of a process: the instance gets the field `deployment` (`native` or `docker`). CONTROL builds one small runtime image on the host from a fixed Dockerfile (32-bit Debian, base pinned by digest, sent over stdin without a build context) and starts one container per instance. Nothing of the game is in the image: the base game and the uploaded, hash-checked core are mounted read-only, and the instance directory is the only writable mount, so `main`, `zone`, `mods`, `plugins` and `usermaps` stay ordinary directories on the host (bind mounts, no named volumes). The container has a read-only root file system, no capabilities, no new privileges, a process and memory limit, and Docker never restarts it. A restart, a stop followed by a start, and a switch between `native` and `docker` (only while the instance is stopped) keep every file. Reaching Docker through the `docker` group is equivalent to root on that host; CONTROL asks for a typed confirmation per host and prefers rootless Docker, where the server may not see the real source address of players. Ports published by Docker bypass `ufw`. Docker instances listen on IPv4 only. RCON, monitoring and phone actions work as for native remote servers. Since this release the core for a remote server is read only from the import folder `<data root>/remote-core-import` (shown in the panel); put `cod4x18_dedrun` there and name it relative to that folder. Not included: Docker on this PC, Docker Desktop, Compose. Checked in the cloud container with a scripted docker, a real Docker daemon and a real sshd, always with a stand-in core; the run with a real CoD4x core and base game (`scripts/verify-4.18.25-docker-native.mjs`) is still open. Details: `CHANGELOG-4.18.25.md`.
+
+## 4.18.32 testing and hardening note
+
+4.18.32 implements roadmap Block 24 (testing, hardening and optimisation; functions unchanged). New checks: zizmor workflow audit and OpenSSF Scorecard, CycloneDX SBOM and signed build provenance for releases, measured test coverage with a CI floor, fuzzing of the parsers and validators, an upgrade test from the saved data of six earlier releases (4.18.3 to 4.18.31), a load and leak test (two leaks fixed), IPC argument schemas in Electron, CSP and Electron support checks in `release-verify`, lazy-loaded panels (start bundle 578 → 403 KB) with a size budget, and accessibility checks (axe WCAG 2.1 AA, keyboard, labels, contrast, focus) with the fixes they found. The native runs (real core, Windows desktop, long load run) are open. Details: `CHANGELOG-4.18.32.md`, summary in German: `docs/BLOCK-24-REPORT.md`.
 
 ## 4.18.31 UI language note
 

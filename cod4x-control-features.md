@@ -1,6 +1,6 @@
 # COD4X CONTROL – Features
 
-Version 4.18.19 · development source, not a release
+Version 4.18.32 · release candidate (development source; releases are drafted by the Release workflow)
 
 - Desktop app for Windows and Linux
 - Install, configure, run and monitor CoD4x dedicated servers
@@ -90,8 +90,22 @@ Version 4.18.19 · development source, not a release
   - chat message, kick, restart
   - fresh authenticator code per action
 
+## Quality and supply chain
+
+- **Tests**: unit, integration, end-to-end against the real backend, fuzzing of the parsers (fast-check), upgrade from the saved data of six earlier releases (4.18.3 to 4.18.31), load and leak test, accessibility (axe-core, WCAG 2.1 AA, keyboard)
+- **Gates**: one per roadmap block, run together by `npm run preflight`; the 4.18.32 quality gate checks that every check below stays wired
+- **CI**: preflight and build on Windows and Linux (Node 22 and 24), coverage with a floor, accessibility in Chrome, CodeQL (GitHub default setup), zizmor workflow audit, OpenSSF Scorecard
+- **Releases**: NSIS installer, portable exe and AppImage built only by `scripts/release.mjs`; `release-verify` checks files, SHA-256, `app.asar` contents, CSP of both pages, Electron support window, size budget and writes a CycloneDX SBOM; every file of a draft release gets signed build provenance (`gh attestation verify <file> -R jackdemzy/cod4x-administration-tool`)
+
+## Components
+
+- Electron 45.5, React 19.3, Vite 8.4 (desktop page and phone web app)
+- Node.js 22.12 or newer, Express 5.3 (local backend), ssh2 1.17 (Remote Linux)
+- electron-builder 26.18 (release builds)
+
 ## Development
 
-- 381 tests plus one gate per roadmap block (`npm run preflight`)
+- About 1,200 tests plus one gate per roadmap block (`npm run preflight`)
 - CI on Windows and Linux
+- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.18.32.md`)
 - License: AGPL-3.0-or-later
