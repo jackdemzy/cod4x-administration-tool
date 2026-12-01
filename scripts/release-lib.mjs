@@ -81,7 +81,7 @@ export const manifest = ({ version, commit, platform, entries, node = process.ve
 // Packaged app content (paths as @electron/asar lists them, with a leading slash).
 export const REQUIRED_ENTRIES = [
   '/package.json', '/installer-server.mjs', '/electron-main.cjs', '/electron-preload.cjs', '/LICENSE',
-  '/dist/index.html', '/dist/remote/remote.html', '/lib/electron-navigation-policy.cjs', '/lib/capped-log.cjs',
+  '/dist/index.html', '/dist/remote/remote.html', '/lib/electron-navigation-policy.cjs', '/lib/remote-gateway.mjs', '/lib/capped-log.cjs',
   '/node_modules/express/package.json', '/node_modules/ssh2/package.json', '/node_modules/tar/package.json',
   '/node_modules/adm-zip/package.json', '/node_modules/express-rate-limit/package.json',
   '/node_modules/react/package.json', '/node_modules/react-dom/package.json',
@@ -158,6 +158,61 @@ export const RELEASE_FUSES = Object.freeze([
 export function fuseFindings(wire) {
   if (!wire || String(wire.version) !== '1') return ['fuse wire version 1 not found'];
   return RELEASE_FUSES.filter(([, index, on]) => wire[index] !== (on ? 49 : 48)).map(([name, index, on]) => `${name} should be ${on ? 'on' : 'off'} (wire ${wire[index] ?? 'missing'})`);
+}
+
+// Block 24 phase F: Content-Security-Policy checks of the packaged pages. A policy must restrict
+// scripts to the app itself and forbid plugins, framing by others and base-URL changes.
+export function cspFindings(csp, { name = 'CSP', frameAncestors = true } = {}) {
+  if (typeof csp !== 'string' || !csp.trim()) return [`${name}: no policy`];
+  const directives = new Map(csp.split(';').map(part => part.trim().split(/\s+/)).filter(parts => parts[0]).map(([key, ...values]) => [key.toLowerCase(), values]));
+  const findings = [];
+  const fallback = directives.get('default-src');
+  const scripts = directives.get('script-src') || fallback;
+  if (!fallback || !fallback.every(value => value === "'self'" || value === "'none'")) findings.push(`${name}: default-src must be 'self' or 'none'`);
+  if (!scripts) findings.push(`${name}: no script-src`);
+  else for (const bad of ["'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", '*', 'data:', 'blob:', 'http:', 'https:']) if (scripts.includes(bad)) findings.push(`${name}: script-src allows ${bad}`);
+  if (directives.get('object-src')?.join(' ') !== "'none'") findings.push(`${name}: object-src must be 'none'`);
+  if (directives.get('base-uri')?.join(' ') !== "'none'") findings.push(`${name}: base-uri must be 'none'`);
+  if (frameAncestors && directives.get('frame-ancestors')?.join(' ') !== "'none'") findings.push(`${name}: frame-ancestors must be 'none'`);
+  return findings;
+}
+
+// The remote page (dist/remote/remote.html) gets its policy as an HTTP header from
+// lib/remote-gateway.mjs (REMOTE_CSP); both come from the packaged app.asar.
+export function remoteCspFindings({ html, gatewaySource }) {
+  const findings = [];
+  const literal = /export const REMOTE_CSP = "([^"]+)";/.exec(gatewaySource || '');
+  if (!literal) findings.push('remote CSP: REMOTE_CSP not found in lib/remote-gateway.mjs');
+  else findings.push(...cspFindings(literal[1], { name: 'remote CSP' }));
+  if (!/res\.setHeader\('Content-Security-Policy', REMOTE_CSP\)/.test(gatewaySource || '')) findings.push('remote CSP: the gateway does not send REMOTE_CSP');
+  findings.push(...inlineScriptFindings(html, 'remote page'));
+  return findings;
+}
+
+// The desktop page (dist/index.html) carries its policy as a meta tag (lib/desktop-csp.mjs).
+// frame-ancestors is ignored in a meta policy, so it is not required there.
+export function desktopCspFindings(html) {
+  const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/i.exec(html || '');
+  return [...(meta ? cspFindings(meta[1], { name: 'desktop CSP', frameAncestors: false }) : ['desktop CSP: no meta policy in dist/index.html']), ...inlineScriptFindings(html, 'desktop page')];
+}
+
+// script-src 'self' blocks inline scripts and handlers anyway; a built page that has one is broken.
+function inlineScriptFindings(html, name) {
+  if (typeof html !== 'string' || !/<html/i.test(html)) return [`${name}: no HTML`];
+  const findings = [];
+  for (const tag of html.match(/<script\b[^>]*>/gi) || []) if (!/\ssrc=/i.test(tag)) findings.push(`${name}: inline <script>`);
+  if (/\son[a-z]+\s*=/i.test(html.replace(/<script\b[\s\S]*?<\/script>/gi, ''))) findings.push(`${name}: inline event handler`);
+  return findings;
+}
+
+// Block 24 phase F: Electron supports its three newest major versions. LATEST_ELECTRON_MAJOR is
+// raised when a new stable major comes out (npm view electron dist-tags.latest; 45 on 2026-12-01).
+export const LATEST_ELECTRON_MAJOR = 45;
+export function electronSupportFindings(version, latestMajor = LATEST_ELECTRON_MAJOR) {
+  const major = Number(/^(\d+)\./.exec(String(version))?.[1]);
+  if (!Number.isInteger(major)) return [`Electron version ${version} not readable`];
+  if (major < latestMajor - 2) return [`Electron ${version} is out of support (supported: ${latestMajor - 2} to ${latestMajor})`];
+  return [];
 }
 
 // npm runs through node itself (no shell on Windows): npm_execpath under `npm run`, otherwise the npm

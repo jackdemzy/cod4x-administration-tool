@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { PLATFORMS, SBOM_FILE, WINDOWS_APP_EXE, asarPolicy, authenticodeOfFile, checkSums, formatSums, fuseFindings, manifest, matchArtifacts, sbomFromLock, sbomFindings, sha256File, unpackedDir } from './release-lib.mjs';
+import { PLATFORMS, SBOM_FILE, WINDOWS_APP_EXE, asarPolicy, desktopCspFindings, electronSupportFindings, remoteCspFindings, authenticodeOfFile, checkSums, formatSums, fuseFindings, manifest, matchArtifacts, sbomFromLock, sbomFindings, sha256File, unpackedDir } from './release-lib.mjs';
 
 // Block 23 (4.18.30): artifact verification of a release build.
 //   node scripts/release-verify.mjs --platform win|linux [--dir dist-installer]
@@ -66,6 +66,15 @@ if (policy.forbidden.length) fail(`app.asar contains forbidden entries: ${policy
 if (!policy.versionOk) fail(`package.json in app.asar is not version ${version}`);
 console.log(`PASS app.asar content (${entries.length} entries, version ${version})`);
 
+// Block 24 phase F: the packaged pages keep their Content-Security-Policy.
+const fromAsar = file => asar.extractFile(archive, file).toString('utf8');
+const remoteCsp = remoteCspFindings({ html: fromAsar('dist/remote/remote.html'), gatewaySource: fromAsar('lib/remote-gateway.mjs') });
+if (remoteCsp.length) fail(remoteCsp.join('; '));
+console.log('PASS remote CSP (gateway header, no inline scripts in dist/remote/remote.html)');
+const desktopCsp = desktopCspFindings(fromAsar('dist/index.html'));
+if (desktopCsp.length) fail(desktopCsp.join('; '));
+console.log('PASS desktop CSP (meta policy in dist/index.html, no inline scripts)');
+
 // Issue #67 (A6-8): the packaged executable carries the release fuses.
 const appExe = path.join(dir, unpackedDir(platform), platform === 'win' ? WINDOWS_APP_EXE : pkg.build?.linux?.executableName || 'cod4x-control');
 if (!fs.existsSync(appExe)) fail(`${appExe} not found`);
@@ -86,6 +95,10 @@ const entriesWithHash = [...files, SBOM_FILE(platform)].map(name => ({ name, siz
 const commit = (spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout || '').trim() || process.env.GITHUB_SHA || null;
 let electron = null;
 try { electron = JSON.parse(fs.readFileSync('node_modules/electron/package.json', 'utf8')).version; } catch {}
+// Block 24 phase F: the bundled Electron is one of the three supported major versions.
+const support = electronSupportFindings(electron);
+if (support.length) fail(support.join('; '));
+console.log(`PASS Electron support window (${electron})`);
 fs.writeFileSync(path.join(dir, 'SHA256SUMS'), formatSums(entriesWithHash));
 fs.writeFileSync(path.join(dir, 'release-manifest.json'), `${JSON.stringify(manifest({ version, commit, platform, entries: entriesWithHash, electron }), null, 2)}\n`);
 const recheck = checkSums(dir, fs.readFileSync(path.join(dir, 'SHA256SUMS'), 'utf8'));
