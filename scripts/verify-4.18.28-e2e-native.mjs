@@ -89,7 +89,7 @@ try {
   await step("RCON: status", async () => {
     const status = await request(`/api/instances/${first.id}/rcon/command`, { command: "status" });
     ok(status, "status");
-    if (!/map:\s*mp_crash/.test(JSON.stringify(status.json.result))) throw new Error(JSON.stringify(status.json.result).slice(0, 300));
+    if (!/map\s*:\s*mp_crash/.test(JSON.stringify(status.json.result))) throw new Error(JSON.stringify(status.json.result).slice(0, 300));
   });
   await step("Master List: named state, no 5xx", async () => {
     const master = await request(`/api/instances/${first.id}/master/verify`, {}, "POST", { timeoutMs: 60000 });

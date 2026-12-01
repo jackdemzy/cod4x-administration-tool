@@ -36,7 +36,7 @@ const checks = [];
 const check = (name, ok, detail = "") => { checks.push([name, Boolean(ok), detail]); console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` (${detail})` : ""}`); };
 const code = promise => promise.then(() => null, error => error.code || error.message);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(predicate, timeoutMs) { for (const end = Date.now() + timeoutMs; Date.now() < end; await delay(1000)) if (await predicate()) return true; return false; }
+async function until(predicate, timeoutMs) { for (const end = performance.now() + timeoutMs; performance.now() < end; await delay(1000)) if (await predicate()) return true; return false; }
 
 const local = await fs.mkdtemp(path.join(os.tmpdir(), "cod4x-remote-native-"));
 const keyBytes = await fs.readFile(keyFile);
@@ -80,8 +80,9 @@ try {
     const adapter = await createRemoteLinuxAdapter(session, { uid, gid });
     const files = createRemoteFiles({ sftp: adapter.sftp, filesystem: adapter.filesystem });
     // Phase J: makeDirectoriesCommand only takes plain lower-case names and never adopts an existing directory,
-    // so the check's own directories are made here (like the Docker check does).
-    const made = await session.exec(`mkdir -p -m 0700 -- ${["no-main", "no-zone/main"].map(name => shellQuote(path.posix.join(root, name))).join(" ")}`, { timeoutMs: 15000 });
+    // so the check's own directories are made here (like the Docker check does). umask 077: `mkdir -p -m` sets the
+    // mode only on the last level, and a login umask of 0002 left the run root group-writable (REMOTE_ROOT_UNSAFE).
+    const made = await session.exec(`umask 077 && mkdir -p -- ${["no-main", "no-zone/main"].map(name => shellQuote(path.posix.join(root, name))).join(" ")}`, { timeoutMs: 15000 });
     if (made.code !== 0) throw Object.assign(new Error(`cannot create ${root}: ${String(made.stderr).trim()}`), { code: "REMOTE_TEST_ROOT_INVALID" });
     created = true;
     await files.writeFileExclusive(path.posix.join(root, "no-zone/main/pak0.iwd"), Buffer.from("iwd"), { mode: 0o600 });

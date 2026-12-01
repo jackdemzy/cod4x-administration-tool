@@ -93,7 +93,7 @@ try {
   await b3.load();
   await b3.start({ pythonPath, b3Path, configPath: prepared.config });
   let connected = false;
-  for (const end = Date.now() + 45000; Date.now() < end && !connected; await delay(500)) connected = (await fs.readFile(prepared.logFile, "utf8").catch(() => "")).includes("Successfully established a connection with MySQL database");
+  for (const end = performance.now() + 45000; performance.now() < end && !connected; await delay(500)) connected = (await fs.readFile(prepared.logFile, "utf8").catch(() => "")).includes("Successfully established a connection with MySQL database");
   check("B3 connects to MySQL (b3.log)", connected);
   const b3Log = await fs.readFile(prepared.logFile, "utf8").catch(() => "");
   check("B3 log and output never contain the password", !b3Log.includes(password) && !(await b3.outputTail()).includes(password));

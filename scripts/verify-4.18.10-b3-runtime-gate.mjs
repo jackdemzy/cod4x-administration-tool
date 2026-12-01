@@ -6,7 +6,7 @@ import { createB3InstanceFixture } from "../test/support/b3-instance-fixture.mjs
 // scripts/verify-4.18.10-b3-native.mjs (Linux/WSL, recorded separately).
 const checks = [];
 const check = (name, ok) => checks.push([name, Boolean(ok)]);
-const until = async (predicate, ms = 2000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 5))) if (await predicate()) return true; return false; };
+const until = async (predicate, ms = 2000) => { for (const end = performance.now() + ms; performance.now() < end; await new Promise(resolve => setTimeout(resolve, 5))) if (await predicate()) return true; return false; };
 async function rejectsWith(code, action) { try { await action(); return false; } catch (error) { return error.code === code; } }
 
 const fixture = await createB3InstanceFixture();

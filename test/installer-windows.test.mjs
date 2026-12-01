@@ -19,7 +19,7 @@ const version = JSON.parse(await fs.readFile(new URL('../package.json', import.m
 const skip = process.platform !== 'win32' ? 'Windows only' : !releaseDir ? 'COD4X_RELEASE_DIR not set (no release build to test)' : false;
 const EXE = 'COD4X CONTROL.exe';
 const UNINSTALLER = 'Uninstall COD4X CONTROL.exe';
-const waitFor = async (predicate, ms) => { for (const end = Date.now() + ms; Date.now() < end; await delay(500)) if (predicate()) return true; return predicate(); };
+const waitFor = async (predicate, ms) => { for (const end = performance.now() + ms; performance.now() < end; await delay(500)) if (predicate()) return true; return predicate(); };
 
 test('Windows NSIS: silent install, first run, silent uninstall', { skip, timeout: 600000 }, async t => {
   assert.ok(existsSync(releaseDir), `${releaseDir} not found`);

@@ -37,7 +37,7 @@ const checks = [];
 const check = (name, ok, detail = "") => { checks.push([name, Boolean(ok), detail]); console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` (${detail})` : ""}`); };
 const code = promise => promise.then(() => null, error => error.code || error.message);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(predicate, timeoutMs) { for (const end = Date.now() + timeoutMs; Date.now() < end; await delay(1000)) if (await predicate()) return true; return false; }
+async function until(predicate, timeoutMs) { for (const end = performance.now() + timeoutMs; performance.now() < end; await delay(1000)) if (await predicate()) return true; return false; }
 
 const local = await fs.mkdtemp(path.join(os.tmpdir(), "cod4x-docker-native-"));
 const keyBytes = await fs.readFile(keyFile);
@@ -72,15 +72,15 @@ try {
     if (env.DOCKER_TEST_CONFIRM !== DOCKER_ROOTFUL_CONFIRMATION) { skipped = `set DOCKER_TEST_CONFIRM=${DOCKER_ROOTFUL_CONFIRMATION} to accept that for this run`; throw Object.assign(new Error(skipped), { code: "SKIP" }); }
   } else console.log("NOTE rootless Docker: the server may not see the real source address of players.");
   const { session } = await hostService.connect("native");
-  try { await session.exec(`mkdir -p -- ${shellQuote(assertDockerMountPath(root))}`, { timeoutMs: 15000 }); } finally { session.close(); }
+  try { await session.exec(`umask 077 && mkdir -p -- ${shellQuote(assertDockerMountPath(root))}`, { timeoutMs: 15000 }); } finally { session.close(); }
   check("an install as container is refused before the host is confirmed", await code(install()) === "REMOTE_DOCKER_NOT_CONFIRMED" && instances.list().length === 0);
   await hostService.confirmDocker("native", { confirm: before.mode === "ROOTFUL" ? DOCKER_ROOTFUL_CONFIRMATION : null });
   check("the host is confirmed with the mode it shows", hostStore.get("native").docker?.mode === before.mode);
 
   // image
-  const started = Date.now();
+  const started = performance.now();
   const image = await hostService.buildDockerImage("native");
-  check("the runtime image is built from the fixed Dockerfile", image.tag === IMAGE_TAG && /^sha256:[a-f0-9]{64}$/.test(image.id), `${image.tag}, ${Math.round((Date.now() - started) / 1000)} s`);
+  check("the runtime image is built from the fixed Dockerfile", image.tag === IMAGE_TAG && /^sha256:[a-f0-9]{64}$/.test(image.id), `${image.tag}, ${Math.round((performance.now() - started) / 1000)} s`);
   check("the host reports the image as present", (await hostService.dockerStatus("native")).image === "PRESENT");
 
   // install and first start

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createB3InstanceFixture } from './support/b3-instance-fixture.mjs';
 
 async function fixture(t, options) { const value = await createB3InstanceFixture(options); t.after(value.cleanup); return value; }
-const until = async (predicate, ms = 1000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 5))) if (await predicate()) return true; return false; };
+const until = async (predicate, ms = 1000) => { for (const end = performance.now() + ms; performance.now() < end; await new Promise(resolve => setTimeout(resolve, 5))) if (await predicate()) return true; return false; };
 
 test('B3 lifecycle is independent of the CoD4x lifecycle in both directions', async t => {
   const { manager, b3Service, fake, create, store } = await fixture(t);

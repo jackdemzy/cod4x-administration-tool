@@ -23,7 +23,8 @@ async function ask(port, text, timeoutMs = 1000) {
     });
   } finally { socket.close(); }
 }
-const until = async (predicate, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 50))) if (await predicate()) return true; return false; };
+// Monotonic (Phase J): the WSL2 wall clock jumped forward and ended a 3 s wait after 1 s.
+const until = async (predicate, ms = 3000) => { for (const end = performance.now() + ms; performance.now() < end; await new Promise(resolve => setTimeout(resolve, 50))) if (await predicate()) return true; return false; };
 
 test('E2E core: answers getinfo, rcon and joins on net_port with the +exec password, and frees the port when stopped', { skip: skip || false, timeout: 30000 }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-e2e-core-'));

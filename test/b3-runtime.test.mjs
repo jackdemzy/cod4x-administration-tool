@@ -22,7 +22,7 @@ async function fixture(t, options = {}) {
   const launch = { pythonPath: '/opt/py/python2.7', b3Path: path.join(home, 'ebc-b3'), configPath: paths.config };
   return { home, fake, paths, events, make, runtime, launch };
 }
-const until = async (predicate, ms = 1000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 5))) if (await predicate()) return true; return false; };
+const until = async (predicate, ms = 1000) => { for (const end = performance.now() + ms; performance.now() < end; await new Promise(resolve => setTimeout(resolve, 5))) if (await predicate()) return true; return false; };
 
 test('start spawns python2.7 -B -E b3_run.py --config detached without shell, -r or PYTHON env', async t => {
   const { runtime, fake, launch, events } = await fixture(t);

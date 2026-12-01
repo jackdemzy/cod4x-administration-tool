@@ -32,7 +32,7 @@ catch { console.log("SKIP native B3 integration check: core, base game, release 
 const checks = [];
 const check = (name, ok, detail = "") => checks.push([name, Boolean(ok), detail]);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(predicate, timeoutMs) { for (const end = Date.now() + timeoutMs; Date.now() < end; await delay(500)) if (await predicate()) return true; return false; }
+async function until(predicate, timeoutMs) { for (const end = performance.now() + timeoutMs; performance.now() < end; await delay(500)) if (await predicate()) return true; return false; }
 const sha256 = buffer => crypto.createHash("sha256").update(buffer).digest("hex");
 
 const plugin = await fs.readFile(b3hideSo);
