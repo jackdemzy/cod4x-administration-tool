@@ -1401,6 +1401,8 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x})
       <div style={{fontSize:11,wordBreak:"break-all",color:C.muted}}>fs_homepath: {instance.homePath}<br/>fs_basepath: {instance.basePath}<br/>{de?"Konfiguration":"Configuration"}: {instance.configPath}</div>
       {(instance.inspectionError||instance.runtime?.lastError)&&<div style={{color:C.danger,fontSize:11}}>{instance.inspectionError||instance.runtime.lastError}</div>}
       <RuntimePersistenceWarning runtime={instance.runtime} de={de} style={{color:C.danger,fontSize:11,marginTop:8,wordBreak:"break-word"}} />
+      {/* Block 24 phase G: own boundary, so a card that appears after the instance list loads does not hide the whole page while its panels load. */}
+      <Suspense fallback={<div role="status" style={{color:C.muted,fontSize:11,margin:"8px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
       <InstanceConfigEditor instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceCredentialEditor instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceRconConsole instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
@@ -1412,6 +1414,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x})
       <InstanceB3Admin instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <RestorePointsPanel de={de} basePath={`/api/instances/${encodeURIComponent(instance.id)}`} allowB3Database request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceCoreChange instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
+      </Suspense>
       <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:8}}>
         <button style={buttonStyle} disabled={busy||active||instance.platform!==hostPlatform} onClick={()=>request(`/api/instances/${instance.id}/start`,"POST")}>Start</button>
         <button style={buttonStyle} disabled={busy||!active} onClick={()=>request(`/api/instances/${instance.id}/stop`,"POST")}>Stop</button>

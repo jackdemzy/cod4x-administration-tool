@@ -53,7 +53,7 @@ None that needed a code change. One limit behaviour, checked by the test: the co
 
 ## Startup time and bundle size (phase G)
 
-- The desktop start bundle shrinks from 578 KB to 403 KB (−30 %, gzip 166 → 115 KB): the panels of the runtime, monitoring and Remote Linux pages load with their page (`React.lazy`, fallback with `role="status"`). The backend loads `ssh2` on the first remote call. Measured times: backend ready 234 → 201 ms, first render 50 → 44 ms (medians, noisy at this size). Details in `docs/PERFORMANCE-4.18.32.md`, raw data in `perf/`.
+- The desktop start bundle shrinks from 578 KB to 403 KB (−30 %, gzip 166 → 115 KB): the panels of the runtime, monitoring and Remote Linux pages load with their page (`React.lazy`, fallback with `role="status"`). The backend loads `ssh2` on the first remote call. Measured times: backend ready 234 → 203 ms, first render 50 → 44 ms (medians, noisy at this size). Details in `docs/PERFORMANCE-4.18.32.md`, raw data in `perf/`.
 - `scripts/measure-startup.mjs` measures backend start, first render in Chromium and bundle sizes.
 - `release-verify` enforces a size budget: start bundle and `app.asar` at most 10 % over `RELEASE_BUDGET`.
 - `test/lazy-sections.test.mjs` builds the page, checks that the panels are own chunks the start file does not contain, and opens the runtime, monitoring and Remote Linux pages in Chromium from `file://` under the desktop CSP against a real backend (skipped without a Chromium). The browser harness (`test/support/ui-browser.mjs`, dev dependency `playwright-core` 1.63.0) is reused for accessibility in phase H.

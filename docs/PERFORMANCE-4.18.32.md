@@ -6,10 +6,10 @@ of phase G (c30554e), `perf/after.json` this change. Medians of 9 runs.
 
 | | before | after | change |
 | --- | ---: | ---: | ---: |
-| Desktop start bundle (`assets/index-*.js`) | 577,823 B (166,297 B gzip) | 403,153 B (114,736 B gzip) | −30 % |
-| Desktop page, all files | 585,565 B | 592,239 B | +1 % (15 chunks) |
+| Desktop start bundle (`assets/index-*.js`) | 577,823 B (166,297 B gzip) | 403,340 B (114,557 B gzip) | −30 % |
+| Desktop page, all files | 585,565 B | 592,426 B | +1 % (15 chunks) |
 | Remote page, all files | 251,352 B | 251,352 B | unchanged |
-| Backend: spawn until `/api/auth/status` 200 | 234 ms | 201 ms | −14 % |
+| Backend: spawn until `/api/auth/status` 200 | 234 ms | 203 ms | −13 % |
 | Page: navigation until first render | 50 ms | 44 ms | −12 % |
 
 How to read it:
@@ -28,5 +28,5 @@ How to read it:
   container (no display); the native run (phase J) records it on Windows.
 
 Budget: `release-verify` fails a release whose start bundle or `app.asar` is more than 10 % over
-`RELEASE_BUDGET` in `scripts/release-lib.mjs` (start bundle 403,153 B; `app.asar` per platform).
+`RELEASE_BUDGET` in `scripts/release-lib.mjs` (start bundle 403,340 B; `app.asar` per platform).
 Raising it is a deliberate change with a reason in the changelog.
