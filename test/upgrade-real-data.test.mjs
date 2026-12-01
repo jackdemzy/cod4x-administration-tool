@@ -21,8 +21,16 @@ const counted = file => !VOLATILE.test(file) && !ELECTRON.test(file);
 test('today\'s backend starts on a copy of real data, keeps every file and migrates nothing on disk', { skip, timeout: 180_000 }, async t => {
   const user = process.env.COD4X_UPGRADE_USER, password = process.env.COD4X_UPGRADE_PASSWORD;
   const credentials = user && password ? { username: user, password } : null;
-  const backend = await e2eBackend(t, { prefix: 'cod4x-upgrade-real-', seeded: { from: path.resolve(source), into: 'data', credentials, vaultPassphrase: credentials ? process.env.COD4X_UPGRADE_VAULT || null : null } });
+  // Instance records keep absolute paths below the original data folder; CONTROL refuses a registry whose
+  // paths do not match its own data root. The original root is read from those records (or given as
+  // COD4X_UPGRADE_ORIGINAL_ROOT) and rewritten to the test's data root while copying.
+  const registry = await fs.readFile(path.join(source, 'config', 'server-instances.json'), 'utf8').then(JSON.parse, () => null);
+  const homePath = registry?.instances?.[0]?.homePath;
+  const rewriteFrom = process.env.COD4X_UPGRADE_ORIGINAL_ROOT || (homePath ? homePath.replace(/[\\/]servers[\\/][^\\/]+$/, '') : null);
+  const backend = await e2eBackend(t, { prefix: 'cod4x-upgrade-real-', seeded: { from: path.resolve(source), into: 'data', rewriteFrom, credentials, vaultPassphrase: credentials ? process.env.COD4X_UPGRADE_VAULT || null : null } });
   const { request, root } = backend;
+  console.log(`instances in the copy: ${registry?.instances?.length ?? 0}${rewriteFrom ? `, paths moved from ${rewriteFrom}` : ''}`);
+  assert.doesNotMatch(backend.diagnostics(), /registry unavailable/, 'every registry loads');
 
   const status = await request('/api/auth/status');
   assert.equal(status.status, 200, JSON.stringify(status.json));
@@ -30,6 +38,7 @@ test('today\'s backend starts on a copy of real data, keeps every file and migra
   if (credentials) {
     const instances = await request('/api/instances');
     assert.equal(instances.status, 200, JSON.stringify(instances.json));
+    assert.equal(instances.json.instances.length, registry?.instances?.length ?? 0, 'every saved instance is listed');
     console.log(`instances: ${instances.json.instances.length}`);
     const vault = await request('/api/credentials/vault');
     assert.equal(vault.status, 200, JSON.stringify(vault.json));
