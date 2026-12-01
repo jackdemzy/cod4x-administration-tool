@@ -44,7 +44,9 @@ export async function createRemoteFixture(t, { ignoreTerm = false, timing = {}, 
   };
   const manager = new RemoteInstanceManager({
     instances, hosts, state, coreImportRoot: local, uploadChunkBytes: 64 * 1024, backupRoot: backups ? path.join(local, 'backups') : null,
-    pollMs: 20, startConfirmMs: 3000, startSettleMs: 60, stopGraceMs: 400, killWaitMs: 2000, ...timing, ...managerOptions,
+    // startConfirmMs only bounds a failing start; 10 s, not 3 s (Phase J): under the full suite in WSL every fake
+    // docker call is a new node process and the first alive look came later than 3 s.
+    pollMs: 20, startConfirmMs: 10_000, startSettleMs: 60, stopGraceMs: 400, killWaitMs: 2000, ...timing, ...managerOptions,
     audit: (level, event, details) => audits.push({ level, event, ...details }),
   });
   let nextPort = 28960;
@@ -56,4 +58,5 @@ export async function createRemoteFixture(t, { ignoreTerm = false, timing = {}, 
 }
 
 export const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
-export const until = async (predicate, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 20))) if (await predicate()) return true; return false; };
+// Monotonic (Phase J): the WSL2 wall clock can step by seconds.
+export const until = async (predicate, ms = 3000) => { for (const end = performance.now() + ms; performance.now() < end; await new Promise(resolve => setTimeout(resolve, 20))) if (await predicate()) return true; return false; };

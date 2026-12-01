@@ -29,6 +29,8 @@ const step = async (name, action) => {
   catch (error) { checks.push([name, false, error.message]); console.log(`FAIL ${name}: ${error.message.slice(0, 600)}`); throw error; }
 };
 const coreAnswers = port => answers(port, 30000);
+// A real start waits for the core to confirm the launch file and can take longer than the default 10 s.
+const START = { timeoutMs: 60_000 };
 let backend;
 try {
   backend = await e2eBackend(t, { prefix: "cod4x-e2e-native-" });
@@ -46,12 +48,21 @@ try {
     if (preflight.json.core.verified !== true || preflight.json.baseGame.valid !== true) throw new Error(JSON.stringify({ core: preflight.json.core, baseGame: preflight.json.baseGame }));
   });
   await step("Create Server + Config (three instances)", async () => { for (const server of servers) await createInstance(backend, { ...server, core, baseGame }); });
+  // A real core is detached from the backend: stop every instance (and kill a leftover pid)
+  // before the backend goes away, so a failed run leaves no orphan core behind.
+  t.after(async () => {
+    for (const server of servers) {
+      const pid = (await request(`/api/instances/${server.id}`).catch(() => null))?.json?.instance?.runtime?.pid;
+      await request(`/api/instances/${server.id}/stop`, {}, "POST", { timeoutMs: 30_000 }).catch(() => {});
+      if (Number.isInteger(pid) && pid > 0) { try { process.kill(pid, 0); process.kill(pid, "SIGKILL"); console.log(`WARN cleanup: killed leftover core pid ${pid}`); } catch { /* already gone */ } }
+    }
+  });
   if (process.env.COD4X_E2E_MASTER_TOKEN) await step("Master token stored", async () => {
     const { sha256 } = (await request(`/api/instances/${first.id}/credentials`)).json.credentials;
     ok(await request(`/api/instances/${first.id}/credentials/master`, { expectedSha256: sha256, value: process.env.COD4X_E2E_MASTER_TOKEN }), "set master token");
   });
   await step("Start: the real core answers on its port", async () => {
-    const started = await request(`/api/instances/${first.id}/start`, {});
+    const started = await request(`/api/instances/${first.id}/start`, {}, "POST", START);
     ok(started, "start");
     firstPid = started.json.runtime.pid;
     if (!await coreAnswers(first.port)) throw new Error(`no answer on ${first.port}`);
@@ -78,13 +89,13 @@ try {
   });
   await step("B3: status and start answer with a named state", async () => {
     ok(await request(`/api/instances/${first.id}/b3`), "b3 status");
-    const started = await request(`/api/instances/${first.id}/b3/start`, {});
+    const started = await request(`/api/instances/${first.id}/b3/start`, {}, "POST", START);
     if (started.status >= 500 || (started.status >= 400 && !/^B3_[A-Z_]+$/.test(started.json?.code || ""))) throw new Error(`HTTP ${started.status} ${JSON.stringify(started.json)}`);
     console.log(`INFO b3 start HTTP ${started.status} ${started.json?.code || "started"}`);
     if (started.status < 300) ok(await request(`/api/instances/${first.id}/b3/stop`, {}), "b3 stop");
   });
   await step("Multi-Server: three real cores on consecutive ports, own passwords only", async () => {
-    for (const server of servers.slice(1)) ok(await request(`/api/instances/${server.id}/start`, {}), `start ${server.id}`);
+    for (const server of servers.slice(1)) ok(await request(`/api/instances/${server.id}/start`, {}, "POST", START), `start ${server.id}`);
     for (const server of servers) {
       if (!await coreAnswers(server.port)) throw new Error(`${server.id} does not answer`);
       if (!(await udpAsk(server.port, "getinfo native")).includes(`hostname\\${server.hostname}`)) throw new Error(`${server.id} wrong identity`);
@@ -100,16 +111,16 @@ try {
     ok(await request(`/api/instances/${servers[1].id}/stop`, {}), "stop native-2");
     if (!await silent(servers[1].port, 15000)) throw new Error("native-2 still answers");
     if (!await answers(servers[0].port, 3000) || !await answers(servers[2].port, 3000)) throw new Error("a sibling went down");
-    ok(await request(`/api/instances/${servers[1].id}/start`, {}), "start native-2 again");
+    ok(await request(`/api/instances/${servers[1].id}/start`, {}, "POST", START), "start native-2 again");
     if (!await coreAnswers(servers[1].port)) throw new Error("native-2 did not come back");
   });
   await step("Stop + Restart: same port, new process", async () => {
     ok(await request(`/api/instances/${first.id}/stop`, {}), "stop");
     if (!await silent(first.port, 15000)) throw new Error("still answers after stop");
-    const again = await request(`/api/instances/${first.id}/start`, {});
+    const again = await request(`/api/instances/${first.id}/start`, {}, "POST", START);
     ok(again, "start");
     if (!await coreAnswers(first.port)) throw new Error("no answer after start");
-    const restarted = await request(`/api/instances/${first.id}/restart`, {});
+    const restarted = await request(`/api/instances/${first.id}/restart`, {}, "POST", START);
     ok(restarted, "restart");
     if (restarted.json.runtime.pid === again.json.runtime.pid || restarted.json.runtime.pid === firstPid) throw new Error("same pid after restart");
     if (!await coreAnswers(first.port)) throw new Error("no answer after restart");
@@ -118,13 +129,13 @@ try {
     const status = await request(`/api/instances/${first.id}`);
     process.kill(status.json.instance.runtime.pid, "SIGKILL");
     if (!await until(async () => (await request(`/api/instances/${first.id}`)).json.instance.runtime?.status === "FAILED", 15000)) throw new Error("crash not detected");
-    ok(await request(`/api/instances/${first.id}/start`, {}), "start after crash");
+    ok(await request(`/api/instances/${first.id}/start`, {}, "POST", START), "start after crash");
     if (!await coreAnswers(first.port)) throw new Error("no answer after crash restart");
   });
   await step("Backend restart: instances survive and start", async () => {
     for (const server of servers) await request(`/api/instances/${server.id}/stop`, {});
     await backend.restart();
-    ok(await request(`/api/instances/${first.id}/start`, {}), "start after backend restart");
+    ok(await request(`/api/instances/${first.id}/start`, {}, "POST", START), "start after backend restart");
     if (!await coreAnswers(first.port)) throw new Error("no answer after backend restart");
     ok(await request(`/api/instances/${first.id}/rcon/command`, { command: "serverinfo" }), "rcon after backend restart");
   });

@@ -87,6 +87,8 @@ if (command === 'info') {
 } else if (command === 'container' && argv[1] === 'inspect') {
   const container = find(argv[argv.length - 1]);
   if (settings.failInspect) die('Cannot connect to the Docker daemon');
+  // flapInspect: once the container exists, every other look fails (deterministic, unlike a timer in the test)
+  if (settings.flapInspect && container) { const looks = read('flap.json', 0) + 1; write('flap.json', looks); if (looks % 2 === 0) die('Cannot connect to the Docker daemon'); }
   if (!container) die('Error response from daemon: No such container: ' + argv[argv.length - 1]);
   process.stdout.write(JSON.stringify([container.id, '/' + container.name, container.labels['cod4x.control.instance'] ?? null, container.labels['cod4x.control.run'] ?? null, settings.reportImage || container.image, container.status, container.exitCode, container.oomKilled]) + '\n');
 } else if (command === 'stop') {

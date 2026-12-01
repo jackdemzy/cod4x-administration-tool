@@ -266,19 +266,15 @@ test('logs of the container are bounded, valid text with secrets blacked out', {
 });
 
 test('a container that flaps between running and unknown does not hold the start forever', { skip }, async t => {
+  // Phase J: a timer in the test raced the settle window under load; the fake now flaps on every other look.
   const f = await createDockerFixture(t, { timing: { startConfirmMs: 300, startSettleMs: 400 } });
   await f.install('public-01');
-  let flap = null, failing = false;
-  t.after(() => clearInterval(flap));
-  const started = f.manager.start('public-01').then(() => 'RUNNING', error => error.code);
-  assert.ok(await until(async () => (await runCalls(f)).length === 1));
-  flap = setInterval(() => { failing = !failing; f.fake.set({ failInspect: failing }).catch(() => {}); }, 60);
-  const outcome = await Promise.race([started, new Promise(resolve => setTimeout(() => resolve('STILL_WAITING'), 4000))]);
-  clearInterval(flap);
-  await f.fake.set({ failInspect: false });
+  await f.fake.set({ flapInspect: true });
+  const outcome = await f.manager.start('public-01').then(() => 'RUNNING', error => error.code);
+  await f.fake.set({ flapInspect: false });
   assert.equal(outcome, 'REMOTE_RECOVERY_BLOCKED');
   assert.equal((await f.state.read('public-01')).recoveryBlocked, true);
-  await started;
+  assert.equal((await runCalls(f)).length, 1);
 });
 
 test('a container that runs another image than the one CONTROL started is not accepted, at start or at recover', { skip }, async t => {

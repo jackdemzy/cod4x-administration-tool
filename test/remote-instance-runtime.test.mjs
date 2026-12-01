@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createRemoteFixture, alive, until } from './support/remote-fixture.mjs';
-import { loopbackAvailable } from './support/loopback-transport.mjs';
+import { loopbackAvailable, buildFakeCore } from './support/loopback-transport.mjs';
 import { startFakeCod4xServer } from './support/fake-cod4x-udp.mjs';
 
 const available = await loopbackAvailable();
@@ -327,6 +327,18 @@ test('start with a stored password: the core execs a private file, the file is g
   assert.match(text, new RegExp(`execing rcon-${runtime.runId}\\.cfg`));
   assert.match(text, /rcon password provisioned/);
   assert.deepEqual(await rconFiles(instance.home), [], 'the file is removed once the core has read it');
+  assert.deepEqual(provisioned, [{ id: 'public-01', runId: runtime.runId, rcon: true }]);
+  await f.manager.stop('public-01');
+});
+
+test('Phase J (native Linux core 21.2): "execing <file>" on stderr counts as provisioned', { skip }, async t => {
+  const provisioned = [];
+  const buildCore = (directory, name, options) => buildFakeCore(directory, name, { ...options, execingStream: 'stderr' });
+  const f = await createRemoteFixture(t, { buildCore, managerOptions: vaultWith(RCON_PASSWORD, provisioned) });
+  await f.install('public-01');
+  const { runtime } = await f.manager.start('public-01');
+  assert.equal(runtime.status, 'RUNNING');
+  assert.match((await f.manager.logs('public-01')).stderr, new RegExp(`execing rcon-${runtime.runId}\\.cfg`));
   assert.deepEqual(provisioned, [{ id: 'public-01', runId: runtime.runId, rcon: true }]);
   await f.manager.stop('public-01');
 });

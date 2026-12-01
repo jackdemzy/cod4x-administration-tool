@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 // lib/ssh-transport.mjs RemoteSession.
 const run = promisify(execFile);
 
-const fakeCoreSource = ignoreTerm => `#include <stdio.h>
+const fakeCoreSource = (ignoreTerm, execingStream = 'stdout') => `#include <stdio.h>
 #include <signal.h>
 #include <string.h>
 #include <unistd.h>
@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof path, "%s/main/%s", home, argv[i + 1]);
     FILE *file = fopen(path, "r");
     if (!file) { printf("couldn't exec %s\\n", argv[i + 1]); continue; }
-    printf("execing %s\\n", argv[i + 1]);
+    fprintf(${execingStream === 'stderr' ? 'stderr' : 'stdout'}, "execing %s\\n", argv[i + 1]);
     while (fgets(line, sizeof line, file)) if (!strncmp(line, "set rcon_password \\"", 19)) printf("rcon password provisioned\\n");
     fclose(file);
   }
@@ -38,12 +38,13 @@ int main(int argc, char **argv) {
 `;
 
 // A real native process that prints its arguments, one per line, and then waits.
-// With ignoreTerm it ignores SIGTERM, so only SIGKILL stops it.
-export async function buildFakeCore(directory, name = 'cod4x18_dedrun', { ignoreTerm = false } = {}) {
+// With ignoreTerm it ignores SIGTERM, so only SIGKILL stops it. execingStream 'stderr' prints
+// "execing <file>" on stderr, like the native Linux core 21.2.
+export async function buildFakeCore(directory, name = 'cod4x18_dedrun', { ignoreTerm = false, execingStream = 'stdout' } = {}) {
   await fs.mkdir(directory, { recursive: true });
   const source = path.join(directory, `${name}.c`);
   const executable = path.join(directory, name);
-  await fs.writeFile(source, fakeCoreSource(ignoreTerm));
+  await fs.writeFile(source, fakeCoreSource(ignoreTerm, execingStream));
   await run('gcc', [source, '-o', executable]);
   await fs.rm(source);
   await fs.chmod(executable, 0o755);

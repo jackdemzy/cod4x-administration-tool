@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { backend, password } from './support/security-backend.mjs';
+import { consecutiveUdpPorts } from './support/e2e-backend.mjs';
 
 // Block 21 (4.18.27): restore point routes on the real backend.
 async function setup(t) {
@@ -18,7 +19,9 @@ async function setup(t) {
   await fs.writeFile(path.join(basePath, 'main', 'pak0.iwd'), 'fixture');
   await fs.writeFile(path.join(basePath, 'zone', 'common.ff'), 'fixture');
   await fs.writeFile(executablePath, 'core', { mode: 0o755 });
-  const created = await server.call('/api/instances', { body: { id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 }, token: admin });
+  // Phase J: a fixed 28960 collided with other test files running in parallel (EADDRUSE on create).
+  const [port] = await consecutiveUdpPorts(1);
+  const created = await server.call('/api/instances', { body: { id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.3' }, basePath, port }, token: admin });
   assert.equal(created.status, 201, JSON.stringify(created.json));
   return { ...server, admin, operator, executablePath };
 }
