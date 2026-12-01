@@ -1,7 +1,7 @@
 // Block 24 follow-up: failure paths of the three files that stayed below 86 % branch coverage
 // (pidfd-signal, credential-vault-storage, archive-install). Each case checks the documented
 // refusal; none of them changes product code.
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -364,3 +364,37 @@ test('vault: a verified read after an outside change locks the vault with VAULT_
   await assert.rejects(vault.readVerifiedUnlocked(), { code: 'VAULT_CONFLICT' });
   assert.equal(vault.locked, true);
 });
+
+// Failures injected into node:fs/promises (the module object the vault uses) for the paths a real
+// disk reaches only when full or failing.
+test('vault: a failing write of the backup removes the half-written file and changes nothing', async t => {
+  const { vault, dir, sha } = await readyVault(t);
+  const realOpen = fs.open;
+  const spy = mock.method(fs, 'open', async (file, flags, mode) => {
+    const handle = await realOpen(file, flags, mode);
+    if (flags === 'wx' && path.basename(String(file)).startsWith('backup-')) handle.sync = async () => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); };
+    return handle;
+  });
+  t.after(() => spy.mock.restore());
+  await assert.rejects(vault.update(Buffer.from('second'), sha), { code: 'ENOSPC' });
+  spy.mock.restore();
+  assert.deepEqual((await fs.readdir(dir)).filter(name => name.startsWith('backup-')), []);
+  assert.equal((await vault.snapshot()).sha256, sha);
+  assert.equal(vault.locked, false);
+});
+
+for (const [label, run] of [
+  ['update', (vault, sha) => vault.update(Buffer.from('second'), sha)],
+  ['passphrase change', (vault, sha) => vault.changePassphrase(password, 'A new disposable passphrase!', sha)],
+]) {
+  test(`vault: a ${label} whose renamed file does not verify locks the vault and keeps the backup`, async t => {
+    const { vault, dir, sha } = await readyVault(t);
+    const realRename = fs.rename;
+    const spy = mock.method(fs, 'rename', async (from, to) => { await realRename(from, to); await fs.writeFile(to, 'garbage', { mode: 0o600 }); });
+    t.after(() => spy.mock.restore());
+    await assert.rejects(run(vault, sha), { code: 'VAULT_INVALID' });
+    spy.mock.restore();
+    assert.equal(vault.locked, true, 'fail closed after the rename');
+    assert.equal((await fs.readdir(dir)).filter(name => name.startsWith('backup-')).length, 1);
+  });
+}
