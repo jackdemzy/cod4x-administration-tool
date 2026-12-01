@@ -1,4 +1,4 @@
-html,body,#root{margin:0;min-height:100%;background:#070b09;color:#e5eee8;}*{box-sizing:border-box;}button,input,select{font:inherit;}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid #6bc47b;outline-offset:2px;}
+html,body,#root{margin:0;min-height:100%;background:#070b09;color:#e5eee8;}*{box-sizing:border-box;}button,input,select{font:inherit;}:focus-visible{outline:2px solid #6bc47b!important;outline-offset:2px;}
 body{background:#070b09;letter-spacing:.01em;}
 .app-shell{position:relative;overflow:hidden;background:radial-gradient(circle at 80% -10%,rgba(107,196,123,.07),transparent 32%),#070b09!important;}
 .app-shell:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.045;background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(to bottom,black,transparent 75%);}
@@ -10,12 +10,12 @@ body{background:#070b09;letter-spacing:.01em;}
 .brand-sub{font:9px monospace;letter-spacing:.14em;color:#708279;margin-top:3px;}
 .brand-meta{display:flex;align-items:center;gap:7px;margin-top:13px;color:#718279;font:10px monospace;letter-spacing:.08em;}
 .status-dot{width:6px;height:6px;border-radius:50%;background:#6bc47b;box-shadow:0 0 7px rgba(107,196,123,.7);}
-.sidebar-caption{padding:13px 16px 7px;color:#53635b;font:9px monospace;letter-spacing:.16em;}
+.sidebar-caption{padding:13px 16px 7px;color:#82938a;font:9px monospace;letter-spacing:.16em;}
 .nav-item{transition:background .12s ease,color .12s ease,border-color .12s ease;}
 .nav-item:hover{background:#0f1b15!important;color:#c6d8cc!important;}
 .nav-item.active{box-shadow:inset -18px 0 35px rgba(107,196,123,.03);} .nav-arrow{margin-left:auto;color:#52785d;font-size:17px;}
 .nav-icon{color:inherit;opacity:.9;}
-.sidebar-version{font:9px/1.7 monospace;color:#627168;}
+.sidebar-version{font:9px/1.7 monospace;color:#82938a;}
 .app-main{position:relative;z-index:1;}
 .topbar{height:76px;border-bottom:1px solid #1d2c24;display:flex;align-items:center;justify-content:space-between;gap:20px;}
 .topbar-kicker{font:9px monospace;letter-spacing:.16em;color:#65756c;margin-bottom:6px;} .topbar-kicker span{color:#35493d;margin:0 5px;}
