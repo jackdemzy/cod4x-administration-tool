@@ -206,10 +206,16 @@ export function desktopCspFindings(html) {
 // script-src 'self' blocks inline scripts and handlers anyway; a built page that has one is broken.
 function inlineScriptFindings(html, name) {
   if (typeof html !== 'string' || !/<html/i.test(html)) return [`${name}: no HTML`];
-  const findings = [];
-  for (const tag of html.match(/<script\b[^>]*>/gi) || []) if (!/\ssrc=/i.test(tag)) findings.push(`${name}: inline <script>`);
-  if (/\son[a-z]+\s*=/i.test(html.replace(/<script\b[\s\S]*?<\/script>/gi, ''))) findings.push(`${name}: inline event handler`);
-  return findings;
+  // Looks at start tags only (no removal of script bodies): a <script> start tag without src, or any
+  // start tag with an on* attribute. Attribute values are read whole, so text such as title="on x=1"
+  // inside a value is not taken for a handler.
+  const findings = new Set();
+  for (const [, tagName, attributes] of html.matchAll(/<([a-z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/gi)) {
+    const names = [...attributes.matchAll(/\s+([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/g)].map(match => match[1].toLowerCase());
+    if (tagName.toLowerCase() === 'script' && !names.includes('src')) findings.add(`${name}: inline <script>`);
+    if (names.some(attribute => attribute.startsWith('on'))) findings.add(`${name}: inline event handler`);
+  }
+  return [...findings];
 }
 
 // Block 24 phase F: Electron supports its three newest major versions. LATEST_ELECTRON_MAJOR is
