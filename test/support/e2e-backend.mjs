@@ -25,6 +25,16 @@ const freeTcpPort = async () => {
 // Text files carry @@ROOT@@ for the absolute root of the release that wrote them; JSON files get
 // the path JSON-escaped (Windows backslashes). Returns the relative paths of all copied files.
 export const ROOT_PLACEHOLDER = '@@ROOT@@';
+// SHA-256 of every file below `root`, keyed by its relative path with '/' separators.
+export async function hashTree(root, relative = '') {
+  const out = new Map();
+  for (const entry of await fs.readdir(path.join(root, relative), { withFileTypes: true })) {
+    const rel = path.posix.join(relative, entry.name);
+    if (entry.isDirectory()) for (const [key, value] of await hashTree(root, rel)) out.set(key, value);
+    else if (entry.isFile()) out.set(rel, crypto.createHash('sha256').update(await fs.readFile(path.join(root, rel))).digest('hex'));
+  }
+  return out;
+}
 export async function materializeSeed(from, root, relative = '') {
   const files = [];
   for (const entry of await fs.readdir(path.join(from, relative), { withFileTypes: true })) {
@@ -51,13 +61,20 @@ export async function materializeSeed(from, root, relative = '') {
 export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, server = null, seeded = null } = {}) {
   let root;
   if (seeded?.root) {
+    // A fixed root (the upgrade stands need the path their vault entries are bound to): one run
+    // per stand at a time. A leftover root is replaced; the mkdir is not recursive, so a folder
+    // that reappears in between fails the test instead of being used.
     await fs.rm(seeded.root, { recursive: true, force: true });
-    await fs.mkdir(seeded.root, { recursive: true, mode: 0o700 });
+    await fs.mkdir(seeded.root, { mode: 0o700 });
     root = await fs.realpath(seeded.root);
   } else {
     root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), prefix)));
   }
-  const seededFiles = seeded ? await materializeSeed(seeded.from, root) : null;
+  let seededFiles = null, seededHashes = null;
+  if (seeded) {
+    try { seededFiles = await materializeSeed(seeded.from, root); seededHashes = await hashTree(root); }
+    catch (error) { await fs.rm(root, { recursive: true, force: true }); throw error; }
+  }
   const port = await freeTcpPort();
   const url = `http://127.0.0.1:${port}`;
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^COD4X_/i.test(key)));
@@ -138,7 +155,7 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
   if (seeded) {
     await login();
     await unlockVault();
-    return { ...handle, seededFiles, login, unlockVault };
+    return { ...handle, seededFiles, seededHashes, login, unlockVault };
   }
   const initialized = await request('/api/auth/init', credentials);
   assert.equal(initialized.status, 201, `admin init failed: ${JSON.stringify(initialized.json)}`);

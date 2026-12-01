@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { e2eBackend } from './support/e2e-backend.mjs';
-import { STANDS, UPGRADE_ADMIN, VAULT_PASSPHRASE, upgradeRoot } from '../scripts/make-upgrade-fixtures.mjs';
+import { e2eBackend, hashTree } from './support/e2e-backend.mjs';
+import { openVault } from '../lib/credential-vault-codec.mjs';
+import { STANDS, UPGRADE_ADMIN, VAULT_PASSPHRASE, RCON_PASSWORD, upgradeRoot } from '../scripts/make-upgrade-fixtures.mjs';
 import { normalizeCod4xVersion, normalizeFpsPromodVersion } from '../lib/component-versions.mjs';
 
 const FIXTURES = new URL('./fixtures/upgrade/', import.meta.url);
@@ -14,16 +15,6 @@ const skip = process.platform !== 'linux' && 'the fixtures are Linux instances w
 
 // Files a start or a login rewrites by design: the audit trail, the session store, monitor samples.
 const VOLATILE = /^data\/(config\/(audit\/|sessions\.json$|auth-sessions\.json$)|monitor\/)/;
-
-async function listFiles(root, relative = '') {
-  const out = new Map();
-  for (const entry of await fs.readdir(path.join(root, relative), { withFileTypes: true })) {
-    const rel = path.posix.join(relative, entry.name);
-    if (entry.isDirectory()) for (const [key, value] of await listFiles(root, rel)) out.set(key, value);
-    else if (entry.isFile()) out.set(rel, crypto.createHash('sha256').update(await fs.readFile(path.join(root, rel))).digest('hex'));
-  }
-  return out;
-}
 
 for (const stand of STANDS) {
   test(`upgrade from ${stand.name} (${stand.note})`, { skip }, async t => {
@@ -54,6 +45,15 @@ for (const stand of STANDS) {
       const shouldHave = expected.vaultEntries.some(entry => entry.instance === instance.id && entry.kind === 'rcon');
       assert.equal(Boolean(credentials.json.credentials.rcon?.configured), shouldHave, `${instance.id} rcon`);
     }
+    // The stored secret itself still decrypts to what the old release was given.
+    if (!stand.minimal) {
+      const envelope = JSON.parse(await fs.readFile(path.join(root, 'data', 'credential-vault', 'vault.json'), 'utf8'));
+      const document = JSON.parse(Buffer.from(await openVault(envelope, VAULT_PASSPHRASE)).toString('utf8'));
+      for (const entry of expected.vaultEntries.filter(entry => entry.kind === 'rcon')) {
+        const record = document.credentials.find(value => value.instanceId === entry.instance && value.kind === 'rcon');
+        assert.equal(record?.value, RCON_PASSWORD, `${entry.instance} rcon value`);
+      }
+    }
     if (stand.minimal) await assert.rejects(fs.access(path.join(root, 'data', 'credential-vault', 'vault.json')), { code: 'ENOENT' }, 'no vault is created on start');
 
     // Restore points of earlier releases stay listed and verify.
@@ -64,6 +64,7 @@ for (const stand of STANDS) {
       assert.equal(point.valid, true, point.pointId);
       const integrity = await request(`/api/instances/upgrade-a/restore-points/${point.pointId}/integrity`);
       assert.equal(integrity.status, 200, JSON.stringify(integrity.json));
+      assert.equal(integrity.json.valid, true, `${point.pointId} integrity`);
     }
 
     const profiles = await request('/api/config/profiles');
@@ -81,14 +82,17 @@ for (const stand of STANDS) {
     const coreAfter = crypto.createHash('sha256').update(await fs.readFile(path.join(root, 'core', 'cod4x18_dedrun'))).digest('hex');
     assert.equal(coreAfter, coreBefore, 'the core file is never rewritten');
 
-    // Nothing of the old stand is deleted, and a second start changes nothing (idempotent).
+    // The first start migrates nothing on disk: no old file is removed or rewritten, nothing new
+    // is written except the volatile files. A second start then changes nothing either.
+    // alerts.json (Web Push keys) is left out of the fixtures, so the first start creates it.
+    const generated = file => file === 'data/config/alerts.json' && !backend.seededHashes.has(file);
+    const changedFiles = (before, after) => [...new Set([...before.keys(), ...after.keys()])].filter(file => !VOLATILE.test(file) && before.get(file) !== after.get(file) && !(before === backend.seededHashes && generated(file)));
     await backend.stop();
-    const first = await listFiles(root);
+    const first = await hashTree(root);
     for (const file of backend.seededFiles) assert.ok(first.has(file.split(path.sep).join('/')), `${file} was removed`);
+    assert.deepEqual(changedFiles(backend.seededHashes, first), [], 'files changed by the first start');
     await backend.restart();
     await backend.stop();
-    const second = await listFiles(root);
-    const changed = [...new Set([...first.keys(), ...second.keys()])].filter(file => !VOLATILE.test(file) && first.get(file) !== second.get(file));
-    assert.deepEqual(changed, [], 'files changed by a second start');
+    assert.deepEqual(changedFiles(first, await hashTree(root)), [], 'files changed by a second start');
   });
 }

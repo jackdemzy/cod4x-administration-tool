@@ -40,3 +40,9 @@ coverage/*
 # Upgrade fixtures (Block 24 phase D) are saved data roots of old releases: keep all of it.
 !test/fixtures/upgrade/**/
 !test/fixtures/upgrade/**
+# ...except what may hold real secrets (the generator skips these; this catches hand copies).
+test/fixtures/upgrade/**/alerts.json
+test/fixtures/upgrade/**/remembered-login.json
+test/fixtures/upgrade/**/*.key
+test/fixtures/upgrade/**/*.pem
+test/fixtures/upgrade/**/*.log

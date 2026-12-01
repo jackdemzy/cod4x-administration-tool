@@ -829,8 +829,8 @@ async function verifiedCoreStatus(target, expectedCod4x = "", platform = process
     reasons,
     manifest: manifest ? {
       // Labels of earlier releases (21.4/21.5, FPS 3.00/3.02) are reported migrated; the file is not rewritten.
-      cod4x: normalizeCod4xVersion(manifest.cod4x),
-      fpsPromod: manifest.fpsPromod === undefined ? undefined : normalizeFpsPromodVersion(manifest.fpsPromod),
+      cod4x: manifest.cod4x == null ? manifest.cod4x : normalizeCod4xVersion(manifest.cod4x),
+      fpsPromod: manifest.fpsPromod == null ? manifest.fpsPromod : normalizeFpsPromodVersion(manifest.fpsPromod),
       installedAt: manifest.installedAt,
       verification: manifest.verification || "installer",
       executable: manifest.executable,
