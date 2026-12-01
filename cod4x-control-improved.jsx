@@ -1466,7 +1466,7 @@ function ProductionRuntimePanel({lang}){
   return <>
     <Header
       title={de ? "Production Runtime" : "Production Runtime"}
-      sub={de ? "4.18.31 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.18.31 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
+      sub={de ? "4.18.32 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.18.32 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
     />
 
     <ServerInstancesPanel lang={lang} executablePath={executablePath} baseGamePath={baseGamePath} platform={platform} cod4x={cod4x}/>
@@ -2628,7 +2628,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
     <main className="app-main" style={{flex:1,padding:"0 30px 30px",overflow:"auto",maxWidth:"calc(100vw - 228px)"}}>
       <header className="topbar">
         <div><div className="topbar-kicker">COD4X CONTROL <span>/</span> {currentLabel.toUpperCase()}</div><div className="topbar-title">{tab==="overview"?"SERVER OVERVIEW":"SERVER ADMINISTRATION"}</div></div>
-        <div className="topbar-right"><span className="topbar-version">4.18.31</span><span style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
+        <div className="topbar-right"><span className="topbar-version">4.18.32</span><span style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
       </header>
       <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab}/>}
@@ -2645,7 +2645,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="versions"&&<VersionManager t={t} lang={lang}/>}
         {tab==="tools"&&<><DvarBrowser t={t}/><GSCAssistant t={t} lang={lang}/></>}
       </Suspense></TabErrorBoundary></div>
-      <footer className="app-footer"><span>COD4X CONTROL 4.18.31</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
+      <footer className="app-footer"><span>COD4X CONTROL 4.18.32</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
     </main>
   </div>;
 }
