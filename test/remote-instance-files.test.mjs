@@ -229,7 +229,10 @@ test('listBackups marks a damaged backup and sorts the good ones newest first', 
   const second = await f.manager.createBackup('public-01');
   await fs.rm(path.join(f.local, 'backups', 'public-01', first.backupId, 'manifest.json'));
   const listed = await f.manager.listBackups('public-01');
-  assert.deepEqual(listed.map(entry => [entry.backupId, Boolean(entry.invalid)]), [[second.backupId, false], [first.backupId, true]]);
+  // Newest first means by the time in the ID (wall time, as shown to the user). Phase J (WSL2): the wall clock
+  // stepped back by seconds between the two backups, so the expected order comes from the IDs.
+  const expected = [[second.backupId, false], [first.backupId, true]].sort(([a], [b]) => (a < b ? 1 : -1));
+  assert.deepEqual(listed.map(entry => [entry.backupId, Boolean(entry.invalid)]), expected);
 });
 
 test('every backup and restore step for one instance excludes another operation on it', { skip }, async t => {

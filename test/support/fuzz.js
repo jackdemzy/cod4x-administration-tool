@@ -6,6 +6,9 @@
 // (This file is .js on purpose: OpenSSF Scorecard looks for fast-check imports in .js files.)
 import fc from 'fast-check';
 
+// User plus system CPU time of this process in milliseconds.
+const cpuMs = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+
 export { fc };
 // An unset, empty or non-integer value (or one below `min`) falls back; 0 is a valid seed.
 export function envInteger(value, fallback, min = -Infinity) {
@@ -102,19 +105,21 @@ function guard(name, check, { allowed, timeLimitMs }) {
     const changed = restorePrototypes(before);
     if (failure) throw failure;
     if (changed.length) throw new Error(`Object.prototype changed: ${changed.join(', ')}`);
-    const ms = Date.now() - started;
+    // CPU time, not wall time (Phase J): under the full suite in WSL one input took 5.6 s of wall time
+    // while the process was waiting for a CPU; only work done by the parser itself counts.
+    const ms = Math.round(cpuMs() - started);
     if (ms > timeLimitMs) throw new Error(`slow input (${ms} ms, limit ${timeLimitMs} ms)`);
   };
   if (check.constructor.name === 'AsyncFunction') {
     return async (...args) => {
-      const started = Date.now();
+      const started = cpuMs();
       let failure = null;
       try { await check(...args); } catch (error) { try { rejectUnless(error); } catch (thrown) { failure = thrown; } }
       finish(started, failure);
     };
   }
   return (...args) => {
-    const started = Date.now();
+    const started = cpuMs();
     let failure = null;
     try {
       const result = check(...args);

@@ -9,7 +9,7 @@ import { RemoteHostService } from "../lib/remote-host-service.mjs";
 import { RemoteInstanceManager } from "../lib/remote-instance-manager.mjs";
 import { createRemoteLinuxAdapter } from "../lib/remote-linux-runtime.mjs";
 import { createRemoteFiles } from "../lib/remote-files.mjs";
-import { makeDirectoriesCommand } from "../lib/remote-commands.mjs";
+import { shellQuote } from "../lib/remote-safety.mjs";
 import { RemoteSessionPool } from "../lib/remote-session-pool.mjs";
 import { RemoteRconClient } from "../lib/remote-rcon-client.mjs";
 
@@ -42,6 +42,7 @@ const local = await fs.mkdtemp(path.join(os.tmpdir(), "cod4x-remote-native-"));
 const keyBytes = await fs.readFile(keyFile);
 const id = `gate${crypto.randomBytes(3).toString("hex")}`;
 const root = path.posix.join(env.REMOTE_TEST_ROOT, `run-${id}`);
+let created = false; // whether this run made directories on the server
 const port = 29000 + Math.floor(Math.random() * 900);
 const coreSha256 = crypto.createHash("sha256").update(await fs.readFile(corePath)).digest("hex");
 let manager, hostService, pool;
@@ -78,8 +79,11 @@ try {
     check("the login works and the user is not root", uid > 0, `uid ${uid}`);
     const adapter = await createRemoteLinuxAdapter(session, { uid, gid });
     const files = createRemoteFiles({ sftp: adapter.sftp, filesystem: adapter.filesystem });
-    await session.exec(makeDirectoriesCommand(env.REMOTE_TEST_ROOT, [`run-${id}`]), { timeoutMs: 15000 });
-    await session.exec(makeDirectoriesCommand(root, ["no-main", "no-zone/main"]), { timeoutMs: 15000 });
+    // Phase J: makeDirectoriesCommand only takes plain lower-case names and never adopts an existing directory,
+    // so the check's own directories are made here (like the Docker check does).
+    const made = await session.exec(`mkdir -p -m 0700 -- ${["no-main", "no-zone/main"].map(name => shellQuote(path.posix.join(root, name))).join(" ")}`, { timeoutMs: 15000 });
+    if (made.code !== 0) throw Object.assign(new Error(`cannot create ${root}: ${String(made.stderr).trim()}`), { code: "REMOTE_TEST_ROOT_INVALID" });
+    created = true;
     await files.writeFileExclusive(path.posix.join(root, "no-zone/main/pak0.iwd"), Buffer.from("iwd"), { mode: 0o600 });
     check("a wrong core file name is refused", await code(install({ corePath: wrongName })) === "REMOTE_CORE_INVALID");
     check("a wrong core hash is refused", await code(install({ expectedCoreSha256: "11".repeat(32) })) === "REMOTE_CORE_INVALID");
@@ -144,6 +148,6 @@ try {
   pool?.closeAll();
   await fs.rm(local, { recursive: true, force: true });
 }
-if (checks.some(([, ok]) => !ok)) { console.log(`Leftover on the server for inspection: ${root}`); process.exit(1); }
+if (checks.some(([, ok]) => !ok)) { if (created) console.log(`Leftover on the server for inspection: ${root}`); process.exit(1); }
 console.log(`Server directories created by this check: ${root} (not deleted automatically)`);
 console.log("Remote Linux Install -> Start -> Stop -> Logs PASS");

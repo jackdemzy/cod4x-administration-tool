@@ -217,7 +217,7 @@ export async function udpAsk(port, text, timeoutMs = 1000) {
     });
   } finally { socket.close(); }
 }
-export const until = async (predicate, ms = 5000) => { for (const end = Date.now() + ms; Date.now() < end; await delay(100)) if (await predicate().catch(() => false)) return true; return false; };
+export const until = async (predicate, ms = 5000) => { for (const end = performance.now() + ms; performance.now() < end; await delay(100)) if (await predicate().catch(() => false)) return true; return false; };
 export const answers = async (port, ms = 5000) => until(async () => /infoResponse/.test(await udpAsk(port, 'getinfo e2e', 300)), ms);
 // Silence must hold: three probes in a row without an answer (about 600 ms), not a single lost packet.
 export const silent = async (port, ms = 5000) => until(async () => {
