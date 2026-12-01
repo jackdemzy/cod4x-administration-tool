@@ -115,6 +115,10 @@ test('phase F: cspFindings requires the restrictive directives', () => {
   assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'self' 'UNSAFE-INLINE'")).join(), /script-src allows 'unsafe-inline'/);
   assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'self' https://evil.example")).join(), /script-src allows https:\/\/evil\.example/);
   assert.deepEqual(cspFindings(good.replace("script-src 'self'", "SCRIPT-SRC 'SELF'")), []);
+  // Codex finding: the element and attribute overrides are checked too.
+  assert.match(cspFindings(`${good}; script-src-elem 'self' https://example.com`).join(), /script-src-elem allows https:\/\/example\.com/);
+  assert.match(cspFindings(`${good}; script-src-attr 'unsafe-inline'`).join(), /script-src-attr allows 'unsafe-inline'/);
+  assert.deepEqual(cspFindings(`${good}; script-src-elem 'self'; script-src-attr 'none'`), []);
   assert.match(cspFindings(good.replace("script-src 'self'", "script-src 'unsafe-inline'; script-src 'self'")).join(), /script-src appears twice.*script-src allows 'unsafe-inline'/);
   assert.match(desktopCspFindings(remotePage).join(), /no meta policy/);
 });

@@ -178,6 +178,8 @@ export function cspFindings(csp, { name = 'CSP', frameAncestors = true } = {}) {
   if (!fallback || !fallback.length || !fallback.every(value => value === "'self'" || value === "'none'")) findings.push(`${name}: default-src must be 'self' or 'none'`);
   if (!scripts) findings.push(`${name}: no script-src`);
   else for (const value of scripts) if (value !== "'self'" && value !== "'none'") findings.push(`${name}: script-src allows ${value}`);
+  // script-src-elem and script-src-attr override script-src for script elements and handlers.
+  for (const directive of ['script-src-elem', 'script-src-attr']) for (const value of directives.get(directive) || []) if (value !== "'self'" && value !== "'none'") findings.push(`${name}: ${directive} allows ${value}`);
   if (directives.get('object-src')?.join(' ') !== "'none'") findings.push(`${name}: object-src must be 'none'`);
   if (directives.get('base-uri')?.join(' ') !== "'none'") findings.push(`${name}: base-uri must be 'none'`);
   if (frameAncestors && directives.get('frame-ancestors')?.join(' ') !== "'none'") findings.push(`${name}: frame-ancestors must be 'none'`);
