@@ -67,7 +67,8 @@ if (!policy.versionOk) fail(`package.json in app.asar is not version ${version}`
 console.log(`PASS app.asar content (${entries.length} entries, version ${version})`);
 
 // Block 24 phase F: the packaged pages keep their Content-Security-Policy.
-const fromAsar = file => asar.extractFile(archive, file).toString('utf8');
+// @electron/asar looks entries up with the platform's separator (backslashes on Windows).
+const fromAsar = file => asar.extractFile(archive, path.join(...file.split('/'))).toString('utf8');
 const remoteCsp = remoteCspFindings({ html: fromAsar('dist/remote/remote.html'), gatewaySource: fromAsar('lib/remote-gateway.mjs') });
 if (remoteCsp.length) fail(remoteCsp.join('; '));
 console.log('PASS remote CSP (gateway header, no inline scripts in dist/remote/remote.html)');
