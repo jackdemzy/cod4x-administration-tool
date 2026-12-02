@@ -1,6 +1,6 @@
 # COD4X CONTROL 4.18.32 – testing and hardening (Block 24)
 
-Base: 4.18.31. Block 24 (testing, hardening and optimisation), phases A to I; the native runs (phase J) are open. Functions unchanged.
+Base: 4.18.31. Block 24 (testing, hardening and optimisation), phases A to J; phase J ran the native checks on real hardware (see "Native runs on real hardware" below; still open: a client join with a real game client). Functions unchanged apart from the phase J fixes.
 
 ## Workflow audit, Scorecard, SBOM and provenance (phase A, #86)
 
