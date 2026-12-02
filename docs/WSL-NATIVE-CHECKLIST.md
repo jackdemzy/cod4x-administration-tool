@@ -239,6 +239,15 @@ node scripts/verify-4.18.28-e2e-native.mjs
 | ☐ | **Client Join (manuell):** Instanz mit Netz „öffentlich“ starten, mit echtem CoD4-Client (iw3mp) verbinden; der Spieler erscheint in CONTROL unter „Online“ und lässt sich kicken. | 2026-12-01/02, Phase J: OFFEN. `/connect 127.0.0.1:28960` vom selben PC: „Server connection timed out“, obwohl RCON über dieselbe Adresse geht. Client: CoD4x 21.5 „FPSChallenge hotfix“ (Fremd-Build); Server `build 1154 May 1 2022`. Pausiert; nächster Schritt: Client- und Serverkonsole beim Connect, dann offizieller CoD4x-Client. |
 | ◐ | **Windows (manuell):** derselbe Ablauf in der Desktop-App unter Windows 11: Core übernehmen, Server anlegen, starten, Map wechseln, RCON `status`, stoppen, neu starten; danach ein Fehlerfall (z. B. `main/*.iwd` umbenennen → Start mit `BASEGAME_INVALID` abgelehnt, App läuft weiter). | 2026-12-01/02, Phase J: Core übernehmen (VERIFIED), Server anlegen, starten, `map mp_crash`, RCON `status`, Restart: PASS. Fehlerfall `BASEGAME_INVALID` nicht geprüft. Funde #102 (Start mit gesperrtem Tresor warnte nicht) und #103 (Map in der Verbindungszeile veraltet) sind behoben. |
 
+**Client-Join eingrenzen** (offen seit Phase J, Server läuft, RCON geht):
+
+```powershell
+node scripts\probe-cod4x-join.mjs --host 127.0.0.1 --port 28960
+```
+1. Stellt die Fragen, die ein Spiel-Client beim Join zuerst stellt (`getinfo`, `getstatus`, `getchallenge`), ohne Passwort. Drei `PASS`: Der Server beantwortet den Handshake, der Timeout liegt beim Client oder einem späteren Schritt.
+2. Danach die Instanz unter „Master server / token“ auf öffentlich stellen, Restart (`status` zeigt dann `0.0.0.0`) und erneut `/connect 127.0.0.1:28960`. Verdacht: Mit `net_ip 127.0.0.1` erreicht der Server auch nach außen nichts (CoD4x-Authentifizierung, Master); hilft der Wechsel, ist das die Ursache.
+3. Hilft beides nicht: Spielkonsole nach `/connect` und Serverkonsole (ohne Filter) zurückschicken, dann mit einem offiziellen CoD4x-Client statt des 21.5-„FPSChallenge hotfix“ testen.
+
 Bedeutung eines Fehlschlags: Der CI-Lauf nutzt einen Test-Core. Was nur hier rot wird, liegt am echten Core (Startzeit, Ausgaben, Mapwechsel, Prozessverhalten) und ist genau der Fund, den dieser Abschnitt liefern soll.
 
 ---
