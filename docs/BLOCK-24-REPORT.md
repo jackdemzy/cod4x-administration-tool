@@ -15,7 +15,7 @@ Stand: 2026-12-02. Grundlage: Spec `docs/superpowers/specs/2026-11-30-quality-ha
 | G | #92 | Lazy Loading der selten genutzten Bereiche (Startbundle 578 → 403 KB, −30 %), `ssh2` erst beim ersten Remote-Aufruf, Größenbudget im Release | – |
 | H | #93 | Barrierefreiheit: axe (WCAG 2.1 AA) und Tastatur in Englisch und Deutsch, CI-Job „Accessibility“ | rund 70 Felder ohne Beschriftung, Kontrast der Seitenleiste, Fokusrahmen abgeschaltet, leerer Filterknopf durch doppeltes Komma im Dvar-Katalog; alles behoben |
 | I | #94, #95 | Abdeckungslücken (7 von 10 Dateien), Quality-Gate, Version 4.18.32, Preflight 4.18.32, cross-spawn 7.1.2 | keine Fehler in den neuen Tests |
-| J | #96–#101, #105 | Native Läufe auf Rafikis PC (Windows 11 und WSL Ubuntu 24.04 mit echtem Core 21.2/21.3) und Desktop-Lauf der Portable-App | Windows: Tresor-Umbenennung bei Virenscanner-Sperre, Startdatei-Bestätigung nur in `qconsole.log`; Linux-Core schreibt auf stderr; WSL2-Wanduhr springt (Fristen jetzt monoton); leere stdout über SFTP (EINVAL); tar-Advisory; Start bei gesperrtem Tresor ohne Warnung (#102); veraltete Map in der RCON-Zeile (#103). Alles behoben |
+| J | #96–#101, #105 (behebt auch Issues #102, #103) | Native Läufe auf Rafikis PC (Windows 11 und WSL Ubuntu 24.04 mit echtem Core 21.2/21.3) und Desktop-Lauf der Portable-App | Windows: Tresor-Umbenennung bei Virenscanner-Sperre, Startdatei-Bestätigung nur in `qconsole.log`; Linux-Core schreibt auf stderr; WSL2-Wanduhr springt (Fristen jetzt monoton); leere stdout über SFTP (EINVAL); tar-Advisory; Start bei gesperrtem Tresor ohne Warnung (#102); veraltete Map in der RCON-Zeile (#103). Alles behoben |
 
 ## Läufe (Cloud-Container, Linux, Node 22, Nicht-Root, `umask 022`)
 
@@ -32,7 +32,7 @@ Stand: 2026-12-02. Grundlage: Spec `docs/superpowers/specs/2026-11-30-quality-ha
 - Backend-Start unter Windows: Median 405 ms. Upgrade auf einer Kopie der installierten 4.18.31-Daten: PASS (75 Dateien, nichts umgeschrieben).
 - Windows-Preflight und -Suite PASS; Windows-Build mit `release-verify` PASS.
 - Desktop (Portable, frischer Datenordner, mit Admin-Rechten, weil Rafikis Windows alles erhöht startet): Einrichtung, Login, Update-Links im System-Browser, Core übernehmen (VERIFIED), Server anlegen und starten, Config anwenden, Neustart, RCON `status` und `map mp_crash`: PASS.
-- Nach #105 im Cloud-Container: Preflight PASS, volle Suite 1251 Tests, 1236 PASS / 0 FAIL / 15 SKIP; CI auf allen Plattformen grün.
+- Nach #105 im Cloud-Container: Preflight PASS, volle Suite 1253 Tests, 1238 PASS / 0 FAIL / 15 SKIP (Stand main a21793a mit Join-Prüfskript); CI auf allen Plattformen grün.
 
 ## Nachtrag: Abdeckung der letzten drei Dateien
 
