@@ -324,7 +324,17 @@ test('status reports missing core package files and a start copies them into the
   await manager.launch('public-01');
   assert.equal(await fs.readFile(path.join(instance.homePath, 'zone', 'english', 'cod4x_patchv2.ff'), 'utf8'), 'patch');
   assert.equal((await manager.status('public-01')).coreSupport.missing.includes('zone/cod4x_patchv2.ff'), false);
-  await assert.rejects(manager.importCoreSupport('public-01', { source: 'x', extra: 1 }), { code: 'CORE_SUPPORT_SOURCE_INVALID' });
+  // PR #107 (CodeQL): the package is uploaded; a path is no package, and neither is other content.
+  await assert.rejects(manager.importCoreSupport('public-01', { source: 'C:/elsewhere.zip' }), { code: 'CORE_SUPPORT_SOURCE_INVALID' });
+  await assert.rejects(manager.importCoreSupport('public-01', Buffer.from('not an archive')), { code: 'CORE_SUPPORT_SOURCE_INVALID' });
+  const { default: AdmZip } = await import('adm-zip');
+  const zip = new AdmZip();
+  for (const name of ['steam_api.dll', 'steamclient.dll', 'tier0_s.dll', 'vstdlib_s.dll', 'main/xbase_00.iwd', 'main/jcod4x_00.iwd'])
+    zip.addFile(`cod4x_server-windows_21.2/cod4x-windows-server/${name}`, Buffer.from(`package:${name}`));
+  zip.addFile('cod4x_server-windows_21.2/cod4x-windows-server/cod4x18_dedrun.exe', Buffer.from('package executable'));
+  const imported = await manager.importCoreSupport('public-01', zip.toBuffer());
+  assert.equal(imported.complete, true);
+  assert.equal(await fs.readFile(instance.serverCore.executablePath, 'utf8'), 'trusted only by this test double', 'the uploaded executable is never taken');
   await manager.stop('public-01');
 });
 
