@@ -2,6 +2,10 @@
 
 Base: 4.18.31. Block 24 (testing, hardening and optimisation), phases A to J; phase J ran the native checks on real hardware (see "Native runs on real hardware" below; still open: a client join with a real game client). Functions unchanged apart from the phase J fixes.
 
+## Busy server port names its holder (after phase J)
+
+- Fixed: a Start that failed with "UDP port ... is not available: bind EADDRINUSE" did not say who held the port. On Windows the message now names the process and PID (`Get-NetUDPEndpoint`). Found natively on 2026-12-02: the holder was the CoD4 game client (`iw3mp.exe`), which takes `net_port 28960` by default even while a loopback-bound server already runs on `127.0.0.1:28960`; the server's replies then went back to the server itself, which most likely also caused the client join timeout. For that holder the message advises starting the client with `+set net_port 28970`.
+
 ## Workflow audit, Scorecard, SBOM and provenance (phase A, #86)
 
 See `docs/SECURITY-ADVISORIES.md` (update 2026-11-30) and `docs/RELEASE.md`.

@@ -244,6 +244,7 @@ node scripts/verify-4.18.28-e2e-native.mjs
 ```powershell
 node scripts\probe-cod4x-join.mjs --host 127.0.0.1 --port 28960
 ```
+0. Spiel-Client mit eigenem Port starten: `iw3mp.exe +set net_port 28970`. Gefunden am 2026-12-02: Ohne das belegt der Client selbst `0.0.0.0:28960`, auch wenn der Server schon auf `127.0.0.1:28960` läuft (Windows erlaubt beide Bindungen). Die Antworten des Servers an `127.0.0.1:28960` landen dann beim Server statt beim Client (Join-Timeout), und ein späterer Serverstart scheitert mit `EADDRINUSE`; CONTROL nennt dann `iw3mp.exe` mit PID in der Meldung. `Get-NetUDPEndpoint -LocalPort 28960` zeigt den Halter.
 1. Stellt die Fragen, die ein Spiel-Client beim Join zuerst stellt (`getinfo`, `getstatus`, `getchallenge`), ohne Passwort. Drei `PASS`: Der Server beantwortet den Handshake, der Timeout liegt beim Client oder einem späteren Schritt.
 2. Danach die Instanz unter „Master server / token“ auf öffentlich stellen, Restart (`status` zeigt dann `0.0.0.0`) und erneut `/connect 127.0.0.1:28960`. Verdacht: Mit `net_ip 127.0.0.1` erreicht der Server auch nach außen nichts (CoD4x-Authentifizierung, Master); hilft der Wechsel, ist das die Ursache.
 3. Hilft beides nicht: Spielkonsole nach `/connect` und Serverkonsole (ohne Filter) zurückschicken, dann mit einem offiziellen CoD4x-Client statt des 21.5-„FPSChallenge hotfix“ testen.
