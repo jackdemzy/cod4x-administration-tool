@@ -60,3 +60,11 @@ test('Windows: with the guard a later wildcard bind fails and loopback packets s
   const client = await bound('udp4', '0.0.0.0', port); // free again once released
   await closed(client);
 });
+
+// PR #107 review: with the IPv4 wildcard taken (game client first) a successful IPv6 bind is no HELD guard.
+test('only the IPv4 guard counts as HELD', async () => {
+  const guard = new LoopbackPortGuard({ platform: 'win32', log: () => {}, bind: async type => { if (type === 'udp4') throw Object.assign(new Error('bind EADDRINUSE'), { code: 'EADDRINUSE' }); return { close: done => done() }; } });
+  await guard.sync('a', { running: true, loopback: true, port: 28960 });
+  assert.equal(guard.state('a'), 'UNAVAILABLE');
+  await guard.releaseAll();
+});

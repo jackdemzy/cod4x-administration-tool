@@ -327,3 +327,15 @@ test('status reports missing core package files and a start copies them into the
   await assert.rejects(manager.importCoreSupport('public-01', { source: 'x', extra: 1 }), { code: 'CORE_SUPPORT_SOURCE_INVALID' });
   await manager.stop('public-01');
 });
+
+// PR #107 review: a refused Start of a running server freed the guard and never took it again.
+test('a refused start takes the client port guard again', async t => {
+  const calls = [];
+  const portGuard = { sync: async (id, value) => { calls.push(['sync', id, value.running]); }, release: async id => { calls.push(['release', id]); }, state: () => 'HELD' };
+  const { manager } = await fixture(t, { portGuard });
+  await manager.launch('public-01');
+  calls.splice(0);
+  await assert.rejects(manager.launch('public-01'));
+  assert.deepEqual(calls.at(-1), ['sync', 'public-01', true]);
+  await manager.stop('public-01');
+});
