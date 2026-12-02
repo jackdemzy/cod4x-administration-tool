@@ -118,6 +118,25 @@ test('authenticated runtime/instance APIs persist isolated definitions across ba
     assert.equal((await request('/api/runtime/config', configuration)).status, 200);
     assert.equal(JSON.parse(await fs.readFile(stateFile, 'utf8')).persistenceError, null);
 
+    // PR #108: the core's own build version decides. Adopting a 21.2 build as 21.3 is refused, and a
+    // registry written before the check with the wrong label no longer passes the start gate.
+    const buildCore = path.join(root, 'build-fixture', platform === 'windows' ? 'cod4x18_dedrun.exe' : 'cod4x18_dedrun');
+    await fs.mkdir(path.dirname(buildCore));
+    await fs.writeFile(buildCore, Buffer.from(`NON EXECUTABLE\x0021.2\0master\0${'0beb470e'.repeat(5)}\0`, 'latin1'));
+    const wrongLabel = await request('/api/runtime/adopt', { ...configuration, executablePath: buildCore, cod4x: '21.3' });
+    assert.equal(wrongLabel.status, 400);
+    assert.match(wrongLabel.json.error, /is CoD4x 21\.2 \(build 0beb470\), not 21\.3/);
+    const rightLabel = await request('/api/runtime/adopt', { ...configuration, executablePath: buildCore, cod4x: '21.2' });
+    assert.equal(rightLabel.status, 201, rightLabel.json.error);
+    assert.equal(rightLabel.json.core.verified, true);
+    const registry = rightLabel.json.core.manifestPath;
+    await fs.writeFile(registry, JSON.stringify({ ...JSON.parse(await fs.readFile(registry, 'utf8')), cod4x: '21.3' }, null, 2));
+    const staleLabel = await request('/api/runtime/start', { ...configuration, executablePath: buildCore, cod4x: '21.3' });
+    assert.equal(staleLabel.status, 400);
+    assert.match(staleLabel.json.error, /Verified-Core gate.*is CoD4x 21\.2 \(build 0beb470\), not 21\.3; adopt the core again as 21\.2/);
+    assert.equal(staleLabel.json.runtime.pid, null);
+    assert.equal((await request('/api/runtime/config', configuration)).status, 200);
+
     assert.equal((await fetch(`${url}/api/instances`)).status, 401);
     assert.equal((await request('/api/instances')).json.hostPlatform, platform);
     async function freeUdpPort() {

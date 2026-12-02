@@ -34,7 +34,7 @@ import { createRuntimeManager } from "./lib/runtime-manager.mjs";
 import { ServerInstanceStore, resolveRealFuturePath } from "./lib/server-instance-store.mjs";
 import { ServerInstanceManager } from "./lib/server-instance-manager.mjs";
 import { LoopbackPortGuard } from "./lib/loopback-port-guard.mjs";
-import { assertCoreBuildMatches } from "./lib/core-build-version.mjs";
+import { assertCoreBuildMatches, readCoreBuildForSha256 } from "./lib/core-build-version.mjs";
 import { InstanceCredentialService } from "./lib/instance-credential-service.mjs";
 import { RemoteHostStore } from "./lib/remote-host-store.mjs";
 import { RemoteInstanceStore } from "./lib/remote-instance-store.mjs";
@@ -809,9 +809,15 @@ async function verifiedCoreStatus(target, expectedCod4x = "", platform = process
     if (corePresent && /^[a-f0-9]{64}$/.test(fingerprint)) {
       try { fingerprintValid = (await sha256(exe)).toLowerCase() === fingerprint; } catch {}
     }
-    manifestValid = Boolean(allowed && expected && executableMatches && fingerprintValid);
+    // A core adopted before the build check (PR #108) may carry a wrong label: the file's own version
+    // is checked here too, so such a record no longer passes the start gate.
+    let build = null;
+    if (fingerprintValid) build = await readCoreBuildForSha256(exe, fingerprint);
+    const buildMatches = !build || build.version === normalizeCod4xVersion(manifest.cod4x);
+    manifestValid = Boolean(allowed && expected && executableMatches && fingerprintValid && buildMatches);
     if (!allowed) reasons.push("Manifest has no allowed CoD4x version");
     else if (!expected) reasons.push(`Manifest version ${manifest.cod4x} does not match ${expectedCod4x}`);
+    if (!buildMatches) reasons.push(`${core.executable} is CoD4x ${build.version} (build ${build.commit.slice(0, 7)}), not ${normalizeCod4xVersion(manifest.cod4x)}; adopt the core again as ${build.version}`);
     if (!executableMatches) reasons.push(`Manifest does not reference ${core.executable}`);
     if (!fingerprintValid) reasons.push(`SHA-256 fingerprint does not match ${core.executable}`);
   } else {
