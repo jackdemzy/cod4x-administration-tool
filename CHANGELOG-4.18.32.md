@@ -2,9 +2,10 @@
 
 Base: 4.18.31. Block 24 (testing, hardening and optimisation), phases A to J; phase J ran the native checks on real hardware (see "Native runs on real hardware" below; still open: a client join with a real game client). Functions unchanged apart from the phase J fixes.
 
-## Busy server port names its holder (after phase J)
+## Game client on the server port (after phase J)
 
-- Fixed: a Start that failed with "UDP port ... is not available: bind EADDRINUSE" did not say who held the port. On Windows the message now names the process and PID (`Get-NetUDPEndpoint`). Found natively on 2026-12-02: the holder was the CoD4 game client (`iw3mp.exe`), which takes `net_port 28960` by default even while a loopback-bound server already runs on `127.0.0.1:28960`; the server's replies then went back to the server itself, which most likely also caused the client join timeout. For that holder the message advises starting the client with `+set net_port 28970`.
+- Fixed: on Windows the CoD4 game client (`iw3mp.exe`) could bind `0.0.0.0:28960` next to a server bound to `127.0.0.1:28960`. The server's replies then went back to the server itself (most likely the client join timeout from phase J), and the next Start failed with EADDRINUSE. While a loopback-bound server runs, CONTROL now holds `0.0.0.0` and `::` on the server port itself (`lib/loopback-port-guard.mjs`), so a client started later moves on to 28961 by itself. The guard is freed before the start's own port check, on Stop and on delete, and taken again when the status adopts a server that kept running across a backend restart. Status and list report it as `clientPortGuard` (`HELD`, `UNAVAILABLE`, `NONE`).
+- Fixed: a Start that failed with "UDP port ... is not available: bind EADDRINUSE" did not say who held the port. On Windows the message now names the process and PID (`Get-NetUDPEndpoint`). Found natively on 2026-12-02: the holder was the CoD4 game client (`iw3mp.exe`), which takes `net_port 28960` by default even while a loopback-bound server already runs on `127.0.0.1:28960`; the server's replies then went back to the server itself, which most likely also caused the client join timeout. For that holder the message says to close the game, start the server and then the game.
 
 ## Workflow audit, Scorecard, SBOM and provenance (phase A, #86)
 

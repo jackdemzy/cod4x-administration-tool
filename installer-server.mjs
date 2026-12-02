@@ -33,6 +33,7 @@ import { mergeBaseGameState, resolveRuntimeLayout, selectRuntimeBaseGamePath } f
 import { createRuntimeManager } from "./lib/runtime-manager.mjs";
 import { ServerInstanceStore, resolveRealFuturePath } from "./lib/server-instance-store.mjs";
 import { ServerInstanceManager } from "./lib/server-instance-manager.mjs";
+import { LoopbackPortGuard } from "./lib/loopback-port-guard.mjs";
 import { InstanceCredentialService } from "./lib/instance-credential-service.mjs";
 import { RemoteHostStore } from "./lib/remote-host-store.mjs";
 import { RemoteInstanceStore } from "./lib/remote-instance-store.mjs";
@@ -2581,6 +2582,7 @@ const b3PluginService = new InstanceB3PluginService({ store: instanceStore, envi
 const b3Service = new InstanceB3Service({ store: instanceStore, environment: b3EnvironmentForRuntime, serverStatus: b3ServerStatus, database: b3DatabaseService, credentials: credentialService, plugins: b3PluginService, recoveryCheck: id => instanceManager.assertNoRecovery(id), onEvent: entry => audit(/crashed|lost|failed/.test(entry.event) ? "warn" : "info", entry.event, entry) });
 instanceManager = new ServerInstanceManager({
   store: instanceStore,
+  portGuard: new LoopbackPortGuard(),
   restorePoints,
   b3Database: b3DatabaseService,
   audit,

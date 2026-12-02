@@ -222,7 +222,7 @@ test('a busy UDP port names its holder and hints at the game client', async t =>
   assert.deepEqual(asked, [port]);
   assert.deepEqual(error.owners, [{ pid: 9592, name: 'iw3mp' }]);
   assert.match(error.message, /Held by iw3mp\.exe \(PID 9592\)\. This is the CoD4 game client/);
-  assert.match(error.message, /\+set net_port 28970/);
+  assert.match(error.message, /start the server, then start the game again/);
   // A failing lookup keeps the plain message; other holders get no client hint.
   const plain = await assertUdpPortAvailable(port, { portOwners: async () => { throw new Error('no powershell'); } }).then(() => null, value => value);
   assert.equal(plain.code, 'INSTANCE_PORT_UNAVAILABLE');

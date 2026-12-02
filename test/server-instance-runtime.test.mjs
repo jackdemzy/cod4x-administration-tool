@@ -13,7 +13,7 @@ import { assertWindowsInstanceOwnership } from '../lib/windows-process-ownership
 
 // Real store/layout/runtime code; only OS process creation/query/termination and
 // executable trust are controlled. NOT a native Dedicated lifecycle gate.
-async function fixture(t) {
+async function fixture(t, { portGuard = null } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-parallel-runtime-'));
   let manager;
   t.after(async () => {
@@ -31,7 +31,7 @@ async function fixture(t) {
   const store = new ServerInstanceStore({ root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} });
   const children = new Map(), kills = [], events = [];
   let pid = 4500;
-  manager = new ServerInstanceManager({ store, runtimeFactory: (instance, options) => createRuntimeManager({
+  manager = new ServerInstanceManager({ store, portGuard, runtimeFactory: (instance, options) => createRuntimeManager({
     fs, path, crypto, process: { platform: 'win32', pid: process.pid, env: {} }, dataPath: (...parts) => path.join(root, ...parts),
     SERVER_CORE_DEFINITIONS: { windows: { executable: 'cod4x18_dedrun.exe' } }, serverCoreDefinition: () => ({ executable: 'cod4x18_dedrun.exe' }),
     normalizeServerPlatform: value => value, normalizeRuntimePath: value => value,
@@ -283,4 +283,29 @@ test('interrupted STARTING checkpoint without PID cannot be cleared by stop or r
   assert.equal(children.size, 1);
   assert.equal(children.get(started.pid).gone, false);
   await manager.stop('public-01');
+});
+
+// 2026-12-02 native: the game client took 0.0.0.0:28960 next to a loopback server. The manager holds the
+// wildcard while the server runs, re-takes it when status adopts a running server, and frees it before
+// its own port check and on stop.
+test('client port guard follows the loopback server lifecycle', async t => {
+  const calls = [];
+  const portGuard = { sync: async (id, value) => { calls.push(['sync', id, value]); }, release: async id => { calls.push(['release', id]); }, state: () => 'HELD' };
+  const { manager } = await fixture(t, { portGuard });
+  const check = manager.store.checkPort;
+  manager.store.checkPort = async port => { calls.push(['check', port]); return check(port); };
+  calls.splice(0); // create() reads status
+  await manager.launch('public-01');
+  const launchCalls = calls.splice(0);
+  assert.deepEqual(launchCalls.slice(0, 2), [['release', 'public-01'], ['check', 28960]]);
+  assert.deepEqual(launchCalls.at(-1), ['sync', 'public-01', { running: true, loopback: true, port: 28960 }]);
+  const status = await manager.status('public-01');
+  assert.equal(status.clientPortGuard, 'HELD');
+  assert.deepEqual(calls.splice(0), [['sync', 'public-01', { running: true, loopback: true, port: 28960 }]]);
+  await manager.list();
+  assert.deepEqual(calls.splice(0).map(entry => [entry[1], entry[2].running]), [['public-01', true], ['public-02', false]]);
+  await manager.stop('public-01');
+  assert.deepEqual(calls.splice(0), [['release', 'public-01']]);
+  await manager.status('public-01');
+  assert.deepEqual(calls.splice(0), [['sync', 'public-01', { running: false, loopback: true, port: 28960 }]]);
 });
