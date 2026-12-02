@@ -46,3 +46,4 @@ test/fixtures/upgrade/**/remembered-login.json
 test/fixtures/upgrade/**/*.key
 test/fixtures/upgrade/**/*.pem
 test/fixtures/upgrade/**/*.log
+dist-installer-*/
