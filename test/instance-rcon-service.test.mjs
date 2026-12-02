@@ -89,6 +89,11 @@ test('issue #103: the connection line follows the map (cleared by map, set by st
   const online = await rconService.online('rcon-m');
   assert.equal(rconService.status('rcon-m').server.mapname, online.map);
   assert.ok(online.map);
+  // The B3 player/admin lists use findOnline(), which reads status too.
+  await rconService.execute('rcon-m', 'map mp_crash', 'admin');
+  assert.equal(rconService.status('rcon-m').server.mapname, null);
+  await rconService.findOnline('rcon-m');
+  assert.equal(rconService.status('rcon-m').server.mapname, 'mp_crash');
 });
 
 test('blocked commands never touch the vault or the network and audit only the command name', async t => {

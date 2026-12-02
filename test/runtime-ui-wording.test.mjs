@@ -31,5 +31,8 @@ test('issue #102: Start and Restart ask first when the vault is locked; any doub
   assert.match(helper, /Der Tresor ist gesperrt\./);
   assert.match(source, /onClick=\{\(\)=>launch\(instance\.id,"start"\)\}>Start<\/button>/);
   assert.match(source, /onClick=\{\(\)=>launch\(instance\.id,"restart"\)\}>Restart<\/button>/);
+  // Codex #105: single flight while the vault state is read (double click), busy cleared on Cancel.
+  assert.match(source, /async function launch\(instanceId,kind\)\{if\(launching\.current\|\|busy\)return;launching\.current=true;setBusy\(true\);/);
+  assert.match(source, /else setBusy\(false\)\}finally\{launching\.current=false\}/);
   assert.doesNotMatch(source, /request\(`\/api\/instances\/\$\{instance\.id\}\/(?:start|restart)`/);
 });
