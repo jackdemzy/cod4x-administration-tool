@@ -35,7 +35,7 @@ test('records', () => {
 
 test('store round-trip', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-b3plugins-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const basePath = path.join(root, 'game');
   const executablePath = path.join(root, 'core', 'cod4x18_dedrun.exe');
   await fs.mkdir(path.join(basePath, 'main'), { recursive: true });

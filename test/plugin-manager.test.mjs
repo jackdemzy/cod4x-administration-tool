@@ -30,7 +30,7 @@ test('plugin registry records are validated, unique, platform bound and limited'
 
 test('discovery hashes platform files and flags foreign, invalid, tiny and hardlinked files', async t => {
   const homePath = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-plugins-'));
-  t.after(() => fs.rm(homePath, { recursive: true, force: true }));
+  t.after(() => fs.rm(homePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const directory = path.join(homePath, 'plugins');
   await fs.mkdir(directory);
   const good = pluginBytes('good');

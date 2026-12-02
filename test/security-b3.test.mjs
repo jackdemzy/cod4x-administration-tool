@@ -37,7 +37,7 @@ test('A3-1 and A3-3: choosing Python/B3 and trusting changed plugin code need ad
 const TEMPLATE = '[file]\nlogfile: @conf/chatlog/chat.log\n';
 async function pluginService(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-a32-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const basePath = path.join(root, 'game');
   const executablePath = path.join(root, 'core', 'cod4x18_dedrun.exe');
   for (const dir of [path.join(basePath, 'main'), path.join(basePath, 'zone'), path.dirname(executablePath)]) await fs.mkdir(dir, { recursive: true });
@@ -84,7 +84,7 @@ test('A3-4: read-only roles get the B3 log with masked IPs and GUIDs', async () 
 
 test('A3-5: Python or a B3 folder writable by other users blocks B3', { skip: process.platform !== 'linux' && 'POSIX modes only' }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-a35-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const python = path.join(root, 'py', 'python');
   await fs.mkdir(path.dirname(python));
   await fs.writeFile(python, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
@@ -124,7 +124,7 @@ test('A3-2 (PR #46 review): a stored plugin config with an outside path blocks t
 test('A2-2 (PR #46 review): a B3 start tightens an old home and game log', { skip: process.platform === 'win32' && 'POSIX modes only' }, async t => {
   const { prepareB3Runtime } = await import('../lib/b3-config.mjs');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-a22-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const homePath = path.join(root, 'home');
   await fs.mkdir(path.join(homePath, 'main'), { recursive: true });
   await fs.chmod(homePath, 0o755);
@@ -139,7 +139,7 @@ test('A2-2 (PR #46 review): a B3 start tightens an old home and game log', { ski
 test('A3-5 (PR #46 review): Python import folders writable by others block the probe', { skip: process.platform !== 'linux' && 'POSIX modes only' }, async t => {
   const { assertB3PathsPrivate } = await import('../lib/b3-dependencies.mjs');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-a35py-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const env = path.join(root, 'env'), base = path.join(root, 'base');
   const python = path.join(env, 'bin', 'python');
   await fs.mkdir(path.dirname(python), { recursive: true });

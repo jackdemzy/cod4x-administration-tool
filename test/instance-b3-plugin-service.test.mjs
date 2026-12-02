@@ -13,7 +13,7 @@ const TEMPLATE = '[settings]\nmessage: hi\n';
 
 async function setup(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'b3-plugin-svc-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const basePath = path.join(root, 'game');
   const executablePath = path.join(root, 'core', 'cod4x18_dedrun.exe');
   await fs.mkdir(path.join(basePath, 'main'), { recursive: true });

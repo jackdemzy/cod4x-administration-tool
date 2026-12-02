@@ -8,7 +8,7 @@ import { createRuntimeManager } from '../lib/runtime-manager.mjs';
 
 async function fixture(t, overrides = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-persistence-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const stateFile = path.join(root, 'runtime-state.json');
   const runtime = createRuntimeManager({ path, fs: { ...fs, ...overrides }, crypto, process,
     SERVER_CORE_DEFINITIONS: { windows: { executable: 'cod4x18_dedrun.exe' }, linux: { executable: 'cod4x18_dedrun' } },

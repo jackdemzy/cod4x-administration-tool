@@ -209,7 +209,7 @@ test('alert state of an instance that is gone is dropped after a run of polls wi
 
 test('alert notifier: masked status, 0600 files, push only to eligible users, gone subscriptions dropped', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-alerts-'));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const audit = [], requests = [];
   let pushStatus = 201;
   const fetchImpl = async (url, options) => { requests.push({ url, options }); return new Response(null, { status: new URL(url).hostname === 'discord.com' ? 204 : pushStatus }); };

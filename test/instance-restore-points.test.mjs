@@ -9,7 +9,7 @@ import { collectInstanceParts, restoreInstanceParts, pointBringsCode, PARTS_BY_A
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-irp-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const basePath = path.join(root, 'game'), executablePath = path.join(root, 'core', 'cod4x18_dedrun');
   await fs.mkdir(path.join(basePath, 'main'), { recursive: true });
   await fs.mkdir(path.join(basePath, 'zone'), { recursive: true });

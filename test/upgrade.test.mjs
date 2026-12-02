@@ -20,7 +20,7 @@ const VOLATILE = /^data\/(config\/(audit\/|sessions\.json$|auth-sessions\.json$)
 
 test('a fixed upgrade root never replaces a folder it did not create', async t => {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-upgrade-claim-'));
-  t.after(() => fs.rm(parent, { recursive: true, force: true }));
+  t.after(() => fs.rm(parent, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const root = path.join(parent, 'root');
   await fs.mkdir(root);
   await fs.writeFile(path.join(root, 'keep.txt'), 'user data');

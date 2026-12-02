@@ -66,6 +66,6 @@ test('shared Linux lifecycle verifies native PID, captures output, recovers and 
     // Production guard remains in force even during test cleanup.
     if (recovered?.state.pid) await recovered.stopRuntime();
     if (runtime.state.pid || runtime.busy) await runtime.stopRuntime();
-    await fs.rm(directory, { recursive: true, force: true });
+    await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

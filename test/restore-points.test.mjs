@@ -10,7 +10,7 @@ async function fixture(action, options = {}) {
   let tick = Date.parse('2026-11-12T00:00:00.000Z');
   const store = new RestorePointStore({ root, now: () => new Date(tick += 1000), ...options });
   try { await action(store, root); }
-  finally { await fs.rm(root, { recursive: true, force: true }); }
+  finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 const entries = [
   { part: 'config', name: 'main/server.cfg', bytes: Buffer.from('set sv_hostname "A"\n') },

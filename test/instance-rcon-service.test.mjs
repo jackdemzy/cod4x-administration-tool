@@ -72,6 +72,25 @@ test('connect, command, multi-packet response, history and audit without the pas
   noSecret(auditEvents, 'audit'); noSecret(status, 'rcon status');
 });
 
+test('issue #103: the connection line follows the map (cleared by map, set by status and the player list)', async t => {
+  const { manager, create, setRcon, rconService } = await fixture(t);
+  await create('rcon-m');
+  await setRcon('rcon-m', secret);
+  await manager.launch('rcon-m');
+  assert.equal((await rconService.connect('rcon-m', 'admin')).server.mapname, 'mp_backlot');
+  await rconService.execute('rcon-m', 'map mp_crash', 'admin');
+  // Not the old map any more; unknown until something names the new one.
+  assert.equal(rconService.status('rcon-m').server.mapname, null);
+  assert.equal(rconService.status('rcon-m').server.hostname, 'RCON rcon-m');
+  await rconService.execute('rcon-m', 'status', 'admin');
+  assert.equal(rconService.status('rcon-m').server.mapname, 'mp_crash');
+  await rconService.execute('rcon-m', 'map_rotate', 'admin');
+  assert.equal(rconService.status('rcon-m').server.mapname, null);
+  const online = await rconService.online('rcon-m');
+  assert.equal(rconService.status('rcon-m').server.mapname, online.map);
+  assert.ok(online.map);
+});
+
 test('blocked commands never touch the vault or the network and audit only the command name', async t => {
   const { manager, children, create, setRcon, rconService, auditEvents, credentialService } = await fixture(t);
   await create('rcon-a');

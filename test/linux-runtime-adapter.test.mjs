@@ -53,7 +53,7 @@ test('native Linux executable validation rejects missing bit, symlink and setuid
     await assert.rejects(adapter.validateExecutable(link), { code: 'RUNTIME_EXECUTABLE_BLOCKED' });
     await fs.chmod(file, 0o4700);
     await assert.rejects(adapter.validateExecutable(file), { code: 'RUNTIME_EXECUTABLE_BLOCKED' });
-  } finally { await fs.rm(directory, { recursive: true, force: true }); }
+  } finally { await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 test('native Linux output is run-owned, bounded even for invalid UTF8, and rejects aliases', { skip: process.platform !== 'linux' }, async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-output-'));
@@ -72,7 +72,7 @@ test('native Linux output is run-owned, bounded even for invalid UTF8, and rejec
     const stdout = path.join(home, 'logs', `runtime-${runId}-stdout.log`);
     await fs.link(stdout, path.join(home, 'foreign-alias'));
     await assert.rejects(adapter.readOutput(home, runId, 16), /exclusively owned/);
-  } finally { await fs.rm(home, { recursive: true, force: true }); }
+  } finally { await fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 // Block 18: the adapter also serves remote servers whose paths are POSIX while this program may run on Windows.

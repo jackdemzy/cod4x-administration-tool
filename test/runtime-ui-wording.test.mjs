@@ -19,3 +19,17 @@ test('instance note scopes local starts without stale or global gate claims', ()
   assert.doesNotMatch(source, /Noch kein bestätigtes natives Zwei-Server-Gate|Native two-server gate is not yet confirmed/);
   assert.match(source, /Local starts bind to 127\.0\.0\.1; passing isolated tests does not constitute a full release approval/);
 });
+
+test('issue #102: Start and Restart ask first when the vault is locked; any doubt lets the start go ahead', () => {
+  const helper = source.slice(source.indexOf('async function lockedVaultConfirmed'), source.indexOf('async function launch('));
+  assert.match(helper, /apiFetch\(apiUrl\("\/api\/credentials\/vault"\)\)/);
+  assert.match(helper, /if\(!r\.ok\)return true;/);
+  assert.match(helper, /if\(!vault\?\.initialized\|\|!vault\.locked\)return true;/);
+  assert.match(helper, /window\.confirm\(/);
+  assert.match(helper, /catch\{return true\}/);
+  assert.match(helper, /The vault is locked\. A stored RCON password and master token will not be passed to this run/);
+  assert.match(helper, /Der Tresor ist gesperrt\./);
+  assert.match(source, /onClick=\{\(\)=>launch\(instance\.id,"start"\)\}>Start<\/button>/);
+  assert.match(source, /onClick=\{\(\)=>launch\(instance\.id,"restart"\)\}>Restart<\/button>/);
+  assert.doesNotMatch(source, /request\(`\/api\/instances\/\$\{instance\.id\}\/(?:start|restart)`/);
+});

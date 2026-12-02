@@ -20,7 +20,7 @@ function remoteInstances() {
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-subjects-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const instances = remoteInstances();
   const shadow = createShadowStore({ instances, dataRoot: root });
   const resolveRemote = remoteSubjectResolver(shadow);

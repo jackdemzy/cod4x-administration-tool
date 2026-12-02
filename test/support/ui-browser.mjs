@@ -64,7 +64,7 @@ export async function startBackend() {
   const url = `http://127.0.0.1:${port}`;
   const stop = async () => {
     if (child.exitCode === null) { child.kill('SIGTERM'); await closed; }
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   };
   for (let attempt = 0; attempt < 300; attempt++) {
     if (child.exitCode !== null) break;

@@ -10,7 +10,7 @@ import { RestorePointStore } from '../lib/restore-points.mjs';
 // Real store, config engine, plugin code and restore points; the runtime is a stopped stand-in.
 async function fixture(t, { busy = false } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-sir-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const basePath = path.join(root, 'game'), executablePath = path.join(root, 'core', 'cod4x18_dedrun');
   await fs.mkdir(path.join(basePath, 'main'), { recursive: true });
   await fs.mkdir(path.join(basePath, 'zone'), { recursive: true });

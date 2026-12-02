@@ -11,7 +11,7 @@ import { createFakeB3Processes } from './support/fake-b3-process.mjs';
 // run is scripts/verify-4.18.10-b3-native.mjs (Linux/WSL).
 async function fixture(t, options = {}) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-b3-runtime-'));
-  t.after(() => fs.rm(home, { recursive: true, force: true }));
+  t.after(() => fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const fake = createFakeB3Processes();
   const paths = b3Paths({ homePath: home });
   await fs.mkdir(paths.directory, { recursive: true });
@@ -125,7 +125,7 @@ test('regression: health only judges the current run section of the appended b3.
 
 test('minimal B3 config: cod4x parser, SQLite, instance game log, no autodoc, no credentials; game log never truncated', async t => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-b3-config-'));
-  t.after(() => fs.rm(home, { recursive: true, force: true }));
+  t.after(() => fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const instance = { id: 'cfg', homePath: home, port: 28965 };
   assert.throws(() => gameLogPath(instance, '../escape.log'), { code: 'B3_GAME_LOG_NOT_CONFIGURED' });
   assert.throws(() => gameLogPath(instance, undefined), { code: 'B3_GAME_LOG_NOT_CONFIGURED' });
@@ -142,7 +142,7 @@ test('minimal B3 config: cod4x parser, SQLite, instance game log, no autodoc, no
 
 test('b3.xml uses the MySQL DSN when given, SQLite otherwise; the header says when it holds credentials', async t => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-b3-config-mysql-'));
-  t.after(() => fs.rm(home, { recursive: true, force: true }));
+  t.after(() => fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const instance = { id: 'cfg', homePath: home, port: 28965 };
   const dsn = 'mysql://b3:Pa&ss<1>@127.0.0.1:3306/b3';
   const mysql = await fs.readFile((await prepareB3Runtime(instance, 'logs/games_mp.log', { databaseDsn: dsn })).config, 'utf8');

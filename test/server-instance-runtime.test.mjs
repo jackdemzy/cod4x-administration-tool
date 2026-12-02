@@ -18,7 +18,7 @@ async function fixture(t) {
   let manager;
   t.after(async () => {
     if(manager)for(const pending of manager.runtimes.values())await (await pending).persistRuntimeState();
-    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
   const basePath = path.join(root, 'game');
   const executablePath = path.join(root, 'core', 'cod4x18_dedrun.exe');

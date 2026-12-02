@@ -12,7 +12,7 @@ async function withFixture(run) {
     await run(root);
   } finally {
     await fs.chmod(root, 0o700).catch(() => {});
-    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 

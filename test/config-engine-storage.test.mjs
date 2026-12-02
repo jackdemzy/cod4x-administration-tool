@@ -11,7 +11,7 @@ async function fixture(action) {
   await fs.mkdir(path.dirname(instance.configPath));
   await fs.writeFile(instance.configPath, 'set sv_hostname "Original"\nset net_port "49232"\nset g_log "logs/games_mp.log"\n', { mode: 0o600 });
   try { await action(instance, new ConfigEngineStorage()); }
-  finally { await fs.rm(homePath, { recursive: true, force: true }); }
+  finally { await fs.rm(homePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 test('backup listing persists across engine recreation and marks corrupt records without exposing content', () => fixture(async (instance, engine) => {
   assert.deepEqual(await engine.listBackups(instance), []);

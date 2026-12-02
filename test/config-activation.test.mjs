@@ -9,7 +9,7 @@ const sha = character => character.repeat(64);
 async function fixture(action) {
   const homePath = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-activation-'));
   try { await action({ id: 'activation-test', homePath }); }
-  finally { await fs.rm(homePath, { recursive: true, force: true }); }
+  finally { await fs.rm(homePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 
 test('activation record roundtrips and distinguishes active, restart-required, unknown and stopped runs', () => fixture(async instance => {

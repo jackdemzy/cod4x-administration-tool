@@ -15,7 +15,7 @@ const input = overrides => ({
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-instances-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const hostFile = path.join(root, 'hosts.json'), file = path.join(root, 'config', 'remote-instances.json');
   let instances;
   const hosts = new RemoteHostStore({ file: hostFile, inUse: id => instances.hasInstancesFor(id) });

@@ -14,7 +14,7 @@ const rejects = (promise, code) => assert.rejects(promise, error => error.code =
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-state-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return { root, store: new RemoteStateStore({ root }), file: id => path.join(root, id, 'runtime-state.json') };
 }
 

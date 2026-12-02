@@ -18,7 +18,7 @@ async function setup(t, { runtime = { status: 'RUNNING', pid: 4242, runId: 'run-
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-rcon-service-'));
   const loopback = await createLoopbackServer();
   const fake = await startFakeCod4xServer({ password: PASSWORD, hostname: 'Remote Service' });
-  t.after(async () => { fake.close(); await loopback.cleanup(); await fs.rm(root, { recursive: true, force: true }); });
+  t.after(async () => { fake.close(); await loopback.cleanup(); await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const records = new Map([['srv-1', { id: 'srv-1', hostId: 'lab-1', port: fake.port, createdAt: '2026-11-08T10:00:00.000Z' }]]);
   const instances = { get: id => { const value = records.get(id); if (!value) throw Object.assign(new Error('x'), { code: 'REMOTE_INSTANCE_NOT_FOUND' }); return { ...value }; }, list: () => [...records.values()] };
   const shadow = createShadowStore({ instances, dataRoot: root });

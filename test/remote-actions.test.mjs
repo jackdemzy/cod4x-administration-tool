@@ -64,7 +64,7 @@ async function gateway(t, { proxy = false, allowed = true, userThrottle, writeLi
   const calls = [], audits = [];
   const matrix = { operator: ['monitor.read', 'server.manage'], viewer: ['monitor.read'] };
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-actions-'));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const policy = { proxy };
   const app = createRemoteGateway({
     login: async ({ username, password }) => password === 'correct-horse-battery' ? users[username] || null : null,

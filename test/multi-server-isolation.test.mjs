@@ -10,7 +10,7 @@ const SETTINGS = { host: '127.0.0.1', port: 3306, database: 'b3', username: 'b3'
 
 async function databaseFixture(t, ids = ['server-a', 'server-b']) {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-multi-db-')));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const instances = new Map(ids.map(id => [id, { id, homePath: path.join(root, id) }]));
   for (const { homePath } of instances.values()) await fs.mkdir(homePath, { recursive: true });
   const store = {
@@ -119,7 +119,7 @@ test('B3 database: a known match wins over an unreadable sibling', async t => {
 
 test('B3 database: the target cannot change while B3 runs on MySQL (issue #29); unchanged re-save and SQLite stay allowed', async t => {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-multi-db-run-')));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const instance = { id: 'server-a', homePath: path.join(root, 'server-a') };
   await fs.mkdir(instance.homePath, { recursive: true });
   let running = false;
@@ -160,7 +160,7 @@ import { InstanceCredentialService } from '../lib/instance-credential-service.mj
 const passphrase = 'Disposable multi-server passphrase!';
 async function vaultFixture(t, ids = ['server-a', 'server-b', 'server-c']) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-multi-vault-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const births = new Map(ids.map((id, index) => [id, `2026-10-04T10:00:0${index}.000Z`]));
   const resolveInstance = id => {
     if (!births.has(id)) throw Object.assign(new Error('Missing test instance'), { code: 'INSTANCE_NOT_FOUND' });
@@ -362,7 +362,7 @@ test('B3 assignment: each instance gets its own b3.xml (own port, home, database
 // ---- Block 17 review: runtime credential scopes take turns inside the vault ----
 async function scopeFixture(t, options = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-multi-scope-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const resolveInstance = id => ({ id, homePath: path.join(root, 'servers', id), createdAt: '2026-10-04T10:00:00.000Z' });
   const service = new InstanceCredentialService({ dataRoot: root, resolveInstance, ...options });
   await service.initialize(passphrase); await service.unlock(passphrase);

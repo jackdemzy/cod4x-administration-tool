@@ -31,7 +31,7 @@ test('A2-2: starting an instance tightens an existing home created before 4.18.2
 
 test('A2-2: B3 creates the game log readable only by the CONTROL user', { skip: !posix && 'POSIX modes only' }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-a22-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   await prepareB3Runtime({ id: 'b3p', port: 28960, homePath: root }, 'games_mp.log', { rconPassword: 'Rcon-Pass-1' });
   const logs = (await fs.readdir(root, { recursive: true })).filter(name => name.endsWith('games_mp.log'));
   assert.equal(logs.length, 1);

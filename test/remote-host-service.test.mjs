@@ -18,7 +18,7 @@ const rejects = (promise, code) => assert.rejects(promise, error => error.code =
 // Real host store and real vault; the SSH layer is replaced by recording fakes.
 async function fixture(t, { probeOutput = 'Linux x86_64\n1000\n1000\n', withKey = true, openError = null, probed = { sha256Hex: PINNED, sha256Base64: 'x' } } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-host-service-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const store = new RemoteHostStore({ file: path.join(root, 'hosts.json') });
   await store.load();
   await store.create({ id: 'lab-1', label: 'Lab', host: 'lab.example.org', port: 22, username: 'cod4x' });

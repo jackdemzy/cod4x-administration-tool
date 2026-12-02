@@ -22,7 +22,7 @@ test('C1: a typed !auth password is redacted from B3 log, output and RCON views'
 
 test('C1: the console log view redacts a typed !auth password', async t => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-auth-console-'));
-  t.after(() => fs.rm(home, { recursive: true, force: true }));
+  t.after(() => fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   await fs.mkdir(path.join(home, 'main'));
   await fs.writeFile(path.join(home, 'main', 'qconsole.log'), 'say: Admin^7: !auth hunter22\nnormal line\n');
   const view = await readInstanceConsoleLog(home);

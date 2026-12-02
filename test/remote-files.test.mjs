@@ -15,7 +15,7 @@ const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 async function fixture(t, { chunkBytes = 64 * 1024 } = {}) {
   const loopback = await createLoopbackServer();
   const local = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-files-local-'));
-  t.after(async () => { await loopback.cleanup(); await fs.rm(local, { recursive: true, force: true }); });
+  t.after(async () => { await loopback.cleanup(); await fs.rm(local, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const sftp = await loopback.session.sftp();
   const filesystem = createRemoteFilesystem({ session: loopback.session, sftp, uid: process.getuid(), gid: process.getgid() });
   return { loopback, local, sftp, files: createRemoteFiles({ sftp, filesystem, chunkBytes }) };

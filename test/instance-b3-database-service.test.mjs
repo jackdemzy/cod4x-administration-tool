@@ -75,7 +75,7 @@ async function fixture(script, action, { running = false, locked = false, passwo
   const rawSave = service.save.bind(service);
   service.save = async (id, input) => { const result = await rawSave(id, input); await service.invalidate(id); return result; };
   try { await action({ service, calls, events, instance, root, vault, rawSave }); }
-  finally { await fs.rm(root, { recursive: true, force: true }); }
+  finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 const file = instance => path.join(instance.homePath, 'b3', 'database.json');
 const noSecret = (...values) => { for (const value of values) assert.ok(!JSON.stringify(value ?? null).includes(PASSWORD), 'password leaked'); };
@@ -262,7 +262,7 @@ test('verifyBackup checks hash, header and every table marker', async () => {
     await assert.rejects(verifyBackup(target, { sha256, tables: { clients: 2 } }), { code: 'BACKUP_FAILED' });
     await assert.rejects(verifyBackup(target, { sha256: 'a'.repeat(64), tables: { clients: 2, data: 0 } }), { code: 'BACKUP_FAILED' });
     await assert.rejects(verifyBackup(path.join(dir, 'missing.sql'), { sha256, tables: {} }), { code: 'BACKUP_FAILED' });
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('each helper call runs in its own short vault scope', async () => {

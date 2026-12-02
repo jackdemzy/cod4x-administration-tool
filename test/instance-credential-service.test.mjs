@@ -107,7 +107,7 @@ async function fixture(action) {
     return { id, homePath: path.join(root, 'servers', id), createdAt: births.get(id) };
   };
   try { await action(new InstanceCredentialService({ dataRoot: root, resolveInstance }), root, resolveInstance, births); }
-  finally { await fs.rm(root, { recursive: true, force: true }); }
+  finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 
 test('credential service isolates instances and returns only metadata, survives encrypted restart and removal', () => fixture(async (service, root, resolveInstance) => {
@@ -255,5 +255,5 @@ test('the onLock hook runs on every lock', async () => {
     service.lock();
     assert.equal(locks, before + 1);
     assert.throws(() => new InstanceCredentialService({ dataRoot: root, resolveInstance: () => {}, onLock: 'x' }), { code: 'CREDENTIAL_INVALID' });
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });

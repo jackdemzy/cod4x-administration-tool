@@ -8,7 +8,7 @@ import { redactB3Config, redactB3PluginAuth } from '../lib/b3-manager.mjs';
 
 async function home(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-b3-config-integration-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return { id: 'b3i', port: 28960, homePath: root };
 }
 const mode = async file => (await fs.stat(file)).mode & 0o777;

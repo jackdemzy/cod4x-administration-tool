@@ -103,6 +103,7 @@
     "@electron/universal": {
       "minimatch": "^11.0.8"
     },
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "tar": "$tar"
   }
 }
