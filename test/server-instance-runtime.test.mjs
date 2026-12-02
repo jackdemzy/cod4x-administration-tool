@@ -349,3 +349,15 @@ test('a refused start takes the client port guard again', async t => {
   assert.deepEqual(calls.at(-1), ['sync', 'public-01', true]);
   await manager.stop('public-01');
 });
+
+// PR #107 review: after a backend restart load() restores the guard before the first request.
+test('load restores the client port guard of a running server', async t => {
+  const calls = [];
+  const portGuard = { sync: async (id, value) => { calls.push([id, value.running]); }, release: async () => {}, state: () => 'HELD' };
+  const { manager } = await fixture(t, { portGuard });
+  await manager.launch('public-01');
+  calls.splice(0);
+  await manager.load();
+  assert.deepEqual(calls, [['public-01', true], ['public-02', false]]);
+  await manager.stop('public-01');
+});
