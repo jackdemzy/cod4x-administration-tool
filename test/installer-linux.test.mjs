@@ -30,7 +30,7 @@ test('Linux AppImage: install, first run, core discovery, server start', { skip,
 
   // Installation: an AppImage is installed by copying it and making it executable.
   const install = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-appimage-')));
-  t.after(() => fs.rm(install, { recursive: true, force: true }));
+  t.after(() => fs.rm(install, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const image = path.join(install, files[0]);
   await fs.copyFile(path.join(releaseDir, files[0]), image);
   await fs.chmod(image, 0o755);

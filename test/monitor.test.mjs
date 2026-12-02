@@ -8,7 +8,7 @@ import { MonitorStore, monitorRange } from '../lib/monitor-store.mjs';
 import { MonitorCollector } from '../lib/monitor-collector.mjs';
 import { MonitorHost } from '../lib/monitor-host.mjs';
 
-const tempDir = async t => { const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-monitor-')); t.after(() => fs.rm(dir, { recursive: true, force: true })); return dir; };
+const tempDir = async t => { const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-monitor-')); t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })); return dir; };
 const clock = start => { let now = start; return { now: () => now, advance: ms => { now += ms; } }; };
 
 test('diagnose prefers an ERROR: line and recognises a clean shutdown', () => {

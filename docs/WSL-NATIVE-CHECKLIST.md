@@ -51,12 +51,12 @@ node scripts/verify-4.18.22-multi-server-native.mjs
 
 | ☐ | Erwartete Zeilen | Ergebnis |
 |---|---|---|
-| ☐ | `PASS all three cores answer on their own port` | |
-| ☐ | für `multi-1`, `multi-2`, `multi-3`: eigenes Passwort geht, fremde Passwörter werden abgelehnt, Prozess zeigt nur eigenes Home und eigenen Port | |
-| ☐ | `PASS three different processes` | |
-| ☐ | `PASS stopping multi-2 leaves multi-1 and multi-3 serving` | |
-| ☐ | `PASS multi-2 restarts on the same port while the siblings keep running` | |
-| ☐ | letzte Zeile: `4.18.22 native multi-server check PASS` | |
+| ☑ | `PASS all three cores answer on their own port` | |
+| ☑ | für `multi-1`, `multi-2`, `multi-3`: eigenes Passwort geht, fremde Passwörter werden abgelehnt, Prozess zeigt nur eigenes Home und eigenen Port | |
+| ☑ | `PASS three different processes` | |
+| ☑ | `PASS stopping multi-2 leaves multi-1 and multi-3 serving` | |
+| ☑ | `PASS multi-2 restarts on the same port while the siblings keep running` | |
+| ☑ | letzte Zeile: `4.18.22 native multi-server check PASS` | 2026-12-01, Phase J (WSL, main c275d7a): 19/19 PASS, alle Zeilen oben |
 
 Wenn du nur `SKIP native multi-server check: core or base game not found` siehst, stimmen `COD4X_CORE` / `COD4X_BASEGAME` nicht.
 Bedeutung eines Fehlschlags: Zwei Instanzen beeinflussen sich (Port, Home, RCON-Passwort) oder der Core startet nicht parallel. Das wäre ein echter Fehler von Block 17, den der Fake-Core nicht zeigen konnte.
@@ -103,24 +103,24 @@ node scripts/verify-4.18.23-remote-linux-native.mjs
 
 | ☐ | Erwartete PASS-Zeile | Ergebnis |
 |---|---|---|
-| ☐ | `an unpinned host is refused before any login` | |
-| ☐ | `the host key can be read without logging in` (mit `SHA256:...`) | |
-| ☐ | `trusting a different value pins nothing` | |
-| ☐ | `the confirmed host key is pinned` | |
-| ☐ | `the login works and the user is not root` | |
-| ☐ | Absichtliche Fehler: `a wrong core file name is refused`, `a wrong core hash is refused`, `a base game without main is refused`, `a base game without zone is refused`, `nothing was registered by the failed installs` | |
-| ☐ | `Install creates the instance` | |
-| ☐ | `a second instance on the same port of that host is refused` | |
-| ☐ | `Start: the core runs under its own identity` | |
-| ☐ | `Health: process ALIVE and getinfo answered on the server` | |
-| ☐ | `Logs: output of this run` | |
-| ☐ | `Stop: the process is gone` und `Restart: running again with a new run` | |
-| ☐ | `Config: the change is written` und `Restore: the original config is back, byte for byte` | |
-| ☐ | Seit 4.18.24 (RCON über SSH, auf dem Server muss `python3` installiert sein: `sudo apt install -y python3`): `RCON password provisioned for this run` | |
-| ☐ | `RCON over SSH: serverinfo answers with this server's hostname` und `RCON over SSH: a wrong password is refused` | |
-| ☐ | `the private password file is gone after the start` und `the password is not in the core's command line on the server` | |
-| ☐ | `a changed host key stops before login` | |
-| ☐ | **Letzte Zeile: `Remote Linux Install -> Start -> Stop -> Logs PASS`** | |
+| ☑ | `an unpinned host is refused before any login` | |
+| ☑ | `the host key can be read without logging in` (mit `SHA256:...`) | |
+| ☑ | `trusting a different value pins nothing` | |
+| ☑ | `the confirmed host key is pinned` | |
+| ☑ | `the login works and the user is not root` | |
+| ☑ | Absichtliche Fehler: `a wrong core file name is refused`, `a wrong core hash is refused`, `a base game without main is refused`, `a base game without zone is refused`, `nothing was registered by the failed installs` | |
+| ☑ | `Install creates the instance` | |
+| ☑ | `a second instance on the same port of that host is refused` | |
+| ☑ | `Start: the core runs under its own identity` | |
+| ☑ | `Health: process ALIVE and getinfo answered on the server` | |
+| ☑ | `Logs: output of this run` | |
+| ☑ | `Stop: the process is gone` und `Restart: running again with a new run` | |
+| ☑ | `Config: the change is written` und `Restore: the original config is back, byte for byte` | |
+| ☑ | Seit 4.18.24 (RCON über SSH, auf dem Server muss `python3` installiert sein: `sudo apt install -y python3`): `RCON password provisioned for this run` | |
+| ☑ | `RCON over SSH: serverinfo answers with this server's hostname` und `RCON over SSH: a wrong password is refused` | |
+| ☑ | `the private password file is gone after the start` und `the password is not in the core's command line on the server` | |
+| ☑ | `a changed host key stops before login` | |
+| ☑ | **Letzte Zeile: `Remote Linux Install -> Start -> Stop -> Logs PASS`** | 2026-12-02, Phase J (WSL über SSH, main e5f170f): 25/25 PASS, alle Zeilen oben |
 
 Danach liegt das Testverzeichnis unter `$REMOTE_TEST_ROOT/run-<id>` (wird nicht automatisch gelöscht); prüfe, dass kein `cod4x18_dedrun`-Prozess übrig ist: `pgrep -a cod4x18_dedrun`.
 
@@ -202,8 +202,8 @@ Von Hand in der App (Remote Linux): beim Host „Docker-Status“ öffnen, bei d
 
 | ☐ | Punkt | So prüfen | Ergebnis |
 |---|---|---|---|
-| ☐ | Startdatei statt Startargumente (A2-1) | Lokale Instanz mit RCON-Passwort und Master-Token starten (Windows und WSL, echter Core). Konsole zeigt `execing launch-<id>.cfg`, RCON funktioniert, der Master nimmt den Token an, in `main/` liegt danach keine `launch-*.cfg`. Unter Linux zeigt `tr '\0' ' ' < /proc/<pid>/cmdline` keines der beiden Geheimnisse. | |
-| ☐ | Desktop-App (A5-1, A6-1) | Windows-App auf frischem Datenordner starten: Admin anlegen, einloggen, RCON-Konsole öffnen, Config speichern (alles muss gehen). Im Update-Manager „GitHub Release ↗“ klicken: öffnet sich im System-Browser, nicht in einem CONTROL-Fenster. Der otpauth-Link verlässt die App nicht. | |
+| ◐ | Startdatei statt Startargumente (A2-1) | Lokale Instanz mit RCON-Passwort und Master-Token starten (Windows und WSL, echter Core). Konsole zeigt `execing launch-<id>.cfg`, RCON funktioniert, der Master nimmt den Token an, in `main/` liegt danach keine `launch-*.cfg`. Unter Linux zeigt `tr '\0' ' ' < /proc/<pid>/cmdline` keines der beiden Geheimnisse. | 2026-12-01/02, Phase J: Windows-Core: `execing launch-<id>.cfg` in qconsole.log, RCON Connected („Password passed at start“); WSL über native E2E PASS. Master-Token mit echtem Master und `/proc/<pid>/cmdline` nicht einzeln geprüft. |
+| ☑ | Desktop-App (A5-1, A6-1) | Windows-App auf frischem Datenordner starten: Admin anlegen, einloggen, RCON-Konsole öffnen, Config speichern (alles muss gehen). Im Update-Manager „GitHub Release ↗“ klicken: öffnet sich im System-Browser, nicht in einem CONTROL-Fenster. Der otpauth-Link verlässt die App nicht. | 2026-12-01/02, Phase J: PASS (frischer Datenordner, Admin test03, Login, RCON-Konsole, Config speichern/anwenden; beide GitHub-Links öffnen im System-Browser). App lief mit Admin-Rechten (Windows dort immer erhöht). otpauth-Link nicht geprüft. |
 | ☐ | Ordnerrechte Python/B3 unter Windows (A3-5) | `icacls <Python-Ordner>` und `icacls <B3-Ordner>`: Schreibrecht nur für Administratoren, SYSTEM und den CONTROL-Benutzer (nicht „Authentifizierte Benutzer“). | |
 | ☐ | Operator ohne Code-Rechte (A1-1, A3-1) | Als Operator einloggen: Core wählen/übernehmen, Plugin installieren und B3-Python setzen werden abgelehnt; Start, Stopp und Konfiguration gehen. | |
 
@@ -231,13 +231,22 @@ node scripts/verify-4.18.28-e2e-native.mjs
 
 | ☐ | Erwartete Zeilen | Ergebnis |
 |---|---|---|
-| ☐ | `PASS Install: adopt the real core`, `PASS Detect Core + BaseGame`, `PASS Create Server + Config (three instances)` | |
-| ☐ | `PASS Start`, `PASS Map: rcon map mp_crash` (echter Mapwechsel), `PASS RCON: status` | |
-| ☐ | `PASS Master List` und `PASS B3` mit einer `INFO`-Zeile (benannter Zustand, kein 5xx) | |
-| ☐ | `PASS Multi-Server: three real cores on consecutive ports, own passwords only` | |
-| ☐ | `PASS Stop + Restart`, `PASS Server crash`, `PASS Backend restart`; letzte Zeile `4.18.28 native E2E PASS` | |
-| ☐ | **Client Join (manuell):** Instanz mit Netz „öffentlich“ starten, mit echtem CoD4-Client (iw3mp) verbinden; der Spieler erscheint in CONTROL unter „Online“ und lässt sich kicken. | |
-| ☐ | **Windows (manuell):** derselbe Ablauf in der Desktop-App unter Windows 11: Core übernehmen, Server anlegen, starten, Map wechseln, RCON `status`, stoppen, neu starten; danach ein Fehlerfall (z. B. `main/*.iwd` umbenennen → Start mit `BASEGAME_INVALID` abgelehnt, App läuft weiter). | |
+| ☑ | `PASS Install: adopt the real core`, `PASS Detect Core + BaseGame`, `PASS Create Server + Config (three instances)` | 2026-12-01/02, Phase J: PASS (WSL, main ffe872c) |
+| ☑ | `PASS Start`, `PASS Map: rcon map mp_crash` (echter Mapwechsel), `PASS RCON: status` | 2026-12-01/02, Phase J: PASS |
+| ☑ | `PASS Master List` und `PASS B3` mit einer `INFO`-Zeile (benannter Zustand, kein 5xx) | 2026-12-01/02, Phase J: PASS |
+| ☑ | `PASS Multi-Server: three real cores on consecutive ports, own passwords only` | 2026-12-01/02, Phase J: PASS |
+| ☑ | `PASS Stop + Restart`, `PASS Server crash`, `PASS Backend restart`; letzte Zeile `4.18.28 native E2E PASS` | 2026-12-01/02, Phase J: PASS, letzte Zeile `4.18.28 native E2E PASS` |
+| ☐ | **Client Join (manuell):** Instanz mit Netz „öffentlich“ starten, mit echtem CoD4-Client (iw3mp) verbinden; der Spieler erscheint in CONTROL unter „Online“ und lässt sich kicken. | 2026-12-01/02, Phase J: OFFEN. `/connect 127.0.0.1:28960` vom selben PC: „Server connection timed out“, obwohl RCON über dieselbe Adresse geht. Client: CoD4x 21.5 „FPSChallenge hotfix“ (Fremd-Build); Server `build 1154 May 1 2022`. Pausiert; nächster Schritt: Client- und Serverkonsole beim Connect, dann offizieller CoD4x-Client. |
+| ◐ | **Windows (manuell):** derselbe Ablauf in der Desktop-App unter Windows 11: Core übernehmen, Server anlegen, starten, Map wechseln, RCON `status`, stoppen, neu starten; danach ein Fehlerfall (z. B. `main/*.iwd` umbenennen → Start mit `BASEGAME_INVALID` abgelehnt, App läuft weiter). | 2026-12-01/02, Phase J: Core übernehmen (VERIFIED), Server anlegen, starten, `map mp_crash`, RCON `status`, Restart: PASS. Fehlerfall `BASEGAME_INVALID` nicht geprüft. Funde #102 (Start mit gesperrtem Tresor warnte nicht) und #103 (Map in der Verbindungszeile veraltet) sind behoben. |
+
+**Client-Join eingrenzen** (offen seit Phase J, Server läuft, RCON geht):
+
+```powershell
+node scripts\probe-cod4x-join.mjs --host 127.0.0.1 --port 28960
+```
+1. Stellt die Fragen, die ein Spiel-Client beim Join zuerst stellt (`getinfo`, `getstatus`, `getchallenge`), ohne Passwort. Drei `PASS`: Der Server beantwortet den Handshake, der Timeout liegt beim Client oder einem späteren Schritt.
+2. Danach die Instanz unter „Master server / token“ auf öffentlich stellen, Restart (`status` zeigt dann `0.0.0.0`) und erneut `/connect 127.0.0.1:28960`. Verdacht: Mit `net_ip 127.0.0.1` erreicht der Server auch nach außen nichts (CoD4x-Authentifizierung, Master); hilft der Wechsel, ist das die Ursache.
+3. Hilft beides nicht: Spielkonsole nach `/connect` und Serverkonsole (ohne Filter) zurückschicken, dann mit einem offiziellen CoD4x-Client statt des 21.5-„FPSChallenge hotfix“ testen.
 
 Bedeutung eines Fehlschlags: Der CI-Lauf nutzt einen Test-Core. Was nur hier rot wird, liegt am echten Core (Startzeit, Ausgaben, Mapwechsel, Prozessverhalten) und ist genau der Fund, den dieser Abschnitt liefern soll.
 
@@ -250,18 +259,20 @@ und geprüft (Workflow „Release“); hier geht es um das, was nur ein echter W
 
 ```powershell
 .\build.cmd
+node scripts\release-verify.mjs --platform win --dir dist-installer
 node scripts\release-verify.mjs --check dist-installer
 ```
+`--check` prüft nur die SHA-256-Summen; Inhalt (asar, CSP, Fuses, SBOM, Größenbudget) prüft der Lauf mit `--platform win`.
 
 | ☐ | Schritt | Erwartet | Ergebnis |
 |---|---|---|---|
-| ☐ | `build.cmd` | `BUILD ERFOLGREICH`, in `dist-installer\` liegen Setup, Portable, `SHA256SUMS`, `release-manifest.json` | |
-| ☐ | `release-verify --check` | `PASS SHA-256 of every file` | |
+| ◐ | `build.cmd` | `BUILD ERFOLGREICH`, in `dist-installer\` liegen Setup, Portable, `SHA256SUMS`, `release-manifest.json` | 2026-12-01/02, Phase J: `build.cmd` selbst nicht gelaufen (alte Portable in `dist-installer` war durch die laufende Test-App gesperrt); stattdessen `npm run build` + `electron-builder --win nsis portable` nach `dist-installer-70c9481`, Exit 0 |
+| ☑ | `release-verify --check` | `PASS SHA-256 of every file` | 2026-12-01/02, Phase J: PASS, nach `--platform win --dir dist-installer-70c9481` PASS |
 | ☐ | Setup interaktiv in einen eigenen Ordner installieren | Desktop- und Startmenü-Verknüpfung vorhanden | |
 | ☐ | Unsigniert | SmartScreen „Der Computer wurde durch Windows geschützt“ → „Weitere Informationen“ → „Trotzdem ausführen“ | |
-| ☐ | Erststart | Fenster öffnet, Ersteinrichtung des Admins, Login, Tresor anlegen | |
-| ☐ | Core Discovery | echten `cod4x18_dedrun.exe` wählen/übernehmen, Preflight „verifiziert“, BaseGame gültig | |
-| ☐ | Server Start | Server anlegen, starten, in der Serverliste sichtbar; Client verbindet | |
+| ☑ | Erststart | Fenster öffnet, Ersteinrichtung des Admins, Login, Tresor anlegen | 2026-12-01/02, Phase J: PASS (Portable mit `--user-data-dir`) |
+| ☑ | Core Discovery | echten `cod4x18_dedrun.exe` wählen/übernehmen, Preflight „verifiziert“, BaseGame gültig | 2026-12-01/02, Phase J: PASS (Kopie von `cod4x18_dedrun.exe` übernommen, VERIFIED) |
+| ◐ | Server Start | Server anlegen, starten, in der Serverliste sichtbar; Client verbindet | 2026-12-01/02, Phase J: Server läuft und ist in der Liste; Client-Join offen (siehe 3f) |
 | ☐ | Portable | Portable-EXE aus einem anderen Ordner (z. B. USB) starten; Daten landen im Benutzerprofil, nicht neben der EXE | |
 | ☐ | Deinstallation | Programm, Verknüpfungen und App-Daten (`%APPDATA%\COD4X CONTROL`) sind weg | |
 | ☐ | optional Linux-Desktop | `chmod +x COD4X-CONTROL-*.AppImage`, starten, Erststart; ohne Schlüsselbund ist „Login merken“ bewusst aus | |
@@ -286,8 +297,8 @@ node --test test/upgrade-real-data.test.mjs
 
 | ☐ | Schritt | Erwartet | Ergebnis |
 |---|---|---|---|
-| ☐ | Start auf der Kopie | `initialized: true` (vorhandene Benutzer erkannt, keine neue Einrichtung) | |
-| ☐ | Dateien | keine Datei entfernt, keine verändert außer Audit, Sitzungen, Monitor, Logs; zweiter Start ändert nichts | |
+| ☑ | Start auf der Kopie | `initialized: true` (vorhandene Benutzer erkannt, keine neue Einrichtung) | 2026-12-01/02, Phase J: PASS (Kopie der installierten 4.18.31) |
+| ☑ | Dateien | keine Datei entfernt, keine verändert außer Audit, Sitzungen, Monitor, Logs; zweiter Start ändert nichts | 2026-12-01/02, Phase J: PASS (75 Dateien, keine entfernt oder umgeschrieben, Kopie unverändert) |
 | ☐ | mit Login (optional) | `/api/instances` und Tresorstatus antworten 200 | |
 
 ## 3i. Lasttest (Block 24, 4.18.32)
@@ -298,6 +309,8 @@ node --expose-gc scripts/load-4.18.32.mjs --servers 25 --players 64 --minutes 30
 Grenzen: Heap-Anstieg höchstens 10 MiB/h, p95 einer Runde höchstens 500 ms; Exit 1 bei Überschreitung.
 Unter Windows und in WSL je einmal. In WSL2 kann die Wanduhr springen; das Skript misst seit Phase J monoton.
 
+Ergebnis Phase J: Windows PASS (Heap −0,6 MiB/h, p95 17,6 ms), WSL PASS (Heap +2,8 MiB/h, p95 17,7 ms).
+
 ## 3j. Startzeit und Bundle (Block 24, 4.18.32)
 
 ```bash
@@ -306,12 +319,18 @@ npm run build && node scripts/measure-startup.mjs --runs 5 --out perf/native.jso
 Backend-Start bis `/api/auth/status` 200, erstes Rendern in Chromium, Bundle-Größen (roh und gzip).
 Mit der Cloud-Messung aus Phase G in `docs/PERFORMANCE-4.18.32.md` vergleichen.
 
+Ergebnis Phase J: Backend-Start unter Windows Median 405 ms (5 Läufe). Erstes Rendern nicht gemessen (kein Chromium auf dem PC).
+
 ## 3k. Erkenntnisse aus Phase J (4.18.32)
 
 - Der Linux-Core 21.2 schreibt seine Konsole (auch `execing <datei>`) auf **stderr**; CONTROL liest seit #97 beide Ströme.
 - Die WSL2-Wanduhr springt unter Last um Sekunden; Fristen in CONTROL, Tests und Prüfskripten laufen seit #97/Phase J auf einer monotonen Uhr.
 - SSH-Logins in Ubuntu haben `umask 0002`; ein gruppen-beschreibbares `REMOTE_TEST_ROOT` lehnt CONTROL mit `REMOTE_ROOT_UNSAFE` ab. Die Prüfskripte legen ihre Ordner mit `umask 077` an.
 - Exit-Codes in WSL immer im selben Skript festhalten (`code=$?`), nicht über PowerShell-Quoting.
+- Der Windows-Core schreibt seine Konsole nur in sein eigenes Fenster und `main/qconsole.log`, nicht auf stdout/stderr; CONTROL liest `execing <datei>` seit #101 auch aus `qconsole.log`.
+- Rafikis Windows startet alles mit Admin-Rechten; der Desktop-Lauf lief deshalb erhöht (CONTROL warnt darüber). Ein Lauf ohne Admin-Rechte steht noch aus.
+- Nach einem App-Neustart ist der Tresor gesperrt; ein Start ohne Entsperren läuft ohne RCON-Passwort; CONTROL fragt seit #102 vorher nach.
+- Für Desktop-Tests einen eigenen Datenordner nehmen: Portable-EXE mit `--user-data-dir="$env:TEMP\cod4x-desktop-<name>"`. Testläufe unter Windows können `%TEMP%\cod4x-rcon-*` hinterlassen haben (vor #101); diese Ordner darf man löschen, die Core-Suche listet sie sonst.
 
 ---
 
@@ -327,6 +346,8 @@ Mit der Cloud-Messung aus Phase G in `docs/PERFORMANCE-4.18.32.md` vergleichen.
 ---
 
 ## 5. Danach eintragen
+
+Zeichen in den Tabellen: ☑ erledigt, ◐ teilweise, ☐ offen.
 
 1. `DEVELOPMENT_STATUS.md`: Zeile „Last run“ mit den echten Zahlen aus Abschnitt 1 und den Ergebnissen aus 2 und 3 aktualisieren (nicht „not run“ stehen lassen, wenn es gelaufen ist, und umgekehrt).
 2. `CHANGELOG-4.18.23.md`, Abschnitt „Checks“: den Satz „Not run yet“ beim nativen Remote-Test durch das echte Ergebnis ersetzen.

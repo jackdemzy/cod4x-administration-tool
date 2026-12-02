@@ -13,7 +13,7 @@ const gate = dir => spawnSync(process.execPath, [path.join(ROOT, 'scripts/verify
 
 function copy(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cod4x-gate-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   for (const file of FILES) { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.copyFileSync(path.join(ROOT, file), path.join(dir, file)); }
   return dir;
 }

@@ -14,7 +14,7 @@ test.before(async () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cod4x-lazy-'));
   built = { outDir, indexHtml: await buildDesktopPage(outDir) };
 });
-test.after(() => { if (built) fs.rmSync(built.outDir, { recursive: true, force: true }); });
+test.after(() => { if (built) fs.rmSync(built.outDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 test('phase G: rarely used panels are own chunks, and the start file does not contain them', () => {
   const assets = fs.readdirSync(path.join(built.outDir, 'assets'));

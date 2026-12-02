@@ -11,7 +11,7 @@ const input = overrides => ({ id: 'lab-1', label: 'Lab server', host: 'lab.examp
 
 async function fixture(t, options = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-hosts-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const file = path.join(root, 'config', 'remote-hosts.json');
   const store = new RemoteHostStore({ file, ...options });
   await store.load();

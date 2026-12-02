@@ -29,7 +29,7 @@ test.before(async () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cod4x-a11y-'));
   built = { outDir, indexHtml: await buildDesktopPage(outDir) };
 });
-test.after(() => { if (built) fs.rmSync(built.outDir, { recursive: true, force: true }); });
+test.after(() => { if (built) fs.rmSync(built.outDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 for (const lang of ['en', 'de']) {
   test(`phase H: no serious or critical axe findings on the sign-in page and every page (${lang})`, async t => {
@@ -109,7 +109,7 @@ test('phase H: an inline dialog takes the focus, closes on Escape and gives the 
   if (!browser) return t.skip('no Chromium available (set COD4X_TEST_CHROMIUM)');
   t.after(() => browser.close());
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cod4x-dialog-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   await build({
     stdin: {
       contents: `import { createElement as h, useState } from 'react';

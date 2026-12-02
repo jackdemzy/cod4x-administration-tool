@@ -9,7 +9,7 @@ import { REQUIRED_ENTRIES, asarPolicy, checkSums, cspFindings, desktopCspFinding
 
 // Block 23 (4.18.30): SHA-256 sums, expected artifacts and the app.asar policy.
 const VERIFY = fileURLToPath(new URL('../scripts/release-verify.mjs', import.meta.url));
-const tmp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cod4x-release-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+const tmp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cod4x-release-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })); return dir; };
 const pkgJson = version => JSON.stringify({ version });
 
 test('expected artifacts are matched by version, one file each', () => {

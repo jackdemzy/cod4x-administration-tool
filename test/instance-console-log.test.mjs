@@ -7,7 +7,7 @@ import { readInstanceConsoleLog } from '../lib/instance-console-log.mjs';
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-console-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const home = path.join(root, 'server');
   await fs.mkdir(path.join(home, 'main'), { recursive: true });
   return { root, home, file: path.join(home, 'main', 'qconsole.log') };

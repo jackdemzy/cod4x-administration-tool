@@ -28,7 +28,7 @@ const until = async (predicate, ms = 3000) => { for (const end = performance.now
 
 test('E2E core: answers getinfo, rcon and joins on net_port with the +exec password, and frees the port when stopped', { skip: skip || false, timeout: 30000 }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-e2e-core-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const core = await buildE2eCore(path.join(root, 'core'));
   const home = path.join(root, 'home');
   await fs.mkdir(path.join(home, 'main'), { recursive: true });
@@ -59,7 +59,7 @@ test('E2E core: answers getinfo, rcon and joins on net_port with the +exec passw
 
 test('E2E core: a SIGKILLed core does not leave its responder behind', { skip: skip || false, timeout: 30000 }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-e2e-core-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const core = await buildE2eCore(path.join(root, 'core'));
   const port = await freeUdpPort();
   const child = spawn(core, ['+set', 'fs_homepath', root, '+set', 'net_port', String(port)], { stdio: 'ignore' });

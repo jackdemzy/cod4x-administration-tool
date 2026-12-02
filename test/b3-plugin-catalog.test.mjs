@@ -19,7 +19,7 @@ test('hashes a file module with CRLF normalized', async () => {
     assert.equal(x.kind, 'file');
     assert.match(x.sha256, /^[0-9a-f]{64}$/);
     assert.equal(x.sha256, y.sha256);
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('hashes a package over sorted relative paths and skips .pyc and __pycache__', async () => {
@@ -39,7 +39,7 @@ test('hashes a package over sorted relative paths and skips .pyc and __pycache__
     assert.equal((await hashB3Module(pkg)).sha256, first.sha256);
     await fs.writeFile(path.join(pkg, 'sub', 'm.py'), 'y = 3\n');
     assert.notEqual((await hashB3Module(pkg)).sha256, first.sha256);
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('rejects symlinks and files over 4 MB', async () => {
@@ -64,14 +64,14 @@ test('rejects symlinks and files over 4 MB', async () => {
       await fs.symlink(target, path.join(inner, 'link.py'));
       assert.deepEqual(await hashB3Module(inner), { ok: false, code: 'INVALID' });
     }
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('missing module', async () => {
   const dir = await temporary();
   try {
     assert.deepEqual(await hashB3Module(path.join(dir, 'nope.py')), { ok: false, code: 'MISSING' });
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('catalog shape', () => {

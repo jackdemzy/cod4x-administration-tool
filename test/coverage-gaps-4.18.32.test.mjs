@@ -32,7 +32,7 @@ test('secret redaction: odd inputs, every set form, process info without fields'
 
 test('launch secrets file: missing folder, a failed write is removed and wiped, foreign names ignored, timeout', async t => {
   const dir = tmp();
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   assert.equal(await sweepLaunchFiles(path.join(dir, 'absent')), 0);
   const notDir = path.join(dir, 'file');
   fs.writeFileSync(notDir, 'x');
@@ -131,7 +131,7 @@ test('web push: endpoint, key and padding errors, VAPID checks, network and HTTP
 test('monitor store: relative folder refused, torn lines and foreign files skipped, long ranges from disk, failed write reported', async t => {
   assert.throws(() => new MonitorStore({ directory: 'relative' }), error => error.code === 'MONITOR_STORE_INVALID');
   const dir = tmp();
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const now = Date.UTC(2026, 11, 1, 12);
   const day = t0 => new Date(t0).toISOString().slice(0, 10);
   const older = now - 3 * 86_400_000;

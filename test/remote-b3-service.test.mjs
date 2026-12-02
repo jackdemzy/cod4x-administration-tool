@@ -14,7 +14,7 @@ const SETTINGS = { host: 'db.example.org', port: 3307, database: 'b3', username:
 // The remote B3 database service as installer-server.mjs builds it, next to a local one with the same id.
 async function setup(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-b3-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const records = new Map([['alpha', { id: 'alpha', hostId: 'lab-1', port: 28960, createdAt: '2026-11-08T10:00:00.000Z' }]]);
   const instances = { get: id => ({ ...records.get(id) }), list: () => [...records.values()] };
   const shadow = createShadowStore({ instances, dataRoot: root });

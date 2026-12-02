@@ -335,7 +335,7 @@ async function withPlugins(t, b3Service, environment, store) {
   const { hashB3Module } = await import('../lib/b3-plugin-hash.mjs');
   const os = await import('node:os');
   const b3Path = await fs.mkdtemp(path.join(os.tmpdir(), 'b3-plugin-start-'));
-  t.after(() => fs.rm(b3Path, { recursive: true, force: true }));
+  t.after(() => fs.rm(b3Path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const moduleDir = path.join(b3Path, 'b3', 'plugins', 'welcome');
   await fs.mkdir(moduleDir, { recursive: true });
   await fs.writeFile(path.join(moduleDir, '__init__.py'), 'class WelcomePlugin: pass\n');

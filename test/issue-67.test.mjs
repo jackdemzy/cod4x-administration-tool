@@ -50,7 +50,7 @@ const oldPass = 'Old disposable vault passphrase!';
 const newPass = 'New disposable vault passphrase!';
 async function vaultFixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-rekey-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const vault = new CredentialVaultStorage(root);
   await vault.initialize(Buffer.from('first-secret'), oldPass);
   await vault.unlock(oldPass);
@@ -146,7 +146,7 @@ const TOKEN = '12345678-1234-4234-8234-123456789abc';
 
 async function home(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-logcap-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   await fs.mkdir(path.join(root, 'main', 'logs'), { recursive: true });
   return root;
 }

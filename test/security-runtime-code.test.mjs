@@ -66,7 +66,7 @@ test('A1-2: a manifest next to the core does not make it verified; only the regi
 
 test('A1-2: a Linux core in a folder others can write to is refused', { skip: process.platform !== 'linux' && 'Linux only' }, async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-a12-'));
-  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const exe = path.join(directory, 'cod4x18_dedrun');
   await fs.writeFile(exe, 'core', { mode: 0o700 });
   await fs.chmod(exe, 0o700);
@@ -85,7 +85,7 @@ test('A1-2: a Linux core in a folder others can write to is refused', { skip: pr
 
 test('A1-2 (final review): umask 002 folders pass when the group is the user\'s private group', { skip: process.platform !== 'linux' && 'Linux only' }, async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-a12g-'));
-  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const exe = path.join(directory, 'cod4x18_dedrun');
   await fs.writeFile(exe, 'core');
   await fs.chmod(exe, 0o775);

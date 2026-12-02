@@ -35,7 +35,7 @@ test('readAuditedSql accepts the pinned files and rejects others', async () => {
     assert.equal((await readAuditedSql(root, 'b3/sql/mysql/b3-update-ebc.sql')).sha256, B3_SOURCE.auditedSql['b3/sql/mysql/b3-update-ebc.sql']);
     await rejects(readAuditedSql(root, 'b3/sql/mysql/b3-update-1.9.0.sql'), 'B3_SQL_NOT_ALLOWED');
     await rejects(readAuditedSql(root, '../b3.sql'), 'B3_SQL_NOT_ALLOWED');
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('readAuditedSql rejects a modified file', async () => {
@@ -43,7 +43,7 @@ test('readAuditedSql rejects a modified file', async () => {
   try {
     await fs.appendFile(path.join(sql, 'b3.sql'), ' ');
     await rejects(readAuditedSql(root, 'b3/sql/mysql/b3.sql'), 'B3_SQL_HASH_MISMATCH');
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('readAuditedSql rejects a symlinked or oversized file', async () => {
@@ -57,7 +57,7 @@ test('readAuditedSql rejects a symlinked or oversized file', async () => {
     await fs.rm(target, { force: true });
     await fs.writeFile(target, Buffer.alloc(1024 * 1024 + 1, 0x20));
     await rejects(readAuditedSql(root, 'b3/sql/mysql/b3.sql'), 'B3_SQL_UNSAFE');
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 // --- Task 3: helper runner -------------------------------------------------
@@ -154,7 +154,7 @@ test('Python helper source compiles under python2.7', { skip: process.platform =
     await fs.writeFile(file, DATABASE_HELPER);
     const result = spawnSync(realPython, ['-m', 'py_compile', file], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('reports when the request is written so the caller can end its vault scope', async () => {
@@ -186,7 +186,7 @@ test('C1: backup values use the driver literal API and refuse unsupported driver
     const result = spawnSync(realPython, [file], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trim().split('\n'), ['BACKUP_DRIVER_UNSUPPORTED', "'x'", 'NULL']);
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('C1: the unsupported backup driver code reaches the operator', async () => {
@@ -272,7 +272,7 @@ sys.stdout.write(json.dumps(out))
     assert.match(out.penalties[1][0], /p\.time_expire > %s/);
     assert.deepEqual(out.penalties[1][1], [1000, 10, 0]);
     assert.equal(out.unknown, 'QUERY_INVALID');
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('R2/R6: name-only player search and kicks excluded from active/expired (Python)', { skip: process.platform === 'linux' && spawnSync(realPython, ['-V']).status === 0 ? false : 'Python 2.7 not available' }, async () => {
@@ -303,5 +303,5 @@ sys.stdout.write(json.dumps(out))
     const out = JSON.parse(run.stdout);
     for (const sql of out.byName) { assert.ok(!/guid/i.test(sql.split('FROM')[1]), sql); assert.match(sql, /name LIKE %s/); }
     assert.match(out.active, /p\.type <> 'Kick'/);
-  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  } finally { await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });

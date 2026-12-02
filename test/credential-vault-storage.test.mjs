@@ -66,7 +66,7 @@ test('invalid or corrupt restore and an existing operation lock do not mutate th
 async function fixture(action) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-vault-'));
   try { await action(root, new CredentialVaultStorage(root)); }
-  finally { await fs.rm(root, { recursive: true, force: true }); }
+  finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 
 test('persistent vault remains locked after recreation, never stores passphrase or plaintext', () => fixture(async (root, vault) => {
@@ -157,5 +157,5 @@ test('idle lock: the vault locks itself after the idle time, use restarts the cl
     assert.equal(vault.locked, true);
     assert.ok(locks >= 1);
     assert.throws(() => new CredentialVaultStorage(root, { idleLockMs: -1 }), { code: 'VAULT_FILE_INVALID' });
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });

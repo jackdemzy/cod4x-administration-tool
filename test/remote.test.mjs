@@ -108,7 +108,7 @@ async function gateway(t, overrides = {}) {
   const audits = [];
   const matrix = { admin: ['monitor.read', 'diagnostics.read'], viewer: ['monitor.read', 'diagnostics.read'], monitor: ['monitor.read'] };
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-'));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   await fs.writeFile(path.join(dir, 'remote.html'), '<!doctype html><title>remote</title>');
   const app = createRemoteGateway({
     login: async ({ username, password }) => password === 'correct-horse-battery' ? users[username] || null : null,

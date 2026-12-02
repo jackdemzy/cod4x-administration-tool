@@ -15,7 +15,7 @@ const rejects = (promise, code) => assert.rejects(promise, error => error.code =
 
 async function fixture(t, options = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-vault-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const resolveInstance = id => {
     if (!['server-a', SUBJECT, 'ssh_lab-2'].includes(id)) throw Object.assign(new Error('Missing test subject'), { code: 'INSTANCE_NOT_FOUND' });
     return { id, homePath: path.join(root, 'servers', id), createdAt: '2026-10-04T10:00:00.000Z' };

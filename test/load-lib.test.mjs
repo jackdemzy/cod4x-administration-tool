@@ -38,7 +38,7 @@ test('store bound and handle growth', () => {
 
 test('MonitorStore keeps 24 h per id in memory and prune drops ids that stopped reporting', async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-store-'));
-  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  t.after(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   let clock = Date.UTC(2026, 11, 1);
   const store = new MonitorStore({ directory, now: () => clock });
   await store.load();

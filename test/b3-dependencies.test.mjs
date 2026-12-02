@@ -66,7 +66,7 @@ test('probe parsing, interpreter path validation and isolated execution contract
     assert.ok(!Object.keys(call.options.env).some(key => /^PYTHON/i.test(key)));
     await assert.rejects(probeInterpreter(fake, { execFileAsync: async () => { throw Object.assign(new Error('boom'), { code: 'ENOENT' }); } }), { code: 'B3_PYTHON_PROBE_FAILED' });
     await assert.rejects(probeInterpreter(path.join(root, 'python2.7')), error => ['B3_PYTHON_NOT_FOUND', 'B3_PYTHON_PROBE_FAILED'].includes(error.code));
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 let realPython = null;
@@ -80,7 +80,7 @@ test('a real local interpreter is probed and reported honestly (Python 3 is inco
 
 test('static source inspection checks layout, version, audited hashes (CRLF-safe) and destructive SQL', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-b3-source-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const write = async (relative, text) => { await fs.mkdir(path.dirname(path.join(root, relative)), { recursive: true }); await fs.writeFile(path.join(root, relative), text); };
   for (const file of Object.keys(B3_SOURCE.auditedFiles)) await write(file, `# ${file}\n`);
   await write('b3/__init__.py', "__version__ = '1.10.10'\n");
@@ -101,7 +101,7 @@ test('static source inspection checks layout, version, audited hashes (CRLF-safe
 
 test('environment settings persist and the check combines probe and source without starting B3', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-b3-env-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   // <prefix>/bin/python2.7: the prefix (here the private temp folder) is checked too, never /tmp itself.
   const interpreter = path.join(root, 'bin', process.platform === 'win32' ? 'python.exe' : 'python2.7');
   await fs.mkdir(path.dirname(interpreter));
@@ -126,7 +126,7 @@ test('B3 command prefix is read from plugin_admin.ini and a different prefix mak
   assert.equal(parseB3CommandPrefix('[messages]\ncommand_prefix = #\n[settings]\nnoise = 1\n'), '!', 'only [settings] counts; missing key keeps the default');
   assert.equal(parseB3CommandPrefix('[settings]\ncommand_prefix =\n'), '!', 'empty keeps the default like the admin plugin');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-b3-prefix-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const write = async (relative, text) => { await fs.mkdir(path.dirname(path.join(root, relative)), { recursive: true }); await fs.writeFile(path.join(root, relative), text); };
   await write('b3/extplugins/auth.py', '# auth\n');
   assert.equal((await inspectB3Source(root)).commandPrefix, null, 'no plugin_admin.ini: unknown');

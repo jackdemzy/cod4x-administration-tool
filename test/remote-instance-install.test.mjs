@@ -21,7 +21,7 @@ const NEW_CORE_BYTES = crypto.randomBytes(41_000);
 async function fixture(t, { state = null, backups = false } = {}) {
   const loopback = await createLoopbackServer();
   const local = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-install-local-'));
-  t.after(async () => { await loopback.cleanup(); await fs.rm(local, { recursive: true, force: true }); });
+  t.after(async () => { await loopback.cleanup(); await fs.rm(local, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   // the remote server: a base game and an (empty) place for instances
   await fs.mkdir(loopback.path('game', 'main'), { recursive: true }); await fs.mkdir(loopback.path('game', 'zone'), { recursive: true });
   await fs.writeFile(loopback.path('game', 'main', 'pak0.iwd'), 'iwd'); await fs.writeFile(loopback.path('game', 'zone', 'common.ff'), 'ff');
@@ -275,7 +275,7 @@ test('a core outside the import directory is refused before any connection: othe
   const { manager, request, local, corePath, connects } = await fixture(t);
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-remote-install-outside-'));
   const sibling = `${local}-2`;
-  t.after(async () => { await fs.rm(outside, { recursive: true, force: true }); await fs.rm(sibling, { recursive: true, force: true }); });
+  t.after(async () => { await fs.rm(outside, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); await fs.rm(sibling, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const elsewhere = path.join(outside, 'cod4x18_dedrun'); await fs.copyFile(corePath, elsewhere);
   await fs.mkdir(sibling); await fs.copyFile(corePath, path.join(sibling, 'cod4x18_dedrun'));
   await fs.symlink(outside, path.join(local, 'linked')); // a folder inside the import directory that leads out of it

@@ -10,7 +10,7 @@ async function fixture(action) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-guard-'));
   const events = [];
   try { await action(new RestorePointStore({ root }), (level, event, details) => events.push({ level, event, details }), events); }
-  finally { await fs.rm(root, { recursive: true, force: true }); }
+  finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 const captured = async () => ({ entries: [{ part: 'config', name: 'main/server.cfg', bytes: Buffer.from('old') }], data: {}, refs: {} });
 const failing = code => async () => { throw Object.assign(new Error(code), { code }); };

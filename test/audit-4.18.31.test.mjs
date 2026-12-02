@@ -24,7 +24,7 @@ import { backend, password } from './support/security-backend.mjs';
 
 // Audit 4.18.31: one regression test (or more) per fixed finding of docs/SECURITY-AUDIT-4.18.31.md.
 const read = file => fs.readFile(new URL(`../${file}`, import.meta.url), 'utf8');
-const tempDir = async t => { const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-audit-31-')); t.after(() => fs.rm(dir, { recursive: true, force: true })); return dir; };
+const tempDir = async t => { const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-audit-31-')); t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })); return dir; };
 
 test('F-1/F-2: a "+" inside a core argument is refused before any start', () => {
   const normal = ['+set', 'dedicated', '2', '+set', 'fs_basepath', '/srv/cod4', '+set', 'fs_homepath', '/srv/home/a', '+set', 'sv_hostname', 'My Server', '+exec', 'server.cfg', '+map', 'mp_backlot'];

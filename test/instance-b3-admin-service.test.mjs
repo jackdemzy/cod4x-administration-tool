@@ -40,7 +40,7 @@ async function fixture(action, { ready = true, running = false, responses = {}, 
   const service = new InstanceB3AdminService({ store: { get: () => ({ id: 'server-a' }) }, database, rcon, environment: { read: async () => ({ pythonPath: '/usr/bin/python2.7', b3Path }) },
     b3IsRunning: async () => running, onEvent: event => events.push(event), now: () => NOW * 1000 });
   try { await action({ service, calls, events, guarded, b3Path }); }
-  finally { await fs.rm(root, { recursive: true, force: true }); }
+  finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 
 test('reads are masked without config.manage: no full IP or GUID anywhere', async () => {

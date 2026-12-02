@@ -13,7 +13,7 @@ const tar = require('tar');
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-ai-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const target = path.join(root, 'server');
   await fs.mkdir(path.join(target, 'main'), { recursive: true });
   await fs.writeFile(path.join(target, 'cod4x18_dedrun'), 'old core');

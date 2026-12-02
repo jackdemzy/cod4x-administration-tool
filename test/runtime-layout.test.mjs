@@ -19,7 +19,7 @@ async function withRoots(run) {
     await fs.writeFile(path.join(gameRoot, "zone", "localized.ff"), "zone");
     await run({ coreRoot, gameRoot, homeRoot });
   } finally {
-    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 

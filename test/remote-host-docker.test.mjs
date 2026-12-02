@@ -16,7 +16,7 @@ const rejects = (promise, code) => assert.rejects(promise, error => error.code =
 async function fixture(t, { mode = 'ROOTFUL', docker = true } = {}) {
   const loopback = await createLoopbackServer();
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-host-docker-'));
-  t.after(async () => { await loopback.cleanup(); await fs.rm(root, { recursive: true, force: true }); });
+  t.after(async () => { await loopback.cleanup(); await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const fake = docker ? await installFakeDocker(loopback, { mode }) : null;
   const store = new RemoteHostStore({ file: path.join(root, 'hosts.json') });
   await store.load();

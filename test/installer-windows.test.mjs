@@ -28,7 +28,7 @@ test('Windows NSIS: silent install, first run, silent uninstall', { skip, timeou
   const setup = path.join(releaseDir, files.find(name => name.includes('-Setup-')));
 
   const parent = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-nsis-')));
-  t.after(() => fs.rm(parent, { recursive: true, force: true }));
+  t.after(() => fs.rm(parent, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const target = path.join(parent, 'app');
   // NSIS takes /D= as the last argument, unquoted, so the path must not contain spaces.
   assert.doesNotMatch(target, /\s/, `install path must not contain spaces: ${target}`);

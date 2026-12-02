@@ -12,7 +12,7 @@ import { lockRealDocker } from './support/docker-fixture.mjs';
 const require = createRequire(import.meta.url);
 const { openCappedLog } = require('../lib/capped-log.cjs');
 
-const tempDir = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cod4x-review-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+const tempDir = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cod4x-review-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })); return dir; };
 
 test('the backend log rotates while it is written and never grows past its limit', t => {
   const file = path.join(tempDir(t), 'logs', 'backend.log');
