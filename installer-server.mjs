@@ -374,7 +374,7 @@ const RBAC_ENDPOINT_BINDINGS = Object.freeze([
   { area: "diagnostics", permission: "diagnostics.read", routes: ["GET /api/diagnostics", "GET /api/runtime/status"] },
   { area: "monitoring", permission: "monitor.read", routes: ["GET /api/monitor/overview", "GET /api/monitor/instances/:id/history", "GET /api/monitor/instances/:id/events"] },
   { area: "remote", permission: "user.manage", routes: ["GET /api/remote", "POST /api/remote/settings", "POST /api/remote/sessions/:sessionId/revoke", "POST /api/remote/sessions/revoke-all"] },
-  { area: "server-code", permission: "server.code", routes: ["POST /api/runtime/config", "POST /api/runtime/adopt", "POST /api/instances/:id/core", "POST /api/runtime/restore-points/:pointId/restore", "POST /api/instances", "POST /api/instances/:id/plugins/install", "POST /api/instances/:id/plugins/approve", "POST /api/runtime/start (core, arguments or another folder)", "POST /api/runtime/restart (core, arguments or another folder)", "POST /api/server/start (core, arguments or another folder)", "POST /api/instances/:id/clone (core or BaseGame)", "GET /api/runtime/preflight (chosen paths)", "POST /api/b3/environment"] },
+  { area: "server-code", permission: "server.code", routes: ["POST /api/runtime/config", "POST /api/runtime/adopt", "POST /api/instances/:id/core", "POST /api/instances/:id/core/support","POST /api/runtime/restore-points/:pointId/restore", "POST /api/instances", "POST /api/instances/:id/plugins/install", "POST /api/instances/:id/plugins/approve", "POST /api/runtime/start (core, arguments or another folder)", "POST /api/runtime/restart (core, arguments or another folder)", "POST /api/server/start (core, arguments or another folder)", "POST /api/instances/:id/clone (core or BaseGame)", "GET /api/runtime/preflight (chosen paths)", "POST /api/b3/environment"] },
   { area: "b3-plugin-code", permission: "b3.plugins.code", routes: ["POST /api/instances/:id/b3/plugins/custom", "GET /api/instances/:id/b3/plugins/custom/:name/code", "PUT /api/instances/:id/b3/plugins/custom/:name/code", "DELETE /api/instances/:id/b3/plugins/custom/:name"] },
   ...REMOTE_LINUX_BINDINGS,
   { area: "audit", permission: "audit.read", routes: ["GET /api/audit", "GET /api/audit/persistent", "POST /api/audit/persist", "GET /api/audit/hardening", "GET /api/audit/checkpoint"] },
@@ -2782,6 +2782,7 @@ app.post("/api/instances/:id/restore-points/:pointId/restore", requirePermission
   });
 }));
 app.post("/api/instances/:id/core", requirePermission("server.code"), instanceRoute(async req => instanceManager.changeCore(req.params.id, req.body, req.auth.username)));
+app.post("/api/instances/:id/core/support", requirePermission("server.code"), instanceRoute(async req => instanceManager.importCoreSupport(req.params.id, req.body, req.auth.username)));
 
 // Standard server: points of the runtime record (core and paths) and of installer runs (files).
 async function refuseDefaultRuntimeRecovery(_req, res, next) {

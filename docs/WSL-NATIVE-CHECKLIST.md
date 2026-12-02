@@ -244,6 +244,8 @@ node scripts/verify-4.18.28-e2e-native.mjs
 ```powershell
 node scripts\probe-cod4x-join.mjs --host 127.0.0.1 --port 28960
 ```
+Stand 2026-12-02: **Join gelingt** (Spieler auf mp_backlot, Server-Log `CS_CONNECTED ... from 127.0.0.1:28961`), nachdem drei Ursachen behoben waren: Spiel-Client auf dem Serverport (Punkt 0), RCON-Startdatei zu früh gelöscht (Wartezeit jetzt 90 s) und fehlende Dateien des Serverpakets im Core-Ordner (CONTROL zeigt sie jetzt unter „Core-Dateien“ und übernimmt sie aus dem Paket-ZIP).
+
 0. Erst den Server starten, dann das Spiel. Gefunden am 2026-12-02: Der Spiel-Client belegt standardmäßig selbst `0.0.0.0:28960`, auch wenn der Server schon auf `127.0.0.1:28960` läuft (Windows erlaubt beide Bindungen). Die Antworten des Servers an `127.0.0.1:28960` landen dann beim Server statt beim Client (Join-Timeout), und ein späterer Serverstart scheitert mit `EADDRINUSE`. Seit dem Fix hält CONTROL bei Loopback-Servern `0.0.0.0` und `::` auf dem Serverport selbst fest (Status `clientPortGuard: HELD`), der Client weicht dann auf 28961 aus. Läuft das Spiel schon vor dem Serverstart, nennt CONTROL `iw3mp.exe` mit PID in der Meldung. `Get-NetUDPEndpoint -LocalPort 28960` zeigt die Halter.
 1. Stellt die Fragen, die ein Spiel-Client beim Join zuerst stellt (`getinfo`, `getstatus`, `getchallenge`), ohne Passwort. Drei `PASS`: Der Server beantwortet den Handshake, der Timeout liegt beim Client oder einem späteren Schritt.
 2. Danach die Instanz unter „Master server / token“ auf öffentlich stellen, Restart (`status` zeigt dann `0.0.0.0`) und erneut `/connect 127.0.0.1:28960`. Verdacht: Mit `net_ip 127.0.0.1` erreicht der Server auch nach außen nichts (CoD4x-Authentifizierung, Master); hilft der Wechsel, ist das die Ursache.

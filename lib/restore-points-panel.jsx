@@ -99,6 +99,36 @@ export function RestorePointsPanel({ de, basePath, request, allowB3Database = fa
   </details>;
 }
 
+// Package files of the core (Steam libraries, xbase/jcod4x .iwd, cod4x_patchv2.ff). Open by default
+// while some are missing; the import takes the extracted CoD4x server package folder or its zip.
+export function InstanceCoreSupport({ de, instance, request }) {
+  const support = instance.coreSupport;
+  const [source, setSource] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  if (!support) return null;
+  const submit = async event => {
+    event.preventDefault(); setBusy(true); setResult(null);
+    try {
+      const response = await request(`/api/instances/${encodeURIComponent(instance.id)}/core/support`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source }) });
+      const data = await response.json().catch(() => ({}));
+      setResult(response.ok ? { ok: true, imported: data.imported?.length || 0, missing: Array.isArray(data.missing) ? data.missing : [] } : { ok: false, code: typeof data.code === 'string' ? data.code : data.permission ? 'PERMISSION_DENIED' : `HTTP_${response.status}` });
+    } catch { setResult({ ok: false, code: 'NETWORK' }); } finally { setBusy(false); }
+  };
+  const missing = result?.ok ? result.missing : support.missing || [];
+  return <details style={{ marginTop: 8 }} open={!support.complete}>
+    <summary>{text(de, 'Core-Dateien', 'Core files')} · {missing.length ? text(de, `${missing.length} fehlen`, `${missing.length} missing`) : text(de, 'vollständig', 'complete')}</summary>
+    {missing.length > 0 && <p role="alert">{text(de, 'Im Core-Ordner fehlen Dateien aus dem CoD4x-Serverpaket. Ohne sie lädt der Server keine Steam-Anbindung und nicht cod4x_patchv2.ff, Spieler können dann scheitern:', 'Files of the CoD4x server package are missing in the core folder. Without them the server has no Steam support and no cod4x_patchv2.ff, and players can fail to join:')} <code>{missing.join(', ')}</code></p>}
+    <form onSubmit={submit}>
+      <label>{text(de, 'Serverpaket (entpackter Ordner oder ZIP)', 'Server package (extracted folder or zip)')} <input type="text" value={source} onChange={event => setSource(event.target.value)} disabled={busy} autoComplete="off" placeholder={instance.platform === 'linux' ? '/home/cod4x/cod4x_server-linux_21.2.zip' : 'C:\\Downloads\\cod4x_server-windows_21.2.zip'} /></label>
+      <button type="submit" disabled={busy || !source}>{text(de, 'Dateien übernehmen', 'Import files')}</button>
+    </form>
+    <p className="muted">{text(de, 'Übernommen werden nur die Paketdateien, nie die Server-EXE. Beim nächsten Start kopiert CONTROL die Spieldateien in den Ordner dieser Instanz.', 'Only the package files are taken, never the server executable. At the next start CONTROL copies the game files into this instance folder.')}</p>
+    {result && (result.ok ? <p role="status">{text(de, `${result.imported} Dateien übernommen. Wirksam nach dem nächsten Start.`, `${result.imported} files imported. Takes effect at the next start.`)}</p>
+      : <p role="alert">{text(de, 'Übernahme abgelehnt.', 'Import refused.')} <code>{result.code}</code></p>)}
+  </details>;
+}
+
 // Local core change (admin only, server.code): with a restore point and rollback when the check fails.
 export function InstanceCoreChange({ de, instance, request }) {
   const [executablePath, setExecutablePath] = useState(instance.serverCore?.executablePath || '');

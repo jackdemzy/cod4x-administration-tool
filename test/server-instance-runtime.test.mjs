@@ -309,3 +309,21 @@ test('client port guard follows the loopback server lifecycle', async t => {
   await manager.status('public-01');
   assert.deepEqual(calls.splice(0), [['sync', 'public-01', { running: false, loopback: true, port: 28960 }]]);
 });
+
+// 2026-12-02 native: only the executable was installed; status names the gap and a start copies the
+// package game files of the core folder into the instance home.
+test('status reports missing core package files and a start copies them into the home', async t => {
+  const { manager } = await fixture(t);
+  const instance = manager.store.get('public-01');
+  const before = await manager.status('public-01');
+  assert.equal(before.coreSupport.complete, false);
+  assert.ok(before.coreSupport.missing.includes('zone/cod4x_patchv2.ff'));
+  const coreDir = path.dirname(instance.serverCore.executablePath);
+  await fs.mkdir(path.join(coreDir, 'zone'), { recursive: true });
+  await fs.writeFile(path.join(coreDir, 'zone', 'cod4x_patchv2.ff'), 'patch');
+  await manager.launch('public-01');
+  assert.equal(await fs.readFile(path.join(instance.homePath, 'zone', 'english', 'cod4x_patchv2.ff'), 'utf8'), 'patch');
+  assert.equal((await manager.status('public-01')).coreSupport.missing.includes('zone/cod4x_patchv2.ff'), false);
+  await assert.rejects(manager.importCoreSupport('public-01', { source: 'x', extra: 1 }), { code: 'CORE_SUPPORT_SOURCE_INVALID' });
+  await manager.stop('public-01');
+});
