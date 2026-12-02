@@ -87,3 +87,20 @@ test('Phase J (native Windows core): "execing <file>" only in qconsole.log count
   assert.equal(rconService.status('argv-w').provisioning, 'PROVISIONED');
   assert.equal((await masterService.status('argv-w')).transfer, 'PROVISIONED');
 });
+
+// PR #107 review: the client port guard is taken when the core runs, not after the launch-file wait.
+test('the client port guard is taken before the launch-file wait ends', async t => {
+  const events = [];
+  const portGuard = { sync: async (id, value) => { if (value.running) events.push(['sync', Date.now()]); }, release: async () => {}, state: () => 'HELD' };
+  const value = await createRconFixture({ printExecing: false, managerOptions: { launchFileWaitMs: 300, portGuard } });
+  t.after(value.cleanup);
+  const { manager, create, setRcon } = value;
+  await create('argv-g');
+  await setRcon('argv-g', rcon);
+  await manager.launch('argv-g');
+  const done = Date.now();
+  assert.ok(events.length >= 1);
+  // The wait without "execing" lasts 300 ms; the first sync came before it, not at its end.
+  assert.ok(done - events[0][1] >= 250, `first guard sync only ${done - events[0][1]} ms before the launch returned`);
+  await manager.stop('argv-g');
+});

@@ -68,3 +68,15 @@ test('only the IPv4 guard counts as HELD', async () => {
   assert.equal(guard.state('a'), 'UNAVAILABLE');
   await guard.releaseAll();
 });
+
+// PR #107 review: an UNAVAILABLE guard is retried, the game client may have closed since.
+test('an unavailable guard is tried again on the next sync', async () => {
+  let busy = true;
+  const guard = new LoopbackPortGuard({ platform: 'win32', log: () => {}, bind: async () => { if (busy) throw Object.assign(new Error('bind EADDRINUSE'), { code: 'EADDRINUSE' }); return { close: done => done() }; } });
+  await guard.sync('a', { running: true, loopback: true, port: 28960 });
+  assert.equal(guard.state('a'), 'UNAVAILABLE');
+  busy = false;
+  await guard.sync('a', { running: true, loopback: true, port: 28960 });
+  assert.equal(guard.state('a'), 'HELD');
+  await guard.releaseAll();
+});
