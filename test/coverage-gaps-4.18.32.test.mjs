@@ -178,3 +178,19 @@ test('B3 plugin validation: bad byte input, path lines without option, XML edge 
   const code = Buffer.from('from b3.plugin import Plugin\nclass ExamplePlugin(Plugin):\n    pass\n');
   assert.doesNotThrow(() => validateB3PluginCode('example', code), 'code as bytes');
 });
+
+// 2026-12-02 desktop run: the cold Windows core ran +exec after ~15 s; the old 15 s wait removed the
+// file first ("couldn't exec launch-....cfg") and RCON stayed unset ("Transfer unknown").
+test('launch file wait allows a slow core start and ends early on a failed exec or an exited core', async () => {
+  const { LAUNCH_FILE_WAIT_MS } = await import('../lib/launch-secrets-file.mjs');
+  assert.ok(LAUNCH_FILE_WAIT_MS >= 60_000, 'a cold core start can take longer than 15 s');
+  const name = `launch-${crypto.randomUUID()}.cfg`;
+  let started = Date.now();
+  assert.equal(await waitExecuted(async () => `Logfile opened\ncouldn't exec ${name}\nexecing server.cfg`, name, { timeoutMs: 10_000, pollMs: 5 }), false);
+  assert.ok(Date.now() - started < 2_000, 'a failed exec ends the wait at once');
+  started = Date.now();
+  assert.equal(await waitExecuted(async () => 'still loading', name, { timeoutMs: 10_000, pollMs: 5, running: async () => false }), false);
+  assert.ok(Date.now() - started < 2_000, 'an exited core ends the wait at once');
+  let polls = 0;
+  assert.equal(await waitExecuted(async () => (++polls > 3 ? `execing ${name}` : 'loading iwd files'), name, { timeoutMs: 10_000, pollMs: 5 }), true);
+});

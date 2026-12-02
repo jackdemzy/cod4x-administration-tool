@@ -7,8 +7,8 @@ const STATUS_LABELS = {
   en: { CONNECTED: 'Connected', DISCONNECTED: 'Disconnected', RECONNECTING: 'Reconnecting …', AUTH_FAILED: 'Authentication failed', UNREACHABLE: 'Unreachable', NOT_PROVISIONED: 'RCON not active in this run', OFFLINE: 'Server not running' },
 };
 const PROVISIONING = {
-  de: { PROVISIONED: 'Passwort beim Start übergeben', NOT_CONFIGURED: 'Kein RCON-Passwort im Tresor', VAULT_LOCKED: 'Tresor war beim Start gesperrt', VAULT_UNAVAILABLE: 'Tresor nicht verfügbar', UNKNOWN: 'Übergabe unbekannt (Backend neu gestartet?)' },
-  en: { PROVISIONED: 'Password passed at start', NOT_CONFIGURED: 'No RCON password in vault', VAULT_LOCKED: 'Vault was locked at start', VAULT_UNAVAILABLE: 'Vault unavailable', UNKNOWN: 'Transfer unknown (backend restarted?)' },
+  de: { PROVISIONED: 'Passwort beim Start übergeben', NOT_CONFIGURED: 'Kein RCON-Passwort im Tresor', VAULT_LOCKED: 'Tresor war beim Start gesperrt', VAULT_UNAVAILABLE: 'Tresor nicht verfügbar', UNKNOWN: 'Übergabe nicht bestätigt (Core meldete die Startdatei nicht, oder Backend neu gestartet)' },
+  en: { PROVISIONED: 'Password passed at start', NOT_CONFIGURED: 'No RCON password in vault', VAULT_LOCKED: 'Vault was locked at start', VAULT_UNAVAILABLE: 'Vault unavailable', UNKNOWN: 'Transfer not confirmed (core did not report the launch file, or the backend restarted)' },
 };
 // Debug pass 4.18.31 (B6/B10): history codes were shown raw, and "transfer unknown" was shown
 // for a server that is not running.

@@ -13,7 +13,7 @@ import { assertWindowsInstanceOwnership } from '../lib/windows-process-ownership
 
 // Real store/layout/runtime code; only OS process creation/query/termination and
 // executable trust are controlled. NOT a native Dedicated lifecycle gate.
-async function fixture(t) {
+async function fixture(t, { portGuard = null } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-parallel-runtime-'));
   let manager;
   t.after(async () => {
@@ -31,7 +31,7 @@ async function fixture(t) {
   const store = new ServerInstanceStore({ root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} });
   const children = new Map(), kills = [], events = [];
   let pid = 4500;
-  manager = new ServerInstanceManager({ store, runtimeFactory: (instance, options) => createRuntimeManager({
+  manager = new ServerInstanceManager({ store, portGuard, runtimeFactory: (instance, options) => createRuntimeManager({
     fs, path, crypto, process: { platform: 'win32', pid: process.pid, env: {} }, dataPath: (...parts) => path.join(root, ...parts),
     SERVER_CORE_DEFINITIONS: { windows: { executable: 'cod4x18_dedrun.exe' } }, serverCoreDefinition: () => ({ executable: 'cod4x18_dedrun.exe' }),
     normalizeServerPlatform: value => value, normalizeRuntimePath: value => value,
@@ -282,5 +282,82 @@ test('interrupted STARTING checkpoint without PID cannot be cleared by stop or r
   assert.equal(await fs.readFile(stateFile, 'utf8'), interrupted);
   assert.equal(children.size, 1);
   assert.equal(children.get(started.pid).gone, false);
+  await manager.stop('public-01');
+});
+
+// 2026-12-02 native: the game client took 0.0.0.0:28960 next to a loopback server. The manager holds the
+// wildcard while the server runs, re-takes it when status adopts a running server, and frees it before
+// its own port check and on stop.
+test('client port guard follows the loopback server lifecycle', async t => {
+  const calls = [];
+  const portGuard = { sync: async (id, value) => { calls.push(['sync', id, value]); }, release: async id => { calls.push(['release', id]); }, state: () => 'HELD' };
+  const { manager } = await fixture(t, { portGuard });
+  const check = manager.store.checkPort;
+  manager.store.checkPort = async port => { calls.push(['check', port]); return check(port); };
+  calls.splice(0); // create() reads status
+  await manager.launch('public-01');
+  const launchCalls = calls.splice(0);
+  assert.deepEqual(launchCalls.slice(0, 2), [['release', 'public-01'], ['check', 28960]]);
+  assert.deepEqual(launchCalls.at(-1), ['sync', 'public-01', { running: true, loopback: true, port: 28960 }]);
+  const status = await manager.status('public-01');
+  assert.equal(status.clientPortGuard, 'HELD');
+  assert.deepEqual(calls.splice(0), [['sync', 'public-01', { running: true, loopback: true, port: 28960 }]]);
+  await manager.list();
+  assert.deepEqual(calls.splice(0).map(entry => [entry[1], entry[2].running]), [['public-01', true], ['public-02', false]]);
+  await manager.stop('public-01');
+  assert.deepEqual(calls.splice(0), [['release', 'public-01']]);
+  await manager.status('public-01');
+  assert.deepEqual(calls.splice(0), [['sync', 'public-01', { running: false, loopback: true, port: 28960 }]]);
+});
+
+// 2026-12-02 native: only the executable was installed; status names the gap and a start copies the
+// package game files of the core folder into the instance home.
+test('status reports missing core package files and a start copies them into the home', async t => {
+  const { manager } = await fixture(t);
+  const instance = manager.store.get('public-01');
+  const before = await manager.status('public-01');
+  assert.equal(before.coreSupport.complete, false);
+  assert.ok(before.coreSupport.missing.includes('zone/cod4x_patchv2.ff'));
+  const coreDir = path.dirname(instance.serverCore.executablePath);
+  await fs.mkdir(path.join(coreDir, 'zone'), { recursive: true });
+  await fs.writeFile(path.join(coreDir, 'zone', 'cod4x_patchv2.ff'), 'patch');
+  await manager.launch('public-01');
+  assert.equal(await fs.readFile(path.join(instance.homePath, 'zone', 'english', 'cod4x_patchv2.ff'), 'utf8'), 'patch');
+  assert.equal((await manager.status('public-01')).coreSupport.missing.includes('zone/cod4x_patchv2.ff'), false);
+  // PR #107 (CodeQL): the package is uploaded; a path is no package, and neither is other content.
+  await assert.rejects(manager.importCoreSupport('public-01', { source: 'C:/elsewhere.zip' }), { code: 'CORE_SUPPORT_SOURCE_INVALID' });
+  await assert.rejects(manager.importCoreSupport('public-01', Buffer.from('not an archive')), { code: 'CORE_SUPPORT_SOURCE_INVALID' });
+  const { default: AdmZip } = await import('adm-zip');
+  const zip = new AdmZip();
+  for (const name of ['steam_api.dll', 'steamclient.dll', 'tier0_s.dll', 'vstdlib_s.dll', 'main/xbase_00.iwd', 'main/jcod4x_00.iwd'])
+    zip.addFile(`cod4x_server-windows_21.2/cod4x-windows-server/${name}`, Buffer.from(`package:${name}`));
+  zip.addFile('cod4x_server-windows_21.2/cod4x-windows-server/cod4x18_dedrun.exe', Buffer.from('package executable'));
+  const imported = await manager.importCoreSupport('public-01', zip.toBuffer());
+  assert.equal(imported.complete, true);
+  assert.equal(await fs.readFile(instance.serverCore.executablePath, 'utf8'), 'trusted only by this test double', 'the uploaded executable is never taken');
+  await manager.stop('public-01');
+});
+
+// PR #107 review: a refused Start of a running server freed the guard and never took it again.
+test('a refused start takes the client port guard again', async t => {
+  const calls = [];
+  const portGuard = { sync: async (id, value) => { calls.push(['sync', id, value.running]); }, release: async id => { calls.push(['release', id]); }, state: () => 'HELD' };
+  const { manager } = await fixture(t, { portGuard });
+  await manager.launch('public-01');
+  calls.splice(0);
+  await assert.rejects(manager.launch('public-01'));
+  assert.deepEqual(calls.at(-1), ['sync', 'public-01', true]);
+  await manager.stop('public-01');
+});
+
+// PR #107 review: after a backend restart load() restores the guard before the first request.
+test('load restores the client port guard of a running server', async t => {
+  const calls = [];
+  const portGuard = { sync: async (id, value) => { calls.push([id, value.running]); }, release: async () => {}, state: () => 'HELD' };
+  const { manager } = await fixture(t, { portGuard });
+  await manager.launch('public-01');
+  calls.splice(0);
+  await manager.load();
+  assert.deepEqual(calls, [['public-01', true], ['public-02', false]]);
   await manager.stop('public-01');
 });

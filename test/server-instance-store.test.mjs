@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import dgram from 'node:dgram';
-import { ServerInstanceStore } from '../lib/server-instance-store.mjs';
+import { ServerInstanceStore, assertUdpPortAvailable, describePortOwners } from '../lib/server-instance-store.mjs';
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-instance-store-'));
@@ -208,4 +208,26 @@ test('hostile server IDs, a tampered registry and a foreign restore record never
   // Even an instance object that skipped the model checks is stopped right at the file system call.
   await fs.mkdir(path.join(outside, 'main'), { recursive: true });
   await assert.rejects(store.validatePaths({ ...instance, homePath: outside, configPath: path.join(outside, 'main', 'server.cfg') }), { code: /INSTANCE_PATH_ALIAS_BLOCKED/ });
+});
+
+// 4.18.32 desktop run: the CoD4 game client (iw3mp.exe) held 0.0.0.0:28960 and the start only said EADDRINUSE.
+test('a busy UDP port names its holder and hints at the game client', async t => {
+  const socket = dgram.createSocket('udp4');
+  await new Promise(resolve => socket.bind(0, '0.0.0.0', resolve));
+  t.after(() => new Promise(resolve => socket.close(resolve)));
+  const port = socket.address().port;
+  const asked = [];
+  const error = await assertUdpPortAvailable(port, { portOwners: async value => { asked.push(value); return [{ pid: 9592, name: 'iw3mp' }]; } }).then(() => null, value => value);
+  assert.equal(error?.code, 'INSTANCE_PORT_UNAVAILABLE');
+  assert.deepEqual(asked, [port]);
+  assert.deepEqual(error.owners, [{ pid: 9592, name: 'iw3mp' }]);
+  assert.match(error.message, /Held by iw3mp\.exe \(PID 9592\)\. This is the CoD4 game client/);
+  assert.match(error.message, /start the server, then start the game again/);
+  // A failing lookup keeps the plain message; other holders get no client hint.
+  const plain = await assertUdpPortAvailable(port, { portOwners: async () => { throw new Error('no powershell'); } }).then(() => null, value => value);
+  assert.equal(plain.code, 'INSTANCE_PORT_UNAVAILABLE');
+  assert.doesNotMatch(plain.message, /Held by/);
+  assert.equal(plain.owners, undefined);
+  assert.equal(describePortOwners([{ pid: 7, name: 'cod4x18_dedrun' }, { pid: 8, name: null }]), ' Held by cod4x18_dedrun.exe (PID 7), unknown process (PID 8).');
+  assert.equal(describePortOwners(null), '');
 });

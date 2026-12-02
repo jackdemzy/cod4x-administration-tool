@@ -20,6 +20,7 @@ const MonitorDashboard = lazyPanel(() => import("./lib/monitor-dashboard.jsx"), 
 const RemoteAccessPanel = lazyPanel(() => import("./lib/remote-access-panel.jsx"), "RemoteAccessPanel");
 const RestorePointsPanel = lazyPanel(() => import("./lib/restore-points-panel.jsx"), "RestorePointsPanel");
 const InstanceCoreChange = lazyPanel(() => import("./lib/restore-points-panel.jsx"), "InstanceCoreChange");
+const InstanceCoreSupport = lazyPanel(() => import("./lib/restore-points-panel.jsx"), "InstanceCoreSupport");
 
 /**
  * COD4X CONTROL — CoD4x Admin Panel
@@ -1438,6 +1439,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x})
       <InstanceB3Admin instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <RestorePointsPanel de={de} basePath={`/api/instances/${encodeURIComponent(instance.id)}`} allowB3Database request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceCoreChange instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
+          <InstanceCoreSupport instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       </Suspense>
       <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:8}}>
         <button style={buttonStyle} disabled={busy||active||instance.platform!==hostPlatform} onClick={()=>launch(instance.id,"start")}>Start</button>
