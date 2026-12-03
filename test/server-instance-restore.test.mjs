@@ -83,6 +83,15 @@ test('core change: refused for a wrong file, rolled back on a failed verify, app
   assert.equal(result.previous.executablePath, executablePath);
 });
 
+test('core change: refused when the file reports another CoD4x version (2026-12-02: 21.2 adopted as 21.3)', async t => {
+  const { root, manager, store, executablePath } = await fixture(t);
+  const other = path.join(root, 'core2', 'cod4x18_dedrun');
+  await fs.mkdir(path.dirname(other));
+  await fs.writeFile(other, Buffer.from(`ELF\0${'x'.repeat(64)}\x0021.2\0master\0${'0beb470e'.repeat(5)}\0tail`, 'latin1'));
+  await assert.rejects(manager.changeCore('alpha', { executablePath: other, version: '21.3' }), { code: 'CORE_VERSION_MISMATCH', detected: '21.2', requested: '21.3' });
+  assert.equal(store.get('alpha').serverCore.executablePath, executablePath);
+});
+
 test('a failed rollback blocks launch with RECOVERY_REQUIRED until a manual restore', async t => {
   const { manager, store, instance, restorePoints } = await fixture(t);
   const current = await manager.configEngine.read(instance);

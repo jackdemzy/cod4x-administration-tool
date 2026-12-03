@@ -34,6 +34,7 @@ import { createRuntimeManager } from "./lib/runtime-manager.mjs";
 import { ServerInstanceStore, resolveRealFuturePath } from "./lib/server-instance-store.mjs";
 import { ServerInstanceManager } from "./lib/server-instance-manager.mjs";
 import { LoopbackPortGuard } from "./lib/loopback-port-guard.mjs";
+import { assertCoreBuildMatches, readCoreBuildForSha256 } from "./lib/core-build-version.mjs";
 import { InstanceCredentialService } from "./lib/instance-credential-service.mjs";
 import { RemoteHostStore } from "./lib/remote-host-store.mjs";
 import { RemoteInstanceStore } from "./lib/remote-instance-store.mjs";
@@ -808,9 +809,15 @@ async function verifiedCoreStatus(target, expectedCod4x = "", platform = process
     if (corePresent && /^[a-f0-9]{64}$/.test(fingerprint)) {
       try { fingerprintValid = (await sha256(exe)).toLowerCase() === fingerprint; } catch {}
     }
-    manifestValid = Boolean(allowed && expected && executableMatches && fingerprintValid);
+    // A core adopted before the build check (PR #108) may carry a wrong label: the file's own version
+    // is checked here too, so such a record no longer passes the start gate.
+    let build = null;
+    if (fingerprintValid) build = await readCoreBuildForSha256(exe, fingerprint);
+    const buildMatches = !build || build.version === normalizeCod4xVersion(manifest.cod4x);
+    manifestValid = Boolean(allowed && expected && executableMatches && fingerprintValid && buildMatches);
     if (!allowed) reasons.push("Manifest has no allowed CoD4x version");
     else if (!expected) reasons.push(`Manifest version ${manifest.cod4x} does not match ${expectedCod4x}`);
+    if (!buildMatches) reasons.push(`${core.executable} is CoD4x ${build.version} (build ${build.commit.slice(0, 7)}), not ${normalizeCod4xVersion(manifest.cod4x)}; adopt the core again as ${build.version}`);
     if (!executableMatches) reasons.push(`Manifest does not reference ${core.executable}`);
     if (!fingerprintValid) reasons.push(`SHA-256 fingerprint does not match ${core.executable}`);
   } else {
@@ -881,6 +888,8 @@ async function adoptExistingRuntimeExecutable({executablePath,cod4x,fpsPromod="c
   let stats;
   try { stats = await fs.stat(exe); } catch { throw new Error(`${core.executable} was not found at the selected server core path.`); }
   if (!stats.isFile()) throw new Error(`The selected ${core.executable} path is not a file.`);
+  // The file's own version wins over the chosen one (2026-12-02: a 21.2 build was adopted as 21.3).
+  await assertCoreBuildMatches(exe, cod4x);
   const executableSha256=await sha256(exe);
   const manifest={installedAt:new Date().toISOString(),target:path.dirname(exe),cod4x:String(cod4x),fpsPromod:normalizeFpsPromodVersion(fpsPromod||"custom"),mod:"vanilla",antiCheat:"none",antiCheatMode:"balanced",verification:"operator-adopted",platform,executable:core.executable,executableSha256};
   await fs.mkdir(RUNTIME_CORE_REGISTRY_DIR,{recursive:true}); const registryPath=runtimeCoreRegistryFile(path.dirname(exe)); await fs.writeFile(registryPath,JSON.stringify(manifest,null,2)+"\n","utf8");
