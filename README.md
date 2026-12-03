@@ -11,7 +11,7 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 - **Version Manager**
   - CoD4x **server**: official releases 21.2 (May 2022) and 21.3 (November 2026)
   - CoD4x **client**: latest release 21.8 (players only, not needed for the server)
-  - Only the official server releases are selectable; 21.4/21.5 labels of earlier versions are migrated to 21.3
+  - Only the official server releases are selectable
   - SHA-256 verified downloads
 - **Promod builds and rulesets**
   - FPSChallenge.eu: FPS Promod 2.84 to 2.93 (each one if configured)
