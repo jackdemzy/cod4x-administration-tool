@@ -133,6 +133,10 @@ test('windowsFirewallAllows passes the core path through the environment and par
   assert.ok(script.includes("$s -match '^(\\d+)-(\\d+)$'"), 'range pattern keeps its backslashes');
   assert.match(script, /Get-NetFirewallServiceFilter -All -PolicyStore ActiveStore/);
   assert.match(script, /-not \$svc\.ContainsKey\(\$_\.InstanceID\)/);
+  // PR #112 native check (Windows 11): app-package capability rules (Owner set, Program Any) never count.
+  assert.match(script, /\$_\.Direction\.ToString\(\) -eq 'Inbound' -and -not \$_\.Owner\}/);
+  assert.match(script, /if\(\$_\.Package\)\{\$pkg\[\$_\.InstanceID\]=\$true\}/);
+  assert.match(script, /-not \$pkg\.ContainsKey\(\$_\.InstanceID\)/);
   // PR #112 review: profile-level inbound policy is read and reported.
   assert.match(script, /AllowInboundRules\.ToString\(\) -eq 'False'/);
   assert.match(script, /DefaultInboundAction\.ToString\(\) -eq 'Allow'/);
