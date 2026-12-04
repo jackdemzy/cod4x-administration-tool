@@ -15,7 +15,7 @@ async function load() {
 }
 const nativeCompilerAvailable = process.platform === 'win32' || existsSync(new URL('../node_modules/@esbuild/linux-x64/bin/esbuild', import.meta.url));
 const skip = nativeCompilerAvailable ? false : 'Shared Windows dependencies do not contain native Linux esbuild; UI renderer verified on Windows separately';
-const detail = { status: 'STOPPED', port: 28960, owners: [{ pid: 7, name: 'iw3mp' }], gameClient: true, latencyMs: 2, map: 'mp_backlot', clients: 18, maxClients: 18, version: '21.2', detected: '21.2', label: '21.3', commit: 'abcdef0', missing: ['main/xbase_00.iwd'], rules: 1, state: 'REGISTERING', publicAddress: null, checkedAt: '2026-12-04T20:00:00.000Z', profiles: ['Public'] };
+const detail = { status: 'STOPPED', port: 28960, owners: [{ pid: 7, name: 'iw3mp' }], gameClient: true, ownersKnown: true, latencyMs: 2, map: 'mp_backlot', clients: 18, maxClients: 18, version: '21.2', detected: '21.2', label: '21.3', commit: 'abcdef0', missing: ['main/xbase_00.iwd'], rules: 1, state: 'REGISTERING', publicAddress: null, checkedAt: '2026-12-04T20:00:00.000Z', profiles: ['Public'] };
 
 test('every code the backend can return has an English and a German text', { skip }, async () => {
   const { describe } = await load();
@@ -37,6 +37,8 @@ test('the report names the cause and the connect address; the panel starts close
   assert.match(en, /connect 127\.0\.0\.1:28960/);
   assert.match(en, /iw3mp\.exe \(PID 7\)/);
   assert.match(en, /\+set net_port 28970/);
+  const clash = render('JoinDiagnosisReport', { diagnosis: { ...diagnosis, checks: [{ ...diagnosis.checks[0], detail: { ...diagnosis.checks[0].detail, port: 28970 } }] }, de: false });
+  assert.match(clash, /\+set net_port 28971/, 'the suggested client port is never the server port');
   assert.match(render('JoinDiagnosisReport', { diagnosis, de: true }), /Beitreten mit/);
   const panel = render('InstanceJoinDiagnosis', { instance: { id: 'public-01' }, de: false, request: () => { throw new Error('SSR must not fetch'); } });
   assert.match(panel, /Join diagnosis \(players cannot join\)/);
