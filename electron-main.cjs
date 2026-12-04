@@ -1,4 +1,4 @@
-const {app,BrowserWindow,dialog,ipcMain,safeStorage,shell,utilityProcess} = require('electron');
+const {app,BrowserWindow,Menu,dialog,ipcMain,safeStorage,shell,utilityProcess} = require('electron');
 const path=require('path');
 const crypto=require('crypto');
 let server=null;
@@ -13,6 +13,8 @@ const DESKTOP_CLIENT_TOKEN=crypto.randomBytes(32).toString('hex');
 const {isAppPage,externalUrlAllowed,desktopHeaderAllowed,permissionAllowed,rememberedLoginBackendAllowed,ipcArgsAllowed}=require('./lib/electron-navigation-policy.cjs');
 const {openCappedLog}=require('./lib/capped-log.cjs');
 const {createReadyWatcher}=require('./lib/backend-ready.cjs');
+// The packaged app has no menu bar, no developer tools and no reload shortcuts (lib/electron-app-menu.cjs).
+const {devToolsAllowed,appMenuTemplate}=require('./lib/electron-app-menu.cjs');
 const APP_INDEX=path.join(__dirname,'dist','index.html');
 // Debug phase (4.18.31): one CONTROL per user session. A second launch started a second backend that
 // failed on the busy port (dialog "exited with code 1") while its window talked to the first
@@ -173,7 +175,7 @@ function waitForBackend(retries=200){
 }
 
 async function createWindow(){
-  const win=new BrowserWindow({width:1440,height:960,minWidth:1100,minHeight:720,backgroundColor:'#09090f',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,preload:path.join(__dirname,'electron-preload.cjs')}});
+  const win=new BrowserWindow({width:1440,height:960,minWidth:1100,minHeight:720,backgroundColor:'#09090f',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,devTools:devToolsAllowed(app.isPackaged),preload:path.join(__dirname,'electron-preload.cjs')}});
   mainWebContentsId=win.webContents.id;
   win.webContents.session.webRequest.onBeforeSendHeaders({urls:[`http://${HOST}:${PORT}/*`]},(details,callback)=>{
     if(desktopHeaderAllowed(details,mainWebContentsId,APP_INDEX)) details.requestHeaders['X-COD4X-Desktop']=DESKTOP_CLIENT_TOKEN;
@@ -185,12 +187,17 @@ async function createWindow(){
   backendReady=true;
   win.loadFile(APP_INDEX);
 }
+function applyAppMenu(){
+  const template=appMenuTemplate(process.platform,app.isPackaged);
+  if(template===undefined) return; // development run: Electron's default menu stays
+  Menu.setApplicationMenu(template?Menu.buildFromTemplate(template):null);
+}
 // Security audit 4.18.26 (A6-3): refuse every web permission except what permissionAllowed grants.
 function restrictPermissions(session){
   session.setPermissionRequestHandler((contents,permission,callback)=>callback(permissionAllowed({permission,webContentsId:contents?.id,url:contents?.getURL?.()},mainWebContentsId,APP_INDEX)));
   session.setPermissionCheckHandler((contents,permission)=>permissionAllowed({permission,webContentsId:contents?.id,url:contents?.getURL?.()},mainWebContentsId,APP_INDEX));
 }
-app.whenReady().then(async()=>{if(!SINGLE_INSTANCE)return;if(BACKEND_ONLY){startBackend();return;}restrictPermissions(require('electron').session.defaultSession);startBackend();await createWindow();app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0)createWindow();});});
+app.whenReady().then(async()=>{if(!SINGLE_INSTANCE)return;if(BACKEND_ONLY){startBackend();return;}applyAppMenu();restrictPermissions(require('electron').session.defaultSession);startBackend();await createWindow();app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0)createWindow();});});
 app.on('before-quit',()=>{app.isQuitting=true;if(server)server.kill();});
 app.on('window-all-closed',()=>{if(!BACKEND_ONLY&&process.platform!=='darwin')app.quit();});
 if(BACKEND_ONLY) for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>{app.isQuitting=true;if(server&&!serverExited)server.kill();else app.exit(0);});
