@@ -920,7 +920,7 @@ function validateProfile(body) {
   if (!policyState.security.allowedCod4xVersions.includes(p.cod4x)) throw new Error("Unsupported CoD4x version");
   if (![...FPS_PROMOD_VERSIONS, "custom"].includes(p.fps)) throw new Error("Unsupported FPS Promod version");
   if (!["none", "fpschallenge", "cod4x", "ruscod"].includes(p.anticheat || "none")) throw new Error("Unsupported anti-cheat provider");
-  if (!["native", "b3", "raid"].includes(p.adminIntegration || "native")) throw new Error("Unsupported admin integration");
+  if (!["native", "b3"].includes(p.adminIntegration || "native")) throw new Error("Unsupported admin integration");
   if (p.fpsacVersion && !FPSAC_RELEASES.includes(String(p.fpsacVersion))) throw new Error("Unsupported FPSAC version");
   if (!policyState.security.targets.includes(String(p.target || "server"))) throw new Error("Unsupported client/server target");
   const relative = normalizeSafeRelativePath(p.path);
@@ -1964,12 +1964,7 @@ app.post("/api/rcon/execute", requirePermission("server.manage"), async (req,res
 app.post("/api/admin/test", requirePermission("server.manage"), async (req,res) => {
   try {
     const provider=req.body?.provider||"native";
-    if (!["native","b3","raid"].includes(provider)) throw new Error("Unsupported admin integration");
-    if (provider==="raid") {
-      const u=new URL(String(req.body?.endpoint||""));
-      if (!["http:","https:"].includes(u.protocol)) throw new Error("RAID endpoint must use HTTP(S)");
-      return res.json({ok:true,provider,mode:"config-validation-only",endpoint:u.origin+u.pathname});
-    }
+    if (!["native","b3"].includes(provider)) throw new Error("Unsupported admin integration");
     res.json({ok:true,provider,mode:provider==="b3"?"profile":"local-rcon"});
   } catch(e) { res.status(400).json({ok:false,error:e.message}); }
 });

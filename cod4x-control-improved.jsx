@@ -132,29 +132,8 @@ const EBC_PROMOD_PROFILES = [
   {id:"custom",name:"Custom Promod",source:"local",version:"operator supplied"}
 ];
 
-const SERVER_VALIDATION_CHECKS = [
-  {id:"files",name:"Server files",description:"CoD4x executable and server directory"},
-  {id:"mod",name:"Mod layout",description:"main/mod files and provider manifest"},
-  {id:"config",name:"Configuration",description:"server.cfg and required DVARs"},
-  {id:"rcon",name:"RCON",description:"endpoint and credential configuration"},
-  {id:"ac",name:"Anti-Cheat",description:"selected provider profile"},
-  {id:"admin",name:"Admin integration",description:"B3 / IW4MAdmin / Native RCON"}
-];
-
-const SERVER_MODULES = [
-  {id:"core",name:"CoD4x Core",enabled:true},
-  {id:"rcon",name:"RCON Console",enabled:true},
-  {id:"players",name:"Player Manager",enabled:true},
-  {id:"mods",name:"Mod Manager",enabled:true},
-  {id:"anticheat",name:"Anti-Cheat Center",enabled:true},
-  {id:"b3",name:"B3 Provider",enabled:true},
-  {id:"iw4madmin",name:"IW4MAdmin Provider",enabled:true},
-  {id:"backup",name:"Backup & Recovery",enabled:true}
-];
-
 const ADMIN_INTEGRATIONS = [
   {id:"b3",name:"BigBrotherBot (B3)",version:"1.10.10 / CoD4X",note:"RCON/log based administration"},
-  {id:"raid",name:"RAID Server Admin Tool",version:"RCON adapter",note:"Configurable adapter; no unverified API is hard-coded"},
   {id:"native",name:"Native CoD4x RCON",version:"built-in",note:"Direct RCON"}
 ];
 
@@ -694,13 +673,10 @@ function ConfigBuilder({t,lang}) {
   const [promodProvider,setPromodProvider]=useState("ebc-pm");
   const [promodInstallMode,setPromodInstallMode]=useState("existing");
   const [promodSourcePath,setPromodSourcePath]=useState("");
-  const [adminIntegration,setAdminIntegration]=useState("native-rcon");
+  const [adminIntegration,setAdminIntegration]=useState("native");
   const [b3Prefix,setB3Prefix]=useState("!");
   const [b3LogPath,setB3LogPath]=useState("games_mp.log");
   const [b3AutoBan,setB3AutoBan]=useState(false);
-  const [raidEndpoint,setRaidEndpoint]=useState("http://127.0.0.1:8080/api");
-  const [raidApiKey,setRaidApiKey]=useState("");
-  const [raidLogPath,setRaidLogPath]=useState("games_mp.log");
   const [cod4xAcStrict,setCod4xAcStrict]=useState(false);
   const [cod4xAcLogs,setCod4xAcLogs]=useState(true);
   const [ruscodMode,setRuscodeMode]=useState("balanced");
@@ -924,12 +900,6 @@ set g_log "${cfg.g_log}"
           <label style={{display:"flex",gap:8,alignItems:"center",fontSize:11,color:C.text}}>
             <input type="checkbox" checked={b3AutoBan} onChange={e=>setB3AutoBan(e.target.checked)}/>Automatic B3 ban enforcement
           </label>
-        </div>}
-        {adminIntegration==="raid" && <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:12,marginBottom:14}}>
-          <Field label="RAID endpoint"><input style={inputStyle} placeholder="http://127.0.0.1:PORT/api" value={raidEndpoint} onChange={e=>setRaidEndpoint(e.target.value)}/></Field>
-          <Field label="RAID API key"><input type="password" style={inputStyle} value={raidApiKey} onChange={e=>setRaidApiKey(e.target.value)} autoComplete="off"/></Field>
-          <Field label="Game log"><input style={inputStyle} value={raidLogPath} onChange={e=>setRaidLogPath(e.target.value)}/></Field>
-          <div style={{color:C.muted,fontSize:10,lineHeight:1.5}}>RAID is an adapter. No undocumented API or command syntax is assumed.</div>
         </div>}
       </div>
 
