@@ -75,6 +75,10 @@ test('public exposure: firewall and master list decide, the connect address uses
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 3, allowRules: 0 } }), 'firewall').code, 'JOIN_FIREWALL_NO_RULE');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 3, allowRules: 2 } }), 'firewall').code, 'JOIN_FIREWALL_ALLOWED');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 3, allowRules: 2, blockRules: 1 } }), 'firewall').code, 'JOIN_FIREWALL_BLOCKED', 'a block rule wins');
+  // PR #112 review: rules limited to some addresses do not speak for every player.
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, allowRules: 1, blockRules: 0, scopedBlockRules: 1 } }), 'firewall').code, 'JOIN_FIREWALL_SCOPED_BLOCK');
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, allowRules: 0, blockRules: 0, scopedAllowRules: 2 } }), 'firewall').code, 'JOIN_FIREWALL_SCOPED_ALLOW');
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, allowRules: 1, blockRules: 0, scopedAllowRules: 2 } }), 'firewall').code, 'JOIN_FIREWALL_ALLOWED');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 0, allowRules: 0 } }), 'firewall').code, 'JOIN_FIREWALL_OFF');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: null }), 'firewall').code, 'JOIN_FIREWALL_UNKNOWN');
   assert.equal(byId(evaluateJoin({ ...pub, platform: 'linux' }), 'firewall').code, 'JOIN_FIREWALL_LINUX');
@@ -96,13 +100,14 @@ test('windowsFirewallAllows passes the core path through the environment and par
   const calls = [];
   const run = (file, args, options, done) => { calls.push({ file, args, options }); done(null, '{"activeProfiles":"Public","enabledProfiles":1,"allowRules":1}'); };
   const core = "C:\\Games\\it's here\\cod4x18_dedrun.exe";
-  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { activeProfiles: ['Public'], enabledProfiles: 1, allowRules: 1, blockRules: 0 });
+  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { activeProfiles: ['Public'], enabledProfiles: 1, allowRules: 1, blockRules: 0, scopedAllowRules: 0, scopedBlockRules: 0 });
   // PR #112 review: every query stops on error and rules are matched to the connected network's profile.
   const script = calls[0].args.at(-1);
   assert.doesNotMatch(script, /SilentlyContinue/);
   assert.match(script, /Get-NetConnectionProfile/);
   assert.match(script, /blockRules=/);
-  assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 4, 'rules, filters and profiles come from the effective policy');
+  assert.match(script, /Get-NetFirewallAddressFilter -All -PolicyStore ActiveStore/);
+  assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 5, 'rules, filters and profiles come from the effective policy');
   assert.match(script, /\$_\.Profile\.ToString\(\)/);
   assert.equal(calls[0].file, 'powershell.exe');
   assert.equal(calls[0].options.env.COD4X_DIAG_CORE, core);

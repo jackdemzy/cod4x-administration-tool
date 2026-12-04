@@ -38,6 +38,8 @@ const TEXTS = {
   JOIN_FIREWALL_UNKNOWN: d => [`Die Windows-Firewall konnte nicht abgefragt werden. Eingehendes UDP ${d.port} für den Core freigeben.`, `The Windows firewall could not be queried. Allow inbound UDP ${d.port} for the core.`],
   JOIN_FIREWALL_OFF: d => [`Die Windows-Firewall ist für das aktuelle Netzwerkprofil aus${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}.`, `The Windows firewall is off for the current network profile${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}.`],
   JOIN_FIREWALL_BLOCKED: d => [`${d.rules} Sperrregel(n) der Windows-Firewall blockieren eingehendes UDP ${d.port} bzw. den Core im aktuellen Netzwerkprofil${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}. Sperrregeln gehen Freigaben vor: Regel deaktivieren oder einschränken.`, `${d.rules} Windows firewall block rule(s) block inbound UDP ${d.port} or the core in the current network profile${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}. Block rules win over allow rules: disable or narrow the rule.`],
+  JOIN_FIREWALL_SCOPED_BLOCK: d => [`${d.rules} Sperrregel(n) der Windows-Firewall für UDP ${d.port} bzw. den Core gelten nur für bestimmte Adressen${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}. Spieler aus diesen Adressbereichen werden blockiert; die Regel prüfen.`, `${d.rules} Windows firewall block rule(s) for UDP ${d.port} or the core apply to certain addresses only${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}. Players from those ranges are blocked; check the rule.`],
+  JOIN_FIREWALL_SCOPED_ALLOW: d => [`Die Freigabe(n) der Windows-Firewall für UDP ${d.port} bzw. den Core gelten nur für bestimmte Adressen${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}. Spieler außerhalb dieser Bereiche werden blockiert; für alle Spieler die Remote-Adresse auf „Beliebig“ stellen.`, `The Windows firewall allow rule(s) for UDP ${d.port} or the core apply to certain addresses only${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}. Players outside those ranges are blocked; set the remote address to "Any" to admit everyone.`],
   JOIN_FIREWALL_ALLOWED: d => [`Die Windows-Firewall hat ${d.rules} Freigaberegel(n) für eingehendes UDP ${d.port} bzw. den Core im aktuellen Netzwerkprofil${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}.`, `The Windows firewall has ${d.rules} allow rule(s) for inbound UDP ${d.port} or the core in the current network profile${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}.`],
   JOIN_FIREWALL_NO_RULE: d => [`Keine Windows-Firewall-Regel gibt im aktuellen Netzwerkprofil${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''} eingehendes UDP ${d.port} oder den Core frei. Spieler von außen werden dann blockiert. Regel anlegen, z. B. als Administrator: netsh advfirewall firewall add rule name="CoD4x ${d.port}" dir=in action=allow protocol=UDP localport=${d.port}`, `No Windows firewall rule allows inbound UDP ${d.port} or the core in the current network profile${d.profiles?.length ? ` (${d.profiles.join(', ')})` : ''}. Players from outside are then blocked. Add a rule, for example as administrator: netsh advfirewall firewall add rule name="CoD4x ${d.port}" dir=in action=allow protocol=UDP localport=${d.port}`],
   JOIN_MASTER_NOT_NEEDED: () => ['Bei lokaler Bindung nicht nötig.', 'Not needed with local binding.'],
@@ -76,13 +78,15 @@ export function JoinDiagnosisReport({ diagnosis, de }) {
 }
 
 export function InstanceJoinDiagnosis({ instance, request, de }) {
-  const [diagnosis, setDiagnosis] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [diagnosis, setDiagnosis] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [denied, setDenied] = useState(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   async function run() {
     setBusy(true); setError('');
     try {
       const response = await request(`/api/instances/${encodeURIComponent(instance.id)}/join-diagnosis`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      // Read-only roles see the panel but may not run the probes (server.manage, PR #112 review).
+      if (response.status === 403) { if (mounted.current) setDenied(true); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.code || data.error || `HTTP ${response.status}`);
       if (mounted.current) setDiagnosis(data.diagnosis);
@@ -92,7 +96,8 @@ export function InstanceJoinDiagnosis({ instance, request, de }) {
   return <details style={{ marginTop: 12 }}>
     <summary>{de ? 'Beitritts-Diagnose (Spieler kommen nicht rein)' : 'Join diagnosis (players cannot join)'}</summary>
     <p>{de ? 'Prüft Server, Port, Core, Startdatei, Netzwerk, Firewall und Master-Liste und erklärt, warum ein Beitritt scheitern kann. Es wird nichts geändert.' : 'Checks the server, port, core, launch file, network, firewall and master list and explains why joining may fail. Nothing is changed.'}</p>
-    <button disabled={busy} onClick={run}>{busy ? (de ? 'Prüfe …' : 'Checking …') : (de ? 'Diagnose starten' : 'Run diagnosis')}</button>
+    {denied && <p role="status">{de ? 'Für die Diagnose fehlt die Berechtigung „Serverinstanzen und Betriebssteuerung verwalten“ (server.manage).' : 'Running the diagnosis needs the permission "Manage server instances and operation" (server.manage).'}</p>}
+    <button disabled={busy || denied} onClick={run}>{busy ? (de ? 'Prüfe …' : 'Checking …') : (de ? 'Diagnose starten' : 'Run diagnosis')}</button>
     {error && <p role="alert">{error}</p>}
     <JoinDiagnosisReport diagnosis={diagnosis} de={de}/>
   </details>;

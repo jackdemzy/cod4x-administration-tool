@@ -43,4 +43,5 @@ test('the report names the cause and the connect address; the panel starts close
   const panel = render('InstanceJoinDiagnosis', { instance: { id: 'public-01' }, de: false, request: () => { throw new Error('SSR must not fetch'); } });
   assert.match(panel, /Join diagnosis \(players cannot join\)/);
   assert.match(panel, /Run diagnosis/);
+  assert.doesNotMatch(panel, /server\.manage/, 'the permission note only follows a refused run');
 });
