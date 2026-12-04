@@ -26,16 +26,21 @@ test('a healthy loopback server passes and names the local connect address', () 
 });
 
 test('PR #107: the game client on 0.0.0.0 next to a loopback server is named as the cause', () => {
-  const report = evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 4501, name: 'cod4x18_dedrun' }, { pid: 777, name: 'iw3mp' }] });
+  const report = evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 4501, name: 'cod4x18_dedrun', addresses: ['127.0.0.1'] }, { pid: 777, name: 'iw3mp', addresses: ['0.0.0.0'] }] });
   assert.equal(report.verdict, 'PROBLEM');
   const port = byId(report, 'port');
   assert.equal(port.code, 'JOIN_CLIENT_PORT_TAKEN');
-  assert.deepEqual(port.detail.owners, [{ pid: 777, name: 'iw3mp' }]);
+  assert.deepEqual(port.detail.owners, [{ pid: 777, name: 'iw3mp', addresses: ['0.0.0.0'] }]);
   assert.equal(port.detail.gameClient, true);
   // PR #112 review: a refused guard without a confirmed other holder is no port conflict.
   assert.equal(byId(evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 4501, name: 'cod4x18_dedrun' }] }), 'port').code, 'JOIN_CLIENT_PORT_GUARD_FAILED');
-  assert.deepEqual(byId(evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: null }), 'port').detail, { port: 28960, ownersKnown: false });
-  assert.equal(byId(evaluateJoin({ ...healthy, backendPid: 900, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 4501, name: 'cod4x18_dedrun' }, { pid: 900, name: 'COD4X CONTROL' }] }), 'port').code, 'JOIN_CLIENT_PORT_GUARD_FAILED', 'the backend\'s own guard socket is no conflict');
+  assert.deepEqual(byId(evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: null }), 'port').detail, { port: 28960, ownersKnown: false, owners: [] });
+  // A holder on a specific interface blocks the guard but diverts nothing: no confirmed conflict.
+  const specific = byId(evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 55, name: 'other', addresses: ['192.168.1.5'] }] }), 'port');
+  assert.equal(specific.code, 'JOIN_CLIENT_PORT_GUARD_FAILED');
+  assert.deepEqual(specific.detail.owners.map(owner => owner.pid), [55]);
+  assert.equal(byId(evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 56, name: 'x', addresses: ['::'] }] }), 'port').code, 'JOIN_CLIENT_PORT_TAKEN');
+  assert.equal(byId(evaluateJoin({ ...healthy, backendPid: 900, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 4501, name: 'cod4x18_dedrun' }, { pid: 900, name: 'COD4X CONTROL', addresses: ['::'] }] }), 'port').code, 'JOIN_CLIENT_PORT_GUARD_FAILED', 'the backend\'s own guard socket is no conflict');
 });
 
 test('a stopped server reports a busy port and its holder before the start fails', () => {
@@ -141,7 +146,7 @@ async function managerFixture(t, { status = 'RUNNING', checkPort = async () => {
   const calls = { probe: 0, firewall: 0 };
   const manager = new ServerInstanceManager({ store, portGuard, rconService, masterService, runtimeFactory: () => runtime, joinProbes: {
     probe: async () => { calls.probe++; return { reachable: true, latencyMs: 1, mapname: 'mp_backlot', clients: 0, maxClients: 18 }; },
-    portOwners: async () => [{ pid: 777, name: 'iw3mp' }],
+    portOwners: async () => [{ pid: 777, name: 'iw3mp', addresses: ['0.0.0.0'] }],
     firewall: async () => { calls.firewall++; return { enabledProfiles: 3, allowRules: 0 }; },
     coreBuild: async () => ({ version: '21.2', commit: 'a'.repeat(40) }),
     ...joinProbes,
