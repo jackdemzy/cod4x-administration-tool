@@ -33,5 +33,9 @@ test('electron-main applies the menu rule before the window and turns the develo
   assert.match(main, /devTools:devToolsAllowed\(app\.isPackaged\)/);
   assert.match(main, /appMenuTemplate\(process\.platform,app\.isPackaged\)/);
   assert.match(main, /Menu\.setApplicationMenu\(/);
-  assert.ok(main.indexOf('applyAppMenu();') < main.indexOf('await createWindow();'), 'menu set before the first window');
+  const call = main.indexOf('applyAppMenu();');
+  const window = main.indexOf('await createWindow();');
+  assert.ok(call >= 0, 'the start path applies the menu rule');
+  assert.ok(window >= 0, 'the start path creates the window');
+  assert.ok(call < window, 'menu set before the first window');
 });
