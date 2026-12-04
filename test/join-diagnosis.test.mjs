@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { evaluateJoin, windowsFirewallAllows, JOIN_CHECK_STATUSES } from '../lib/join-diagnosis.mjs';
+import { ServerInstanceStore } from '../lib/server-instance-store.mjs';
+import { ServerInstanceManager } from '../lib/server-instance-manager.mjs';
+
+const healthy = {
+  platform: 'windows', port: 28960, scope: 'LOOPBACK', runtimeStatus: 'RUNNING', serverPid: 4501,
+  probe: { reachable: true, latencyMs: 2, mapname: 'mp_backlot', clients: 1, maxClients: 18 },
+  clientPortGuard: 'HELD', coreLabel: '21.2', coreBuild: { version: '21.2', commit: '0beb470e'.padEnd(40, '0') },
+  coreSupport: { complete: true, missing: [] }, provisioning: 'PROVISIONED',
+};
+const byId = (report, id) => report.checks.find(entry => entry.id === id);
+
+test('a healthy loopback server passes and names the local connect address', () => {
+  const report = evaluateJoin(healthy);
+  assert.equal(report.verdict, 'OK');
+  assert.equal(report.connect, '127.0.0.1:28960');
+  assert.deepEqual(report.checks.map(entry => entry.id), ['server-running', 'server-answers', 'port', 'core-version', 'core-files', 'launch-file', 'network', 'firewall', 'master']);
+  assert.ok(report.checks.every(entry => JOIN_CHECK_STATUSES.includes(entry.status)));
+  assert.equal(byId(report, 'network').code, 'JOIN_NETWORK_LOOPBACK');
+  assert.equal(byId(report, 'firewall').status, 'SKIP');
+});
+
+test('PR #107: the game client on 0.0.0.0 next to a loopback server is named as the cause', () => {
+  const report = evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 4501, name: 'cod4x18_dedrun' }, { pid: 777, name: 'iw3mp' }] });
+  assert.equal(report.verdict, 'PROBLEM');
+  const port = byId(report, 'port');
+  assert.equal(port.code, 'JOIN_CLIENT_PORT_TAKEN');
+  assert.deepEqual(port.detail.owners, [{ pid: 777, name: 'iw3mp' }]);
+  assert.equal(port.detail.gameClient, true);
+});
+
+test('a stopped server reports a busy port and its holder before the start fails', () => {
+  const report = evaluateJoin({ ...healthy, runtimeStatus: 'STOPPED', probe: null, portFree: false, portOwners: [{ pid: 777, name: 'iw3mp' }] });
+  assert.equal(byId(report, 'server-running').code, 'JOIN_SERVER_NOT_RUNNING');
+  assert.equal(byId(report, 'port').code, 'JOIN_PORT_HELD_BY_CLIENT');
+  assert.equal(byId(report, 'server-answers').status, 'SKIP');
+  assert.equal(byId(report, 'launch-file').status, 'SKIP');
+  assert.equal(evaluateJoin({ ...healthy, runtimeStatus: 'STOPPED', portFree: false, portOwners: [{ pid: 9, name: 'other' }] }).checks[2].code, 'JOIN_PORT_BUSY');
+  assert.equal(evaluateJoin({ ...healthy, runtimeStatus: 'STOPPED', portFree: true }).checks[2].code, 'JOIN_PORT_FREE');
+});
+
+test('PR #108: a core whose embedded version contradicts its label fails', () => {
+  const report = evaluateJoin({ ...healthy, coreLabel: '21.3' });
+  assert.equal(byId(report, 'core-version').code, 'JOIN_CORE_VERSION_MISMATCH');
+  assert.deepEqual([byId(report, 'core-version').detail.detected, byId(report, 'core-version').detail.label], ['21.2', '21.3']);
+  assert.equal(byId(evaluateJoin({ ...healthy, coreBuild: null }), 'core-version').status, 'INFO');
+});
+
+test('PR #107: missing core package files and an unconfirmed launch file are reported', () => {
+  const report = evaluateJoin({ ...healthy, coreSupport: { complete: false, missing: ['main/xbase_00.iwd', 'zone/cod4x_patchv2.ff'] }, provisioning: 'UNKNOWN' });
+  assert.equal(report.verdict, 'PROBLEM');
+  assert.deepEqual(byId(report, 'core-files').detail.missing, ['main/xbase_00.iwd', 'zone/cod4x_patchv2.ff']);
+  assert.equal(byId(report, 'launch-file').code, 'JOIN_LAUNCH_FILE_UNCONFIRMED');
+  assert.equal(byId(evaluateJoin({ ...healthy, provisioning: 'UNKNOWN' }), 'launch-file').status, 'WARN');
+});
+
+test('a silent, loading or full server is told apart', () => {
+  assert.equal(byId(evaluateJoin({ ...healthy, probe: { reachable: false, code: 'RCON_TIMEOUT' } }), 'server-answers').code, 'JOIN_SERVER_SILENT');
+  assert.equal(byId(evaluateJoin({ ...healthy, runtimeStatus: 'STARTING', probe: { reachable: false } }), 'server-answers').code, 'JOIN_SERVER_LOADING');
+  const full = evaluateJoin({ ...healthy, probe: { ...healthy.probe, clients: 18 } });
+  assert.equal(byId(full, 'server-answers').code, 'JOIN_SERVER_FULL');
+  assert.equal(full.verdict, 'WARNING');
+});
+
+test('public exposure: firewall and master list decide, the connect address uses the public address', () => {
+  const pub = { ...healthy, scope: 'PUBLIC', publicAddress: '203.0.113.5', clientPortGuard: 'NONE' };
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 3, allowRules: 0 } }), 'firewall').code, 'JOIN_FIREWALL_NO_RULE');
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 3, allowRules: 2 } }), 'firewall').code, 'JOIN_FIREWALL_ALLOWED');
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 0, allowRules: 0 } }), 'firewall').code, 'JOIN_FIREWALL_OFF');
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: null }), 'firewall').code, 'JOIN_FIREWALL_UNKNOWN');
+  assert.equal(byId(evaluateJoin({ ...pub, platform: 'linux' }), 'firewall').code, 'JOIN_FIREWALL_LINUX');
+  assert.equal(byId(evaluateJoin({ ...pub, master: { state: 'HEARTBEAT_OK' } }), 'master').code, 'JOIN_MASTER_LISTED');
+  assert.equal(byId(evaluateJoin({ ...pub, master: { state: 'NOT_CONFIGURED' } }), 'master').code, 'JOIN_MASTER_NO_TOKEN');
+  assert.equal(byId(evaluateJoin({ ...pub, master: { state: 'REGISTERING', reason: 'MASTER_LIST_NOT_LISTED' } }), 'master').code, 'JOIN_MASTER_NOT_CONFIRMED');
+  assert.equal(byId(evaluateJoin(pub), 'port').code, 'JOIN_PORT_OWNED');
+  assert.equal(evaluateJoin(pub).connect, '203.0.113.5:28960');
+  assert.equal(evaluateJoin({ ...pub, publicAddress: '2001:db8::5' }).connect, '[2001:db8::5]:28960');
+  assert.equal(evaluateJoin({ ...pub, publicAddress: null }).connect, null);
+});
+
+test('windowsFirewallAllows passes the core path through the environment and parses the counts', async () => {
+  const calls = [];
+  const run = (file, args, options, done) => { calls.push({ file, args, options }); done(null, '{"enabledProfiles":3,"allowRules":1}'); };
+  const core = "C:\\Games\\it's here\\cod4x18_dedrun.exe";
+  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { enabledProfiles: 3, allowRules: 1 });
+  assert.equal(calls[0].file, 'powershell.exe');
+  assert.equal(calls[0].options.env.COD4X_DIAG_CORE, core);
+  assert.ok(!calls[0].args.join(' ').includes(core), 'the path never enters the command text');
+  assert.equal(await windowsFirewallAllows(28960, core, { run, platform: 'linux' }), null);
+  assert.equal(await windowsFirewallAllows(0, core, { run, platform: 'win32' }), null);
+  assert.equal(await windowsFirewallAllows(28960, core, { run: (f, a, o, done) => done(new Error('denied')), platform: 'win32' }), null);
+  assert.equal(await windowsFirewallAllows(28960, core, { run: (f, a, o, done) => done(null, 'not json'), platform: 'win32' }), null);
+  assert.equal(await windowsFirewallAllows(28960, core, { run: (f, a, o, done) => done(null, '{"enabledProfiles":"x"}'), platform: 'win32' }), null);
+});
+
+async function managerFixture(t, { status = 'RUNNING', checkPort = async () => {}, joinProbes = {}, portGuard = null, rconService = null, masterService = null } = {}) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-join-diagnosis-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const executablePath = path.join(root, 'core', 'cod4x18_dedrun.exe');
+  await fs.mkdir(path.dirname(executablePath), { recursive: true });
+  await fs.writeFile(executablePath, 'fixture');
+  for (const dir of ['main', 'zone']) await fs.mkdir(path.join(root, 'game', dir), { recursive: true });
+  await fs.writeFile(path.join(root, 'game', 'main', 'pak0.iwd'), 'fixture');
+  await fs.writeFile(path.join(root, 'game', 'zone', 'common.ff'), 'fixture');
+  const store = new ServerInstanceStore({ root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} });
+  await store.load();
+  await store.create({ id: 'public-01', name: 'Public 01', platform: 'windows', serverCore: { executablePath, version: '21.2' }, basePath: path.join(root, 'game'), port: 28960 });
+  store.checkPort = checkPort; // the port check of the diagnosis, not of the create
+  const runtime = { state: { status, runId: 'run-1', pid: 4501 }, loadRuntimeState: async () => {}, reconcileRuntimeState: async () => {}, persistRuntimeState: async () => {} };
+  const calls = { probe: 0, firewall: 0 };
+  const manager = new ServerInstanceManager({ store, portGuard, rconService, masterService, runtimeFactory: () => runtime, joinProbes: {
+    probe: async () => { calls.probe++; return { reachable: true, latencyMs: 1, mapname: 'mp_backlot', clients: 0, maxClients: 18 }; },
+    portOwners: async () => [{ pid: 777, name: 'iw3mp' }],
+    firewall: async () => { calls.firewall++; return { enabledProfiles: 3, allowRules: 0 }; },
+    coreBuild: async () => ({ version: '21.2', commit: 'a'.repeat(40) }),
+    ...joinProbes,
+  } });
+  return { manager, store, runtime, calls };
+}
+
+test('the manager collects the facts of a running instance; missing core files are found on disk', async t => {
+  const portGuard = { sync: async () => {}, release: async () => {}, state: () => 'UNAVAILABLE' };
+  const rconService = { status: () => ({ provisionedRunId: 'run-1', provisioning: 'UNKNOWN' }) };
+  const { manager, calls } = await managerFixture(t, { portGuard, rconService });
+  const report = await manager.joinDiagnosis('public-01');
+  assert.equal(report.instanceId, 'public-01');
+  assert.ok(Date.parse(report.checkedAt));
+  assert.equal(byId(report, 'server-answers').code, 'JOIN_SERVER_ANSWERS');
+  assert.equal(byId(report, 'port').code, 'JOIN_CLIENT_PORT_TAKEN');
+  assert.equal(byId(report, 'launch-file').code, 'JOIN_LAUNCH_FILE_UNCONFIRMED');
+  assert.equal(byId(report, 'core-files').code, 'JOIN_CORE_FILES_MISSING');
+  assert.equal(byId(report, 'core-version').code, 'JOIN_CORE_VERSION_OK');
+  assert.equal(calls.firewall, 0, 'no firewall query for a loopback instance');
+});
+
+test('the manager ignores provisioning of an earlier run and checks the port of a stopped instance', async t => {
+  const busy = async () => { throw Object.assign(new Error('busy'), { code: 'INSTANCE_PORT_UNAVAILABLE', owners: [{ pid: 777, name: 'iw3mp' }] }); };
+  const rconService = { status: () => ({ provisionedRunId: 'run-0', provisioning: 'PROVISIONED' }) };
+  const { manager, calls } = await managerFixture(t, { status: 'STOPPED', checkPort: busy, rconService });
+  const report = await manager.joinDiagnosis('public-01');
+  assert.equal(calls.probe, 0);
+  assert.equal(byId(report, 'port').code, 'JOIN_PORT_HELD_BY_CLIENT');
+  assert.equal(byId(report, 'launch-file').status, 'SKIP');
+});
+
+test('a public instance gets the firewall and master checks; concurrent runs share one diagnosis', async t => {
+  const masterService = { status: async () => ({ state: 'REGISTERING', reason: 'MASTER_LIST_NOT_LISTED' }) };
+  const { manager, store, calls } = await managerFixture(t, { masterService, joinProbes: { probe: async () => { throw Object.assign(new Error('t'), { code: 'RCON_TIMEOUT' }); } } });
+  await store.setNetwork('public-01', { scope: 'PUBLIC', publicAddress: '203.0.113.5' });
+  const [first, second] = await Promise.all([manager.joinDiagnosis('public-01'), manager.joinDiagnosis('public-01')]);
+  assert.equal(first, second);
+  assert.equal(calls.firewall, 1);
+  assert.equal(byId(first, 'server-answers').detail.code, 'RCON_TIMEOUT');
+  assert.equal(byId(first, 'firewall').code, 'JOIN_FIREWALL_NO_RULE');
+  assert.equal(byId(first, 'master').code, 'JOIN_MASTER_NOT_CONFIRMED');
+  assert.equal(first.connect, '203.0.113.5:28960');
+  await assert.rejects(manager.joinDiagnosis('missing-01'), { code: 'INSTANCE_NOT_FOUND' });
+});

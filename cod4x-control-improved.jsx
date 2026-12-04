@@ -10,6 +10,7 @@ const InstanceCredentialEditor = lazyPanel(() => import("./lib/instance-credenti
 const RemoteHostsPanel = lazyPanel(() => import("./lib/remote-hosts.jsx"), "RemoteHostsPanel");
 const InstanceRconConsole = lazyPanel(() => import("./lib/instance-rcon-console.jsx"), "InstanceRconConsole");
 const InstanceMasterStatus = lazyPanel(() => import("./lib/instance-master-status.jsx"), "InstanceMasterStatus");
+const InstanceJoinDiagnosis = lazyPanel(() => import("./lib/instance-join-diagnosis.jsx"), "InstanceJoinDiagnosis");
 const InstancePluginManager = lazyPanel(() => import("./lib/instance-plugin-manager.jsx"), "InstancePluginManager");
 const B3DependencyPanel = lazyPanel(() => import("./lib/b3-dependency-panel.jsx"), "B3DependencyPanel");
 const InstanceB3Runtime = lazyPanel(() => import("./lib/instance-b3-runtime.jsx"), "InstanceB3Runtime");
@@ -1403,6 +1404,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x})
       <InstanceRconConsole instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceOnlinePlayers instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceMasterStatus instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
+      <InstanceJoinDiagnosis instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstancePluginManager instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceB3Runtime instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceB3Database instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />

@@ -33,6 +33,11 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 - **Network**
   - local only by default
   - public only after explicit confirmation
+- **Join diagnosis** (per instance, read-only)
+  - explains why players cannot join: server not running or silent, port held by
+    another program (for example the CoD4 game), core version label wrong, core
+    package files missing, launch file not confirmed, local-only binding,
+    Windows firewall rule missing, master list not confirming reachability
 
 ## Configuration
 
