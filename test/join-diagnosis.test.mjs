@@ -74,7 +74,12 @@ test('public exposure: firewall and master list decide, the connect address uses
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 0, allowRules: 0 } }), 'firewall').code, 'JOIN_FIREWALL_OFF');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: null }), 'firewall').code, 'JOIN_FIREWALL_UNKNOWN');
   assert.equal(byId(evaluateJoin({ ...pub, platform: 'linux' }), 'firewall').code, 'JOIN_FIREWALL_LINUX');
-  assert.equal(byId(evaluateJoin({ ...pub, master: { state: 'HEARTBEAT_OK' } }), 'master').code, 'JOIN_MASTER_LISTED');
+  const now = Date.parse('2026-12-04T20:30:00Z');
+  assert.equal(byId(evaluateJoin({ ...pub, now, master: { state: 'HEARTBEAT_OK', list: { checkedAt: '2026-12-04T20:25:00Z' } } }), 'master').code, 'JOIN_MASTER_LISTED');
+  // PR #112 review: an old list check no longer confirms reachability.
+  assert.equal(byId(evaluateJoin({ ...pub, now, master: { state: 'HEARTBEAT_OK', list: { checkedAt: '2026-12-04T18:00:00Z' } } }), 'master').code, 'JOIN_MASTER_STALE');
+  assert.equal(byId(evaluateJoin({ ...pub, now, master: { state: 'HEARTBEAT_OK', list: null } }), 'master').code, 'JOIN_MASTER_STALE');
+  assert.equal(byId(evaluateJoin({ ...pub, now, master: { state: 'HEARTBEAT_OK', list: { checkedAt: '2026-12-04T21:00:00Z' } } }), 'master').code, 'JOIN_MASTER_STALE');
   assert.equal(byId(evaluateJoin({ ...pub, master: { state: 'NOT_CONFIGURED' } }), 'master').code, 'JOIN_MASTER_NO_TOKEN');
   assert.equal(byId(evaluateJoin({ ...pub, master: { state: 'REGISTERING', reason: 'MASTER_LIST_NOT_LISTED' } }), 'master').code, 'JOIN_MASTER_NOT_CONFIRMED');
   assert.equal(byId(evaluateJoin(pub), 'port').code, 'JOIN_PORT_OWNED');
@@ -85,9 +90,14 @@ test('public exposure: firewall and master list decide, the connect address uses
 
 test('windowsFirewallAllows passes the core path through the environment and parses the counts', async () => {
   const calls = [];
-  const run = (file, args, options, done) => { calls.push({ file, args, options }); done(null, '{"enabledProfiles":3,"allowRules":1}'); };
+  const run = (file, args, options, done) => { calls.push({ file, args, options }); done(null, '{"activeProfiles":"Public","enabledProfiles":1,"allowRules":1}'); };
   const core = "C:\\Games\\it's here\\cod4x18_dedrun.exe";
-  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { enabledProfiles: 3, allowRules: 1 });
+  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { activeProfiles: ['Public'], enabledProfiles: 1, allowRules: 1 });
+  // PR #112 review: every query stops on error and rules are matched to the connected network's profile.
+  const script = calls[0].args.at(-1);
+  assert.doesNotMatch(script, /SilentlyContinue/);
+  assert.match(script, /Get-NetConnectionProfile/);
+  assert.match(script, /\$_\.Profile\.ToString\(\)/);
   assert.equal(calls[0].file, 'powershell.exe');
   assert.equal(calls[0].options.env.COD4X_DIAG_CORE, core);
   assert.ok(!calls[0].args.join(' ').includes(core), 'the path never enters the command text');
@@ -96,6 +106,7 @@ test('windowsFirewallAllows passes the core path through the environment and par
   assert.equal(await windowsFirewallAllows(28960, core, { run: (f, a, o, done) => done(new Error('denied')), platform: 'win32' }), null);
   assert.equal(await windowsFirewallAllows(28960, core, { run: (f, a, o, done) => done(null, 'not json'), platform: 'win32' }), null);
   assert.equal(await windowsFirewallAllows(28960, core, { run: (f, a, o, done) => done(null, '{"enabledProfiles":"x"}'), platform: 'win32' }), null);
+  assert.equal(await windowsFirewallAllows(28960, core, { run: (f, a, o, done) => done(null, '{"activeProfiles":[],"enabledProfiles":0,"allowRules":0}'), platform: 'win32' }), null, 'no connected profile is not "off"');
 });
 
 async function managerFixture(t, { status = 'RUNNING', checkPort = async () => {}, joinProbes = {}, portGuard = null, rconService = null, masterService = null } = {}) {
@@ -125,8 +136,9 @@ async function managerFixture(t, { status = 'RUNNING', checkPort = async () => {
 
 test('the manager collects the facts of a running instance; missing core files are found on disk', async t => {
   const portGuard = { sync: async () => {}, release: async () => {}, state: () => 'UNAVAILABLE' };
-  const rconService = { status: () => ({ provisionedRunId: 'run-1', provisioning: 'UNKNOWN' }) };
-  const { manager, calls } = await managerFixture(t, { portGuard, rconService });
+  const { manager, calls } = await managerFixture(t, { portGuard });
+  // PR #112 review: the launch file evidence of the run, also when it carried only the master token.
+  manager.launches.set('public-01', { runId: 'run-1', launchFile: 'UNKNOWN' });
   const report = await manager.joinDiagnosis('public-01');
   assert.equal(report.instanceId, 'public-01');
   assert.ok(Date.parse(report.checkedAt));
@@ -138,10 +150,10 @@ test('the manager collects the facts of a running instance; missing core files a
   assert.equal(calls.firewall, 0, 'no firewall query for a loopback instance');
 });
 
-test('the manager ignores provisioning of an earlier run and checks the port of a stopped instance', async t => {
+test('the manager ignores launch evidence of an earlier run and checks the port of a stopped instance', async t => {
   const busy = async () => { throw Object.assign(new Error('busy'), { code: 'INSTANCE_PORT_UNAVAILABLE', owners: [{ pid: 777, name: 'iw3mp' }] }); };
-  const rconService = { status: () => ({ provisionedRunId: 'run-0', provisioning: 'PROVISIONED' }) };
-  const { manager, calls } = await managerFixture(t, { status: 'STOPPED', checkPort: busy, rconService });
+  const { manager, calls } = await managerFixture(t, { status: 'STOPPED', checkPort: busy });
+  manager.launches.set('public-01', { runId: 'run-0', launchFile: 'PROVISIONED' });
   const report = await manager.joinDiagnosis('public-01');
   assert.equal(calls.probe, 0);
   assert.equal(byId(report, 'port').code, 'JOIN_PORT_HELD_BY_CLIENT');
