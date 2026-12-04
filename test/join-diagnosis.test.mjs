@@ -137,6 +137,8 @@ test('windowsFirewallAllows passes the core path through the environment and par
   assert.match(script, /\$_\.Direction\.ToString\(\) -eq 'Inbound' -and -not \$_\.Owner\}/);
   assert.match(script, /if\(\$_\.Package\)\{\$pkg\[\$_\.InstanceID\]=\$true\}/);
   assert.match(script, /-not \$pkg\.ContainsKey\(\$_\.InstanceID\)/);
+  // PR #112 review: a rule limited to some client source ports counts as scoped.
+  assert.match(script, /\(@\(\$_\.RemotePort\) -notcontains 'Any'\)/);
   // PR #112 review: profile-level inbound policy is read and reported.
   assert.match(script, /AllowInboundRules\.ToString\(\) -eq 'False'/);
   assert.match(script, /DefaultInboundAction\.ToString\(\) -eq 'Allow'/);
@@ -202,6 +204,17 @@ test('the manager ignores launch evidence of an earlier run and checks the port 
   assert.equal(calls.probe, 0);
   assert.equal(byId(report, 'port').code, 'JOIN_PORT_HELD_BY_CLIENT');
   assert.equal(byId(report, 'launch-file').status, 'SKIP');
+});
+
+test('a stopped instance whose port bind fails for another reason is not reported as taken (PR #112 review)', async t => {
+  const denied = async () => { throw Object.assign(new Error('denied'), { code: 'INSTANCE_PORT_UNAVAILABLE', bindCode: 'EACCES' }); };
+  const { manager } = await managerFixture(t, { status: 'STOPPED', checkPort: denied });
+  const port = byId(await manager.joinDiagnosis('public-01'), 'port');
+  assert.equal(port.code, 'JOIN_PORT_CHECK_FAILED');
+  assert.equal(port.status, 'WARN');
+  assert.equal(port.detail.reason, 'EACCES');
+  const { manager: inUse } = await managerFixture(t, { status: 'STOPPED', checkPort: async () => { throw Object.assign(new Error('in use'), { code: 'INSTANCE_PORT_UNAVAILABLE', bindCode: 'EADDRINUSE' }); } });
+  assert.equal(byId(await inUse.joinDiagnosis('public-01'), 'port').code, 'JOIN_PORT_BUSY');
 });
 
 test('a public instance gets the firewall and master checks; concurrent runs share one diagnosis', async t => {
