@@ -85,6 +85,17 @@ test('public exposure: firewall and master list decide, the connect address uses
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, allowRules: 1, blockRules: 0, scopedBlockRules: 1 } }), 'firewall').code, 'JOIN_FIREWALL_SCOPED_BLOCK');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, allowRules: 0, blockRules: 0, scopedAllowRules: 2 } }), 'firewall').code, 'JOIN_FIREWALL_SCOPED_ALLOW');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, allowRules: 1, blockRules: 0, scopedAllowRules: 2 } }), 'firewall').code, 'JOIN_FIREWALL_ALLOWED');
+  // PR #112 review: profile-level inbound policy. "Block all incoming connections" ignores allow rules;
+  // a default inbound action of Allow needs no rule, but a block rule still wins.
+  const ignored = byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, allowRules: 3, blockRules: 0, ignoredProfiles: ['Public'], needProfiles: 0 } }), 'firewall');
+  assert.equal(ignored.code, 'JOIN_FIREWALL_RULES_IGNORED');
+  assert.equal(ignored.status, 'FAIL');
+  assert.deepEqual(ignored.detail.profiles, ['Public']);
+  const open = byId(evaluateJoin({ ...pub, firewall: { activeProfiles: ['Private'], enabledProfiles: 1, allowRules: 0, blockRules: 0, ignoredProfiles: [], openProfiles: ['Private'], needProfiles: 0 } }), 'firewall');
+  assert.equal(open.code, 'JOIN_FIREWALL_DEFAULT_ALLOW');
+  assert.equal(open.status, 'PASS');
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, allowRules: 0, blockRules: 1, openProfiles: ['Private'], needProfiles: 0 } }), 'firewall').code, 'JOIN_FIREWALL_BLOCKED');
+  assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 2, allowRules: 0, blockRules: 0, openProfiles: ['Private'], needProfiles: 1 } }), 'firewall').code, 'JOIN_FIREWALL_NO_RULE', 'one open profile does not open the other');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 0, allowRules: 0 } }), 'firewall').code, 'JOIN_FIREWALL_OFF');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: null }), 'firewall').code, 'JOIN_FIREWALL_UNKNOWN');
   assert.equal(byId(evaluateJoin({ ...pub, platform: 'linux' }), 'firewall').code, 'JOIN_FIREWALL_LINUX');
@@ -106,7 +117,7 @@ test('windowsFirewallAllows passes the core path through the environment and par
   const calls = [];
   const run = (file, args, options, done) => { calls.push({ file, args, options }); done(null, '{"activeProfiles":"Public","enabledProfiles":1,"allowRules":1}'); };
   const core = "C:\\Games\\it's here\\cod4x18_dedrun.exe";
-  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { activeProfiles: ['Public'], enabledProfiles: 1, allowRules: 1, blockRules: 0, scopedAllowRules: 0, scopedBlockRules: 0 });
+  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { activeProfiles: ['Public'], enabledProfiles: 1, ignoredProfiles: [], openProfiles: [], needProfiles: 1, allowRules: 1, blockRules: 0, scopedAllowRules: 0, scopedBlockRules: 0 });
   // PR #112 review: every query stops on error and rules are matched to the connected network's profile.
   const script = calls[0].args.at(-1);
   assert.doesNotMatch(script, /SilentlyContinue/);
@@ -118,6 +129,11 @@ test('windowsFirewallAllows passes the core path through the environment and par
   assert.match(script, /Get-NetFirewallAddressFilter -All -PolicyStore ActiveStore/);
   assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 5, 'rules, filters and profiles come from the effective policy');
   assert.match(script, /\$_\.Profile\.ToString\(\)/);
+  // PR #112 review: profile-level inbound policy is read and reported.
+  assert.match(script, /AllowInboundRules\.ToString\(\) -eq 'False'/);
+  assert.match(script, /DefaultInboundAction\.ToString\(\) -eq 'Allow'/);
+  assert.match(script, /foreach\(\$n in \$need\)/);
+  assert.match(script, /ignoredProfiles=@\(\$ignored\);openProfiles=@\(\$open\);needProfiles=\[int\]\$need\.Count/);
   assert.equal(calls[0].file, 'powershell.exe');
   assert.equal(calls[0].options.env.COD4X_DIAG_CORE, core);
   assert.ok(!calls[0].args.join(' ').includes(core), 'the path never enters the command text');
