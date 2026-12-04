@@ -127,8 +127,12 @@ test('windowsFirewallAllows passes the core path through the environment and par
   assert.match(script, /-split ','\|ForEach-Object\{\$_\.Trim\(\)\}/);
   assert.doesNotMatch(script, /',s\*'/);
   assert.match(script, /Get-NetFirewallAddressFilter -All -PolicyStore ActiveStore/);
-  assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 5, 'rules, filters and profiles come from the effective policy');
+  assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 6, 'rules, filters and profiles come from the effective policy');
   assert.match(script, /\$_\.Profile\.ToString\(\)/);
+  // PR #112 review: port ranges match, service-bound rules are left out.
+  assert.ok(script.includes("$s -match '^(\\d+)-(\\d+)$'"), 'range pattern keeps its backslashes');
+  assert.match(script, /Get-NetFirewallServiceFilter -All -PolicyStore ActiveStore/);
+  assert.match(script, /-not \$svc\.ContainsKey\(\$_\.InstanceID\)/);
   // PR #112 review: profile-level inbound policy is read and reported.
   assert.match(script, /AllowInboundRules\.ToString\(\) -eq 'False'/);
   assert.match(script, /DefaultInboundAction\.ToString\(\) -eq 'Allow'/);
