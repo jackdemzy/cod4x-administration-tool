@@ -35,6 +35,7 @@ test('PR #107: the game client on 0.0.0.0 next to a loopback server is named as 
   // PR #112 review: a refused guard without a confirmed other holder is no port conflict.
   assert.equal(byId(evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 4501, name: 'cod4x18_dedrun' }] }), 'port').code, 'JOIN_CLIENT_PORT_GUARD_FAILED');
   assert.deepEqual(byId(evaluateJoin({ ...healthy, clientPortGuard: 'UNAVAILABLE', portOwners: null }), 'port').detail, { port: 28960, ownersKnown: false });
+  assert.equal(byId(evaluateJoin({ ...healthy, backendPid: 900, clientPortGuard: 'UNAVAILABLE', portOwners: [{ pid: 4501, name: 'cod4x18_dedrun' }, { pid: 900, name: 'COD4X CONTROL' }] }), 'port').code, 'JOIN_CLIENT_PORT_GUARD_FAILED', 'the backend\'s own guard socket is no conflict');
 });
 
 test('a stopped server reports a busy port and its holder before the start fails', () => {
@@ -106,6 +107,9 @@ test('windowsFirewallAllows passes the core path through the environment and par
   assert.doesNotMatch(script, /SilentlyContinue/);
   assert.match(script, /Get-NetConnectionProfile/);
   assert.match(script, /blockRules=/);
+  // PR #112 review: a combined profile ("Private, Public") is split without a JavaScript-eaten regex escape.
+  assert.match(script, /-split ','\|ForEach-Object\{\$_\.Trim\(\)\}/);
+  assert.doesNotMatch(script, /',s\*'/);
   assert.match(script, /Get-NetFirewallAddressFilter -All -PolicyStore ActiveStore/);
   assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 5, 'rules, filters and profiles come from the effective policy');
   assert.match(script, /\$_\.Profile\.ToString\(\)/);
