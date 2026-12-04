@@ -97,6 +97,7 @@ test('windowsFirewallAllows passes the core path through the environment and par
   const script = calls[0].args.at(-1);
   assert.doesNotMatch(script, /SilentlyContinue/);
   assert.match(script, /Get-NetConnectionProfile/);
+  assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 4, 'rules, filters and profiles come from the effective policy');
   assert.match(script, /\$_\.Profile\.ToString\(\)/);
   assert.equal(calls[0].file, 'powershell.exe');
   assert.equal(calls[0].options.env.COD4X_DIAG_CORE, core);
