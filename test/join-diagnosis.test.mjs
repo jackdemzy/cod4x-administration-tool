@@ -135,7 +135,7 @@ test('windowsFirewallAllows passes the core path through the environment and par
   assert.match(script, /-split ','\|ForEach-Object\{\$_\.Trim\(\)\}/);
   assert.doesNotMatch(script, /',s\*'/);
   assert.match(script, /Get-NetFirewallAddressFilter -All -PolicyStore ActiveStore/);
-  assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 8, 'rules, filters and profiles come from the effective policy');
+  assert.equal(script.match(/-PolicyStore ActiveStore/g).length, 9, 'rules, filters and profiles come from the effective policy');
   assert.match(script, /\$_\.Profile\.ToString\(\)/);
   // PR #112 review: port ranges match, service-bound rules are left out.
   assert.ok(script.includes("$s -match '^(\\d+)-(\\d+)$'"), 'range pattern keeps its backslashes');
@@ -150,6 +150,7 @@ test('windowsFirewallAllows passes the core path through the environment and par
   // PR #112 review: interface-limited rules are scoped; allow coverage is summed over profiles.
   assert.match(script, /Get-NetFirewallInterfaceFilter -All -PolicyStore ActiveStore/);
   assert.match(script, /Get-NetFirewallInterfaceTypeFilter -All -PolicyStore ActiveStore/);
+  assert.match(script, /Get-NetFirewallSecurityFilter -All -PolicyStore ActiveStore\|Where-Object\{\[string\]\$_\.Authentication -ne 'NotRequired'/);
   assert.match(script, /\$covered\[\$n\]=\$true/);
   assert.match(script, /uncoveredProfiles=@\(\$need\|Where-Object\{-not \$covered\.ContainsKey\(\$_\)\}\)/);
   // PR #112 review: profile-level inbound policy is read and reported.
