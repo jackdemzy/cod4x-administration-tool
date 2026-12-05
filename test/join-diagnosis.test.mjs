@@ -101,6 +101,9 @@ test('public exposure: firewall and master list decide, the connect address uses
   assert.equal(gap.code, 'JOIN_FIREWALL_NO_RULE');
   assert.deepEqual(gap.detail.profiles, ['Public']);
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { activeProfiles: ['Domain', 'Public'], enabledProfiles: 2, needProfiles: 2, uncoveredProfiles: [], allowRules: 2, blockRules: 0 } }), 'firewall').code, 'JOIN_FIREWALL_ALLOWED');
+  const exempt = byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 1, exemptProfiles: ['Public'], needProfiles: 1, allowRules: 0, blockRules: 0 } }), 'firewall');
+  assert.equal(exempt.code, 'JOIN_FIREWALL_INTERFACE_EXEMPT');
+  assert.equal(exempt.status, 'INFO');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: { enabledProfiles: 0, allowRules: 0 } }), 'firewall').code, 'JOIN_FIREWALL_OFF');
   assert.equal(byId(evaluateJoin({ ...pub, firewall: null }), 'firewall').code, 'JOIN_FIREWALL_UNKNOWN');
   assert.equal(byId(evaluateJoin({ ...pub, platform: 'linux' }), 'firewall').code, 'JOIN_FIREWALL_LINUX');
@@ -125,7 +128,7 @@ test('windowsFirewallAllows passes the core path through the environment and par
   const calls = [];
   const run = (file, args, options, done) => { calls.push({ file, args, options }); done(null, '{"activeProfiles":"Public","enabledProfiles":1,"allowRules":1}'); };
   const core = "C:\\Games\\it's here\\cod4x18_dedrun.exe";
-  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { activeProfiles: ['Public'], enabledProfiles: 1, ignoredProfiles: [], openProfiles: [], needProfiles: 1, uncoveredProfiles: [], allowRules: 1, blockRules: 0, scopedAllowRules: 0, scopedBlockRules: 0 });
+  assert.deepEqual(await windowsFirewallAllows(28960, core, { run, platform: 'win32' }), { activeProfiles: ['Public'], enabledProfiles: 1, ignoredProfiles: [], exemptProfiles: [], openProfiles: [], needProfiles: 1, uncoveredProfiles: [], allowRules: 1, blockRules: 0, scopedAllowRules: 0, scopedBlockRules: 0 });
   // PR #112 review: every query stops on error and rules are matched to the connected network's profile.
   const script = calls[0].args.at(-1);
   assert.doesNotMatch(script, /SilentlyContinue/);
@@ -150,6 +153,10 @@ test('windowsFirewallAllows passes the core path through the environment and par
   // PR #112 review: interface-limited rules are scoped; allow coverage is summed over profiles.
   assert.match(script, /Get-NetFirewallInterfaceFilter -All -PolicyStore ActiveStore/);
   assert.match(script, /Get-NetFirewallInterfaceTypeFilter -All -PolicyStore ActiveStore/);
+  // PR #112 review: numeric protocol 17 is UDP; interface exemptions of a profile are reported.
+  assert.match(script, /\[string\]\$_\.Protocol -in 'UDP','Any','17'/);
+  assert.match(script, /DisabledInterfaceAliases/);
+  assert.match(script, /exemptProfiles=@\(\$exempt\)/);
   assert.match(script, /Get-NetFirewallSecurityFilter -All -PolicyStore ActiveStore\|Where-Object\{\[string\]\$_\.Authentication -ne 'NotRequired'/);
   assert.match(script, /\$covered\[\$n\]=\$true/);
   assert.match(script, /uncoveredProfiles=@\(\$need\|Where-Object\{-not \$covered\.ContainsKey\(\$_\)\}\)/);
@@ -157,7 +164,7 @@ test('windowsFirewallAllows passes the core path through the environment and par
   assert.match(script, /AllowInboundRules\.ToString\(\) -eq 'False'/);
   assert.match(script, /DefaultInboundAction\.ToString\(\) -eq 'Allow'/);
   assert.match(script, /\$cov=@\(\$need\|Where-Object/);
-  assert.match(script, /ignoredProfiles=@\(\$ignored\);openProfiles=@\(\$open\);needProfiles=\[int\]\$need\.Count/);
+  assert.match(script, /ignoredProfiles=@\(\$ignored\);exemptProfiles=@\(\$exempt\);openProfiles=@\(\$open\);needProfiles=\[int\]\$need\.Count/);
   assert.equal(calls[0].file, 'powershell.exe');
   assert.equal(calls[0].options.env.COD4X_DIAG_CORE, core);
   assert.ok(!calls[0].args.join(' ').includes(core), 'the path never enters the command text');
