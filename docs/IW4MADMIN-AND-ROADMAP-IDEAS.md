@@ -99,8 +99,8 @@ Nutzen: H/M/N (hoch/mittel/niedrig). Aufwand: S (≤1 Tag), M (2–4 Tage), L (�
 
 | # | Idee | Nutzen | Aufwand | Begründung |
 |---|---|---|---|---|
-| 1 | IW4MAdmin-Altlast aufräumen (Abschnitt 1) | H | S | README verspricht, was es nicht gibt; toter UI-Zustand |
-| 2 | Client-Join-Diagnose: Server-/Client-Version, Port erreichbar, `sv_authtoken`, Master-Listung in einem Bericht | H | S–M | aktuell offener Fall Client 21.5 ↔ Server 21.3 (Timeout); häufigste Admin-Frage |
+| 1 | ~~IW4MAdmin-Altlast aufräumen (Abschnitt 1)~~ erledigt (nach 4.18.32) | H | S | README verspricht, was es nicht gibt; toter UI-Zustand |
+| 2 | Client-Join-Diagnose (erledigt nach 4.18.32: `lib/join-diagnosis.mjs`, ohne Client-Versionsprüfung): Server-/Client-Version, Port erreichbar, `sv_authtoken`, Master-Listung in einem Bericht | H | S–M | aktuell offener Fall Client 21.5 ↔ Server 21.3 (Timeout); häufigste Admin-Frage |
 | 3 | Zeitpläne pro Instanz: geplanter Neustart, Backup, Ansagen (rotierende Chatnachrichten), Map-Wechsel | H | M | Standard bei LinuxGSM/Panels, fehlt in CONTROL |
 | 4 | Code-Signing über SignPath abschließen | H | S (Wartezeit extern) | Vertrauen, SmartScreen; Vorarbeit in `docs/CODE-SIGNING.md` |
 | 5 | Native Spielerhistorie + Bannliste ohne B3 (GUID/Name/IP, Ablaufdatum, instanzübergreifend) | H | L | IW4MAdmin-Kernstärke; B3 ist Python 2.7 und Altlast |

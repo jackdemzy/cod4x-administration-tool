@@ -60,6 +60,17 @@ test('A2-1 (PR #46 review): without "execing <file>" the transfer is UNKNOWN, no
   assert.deepEqual((await fs.readdir(main)).filter(name => name.startsWith('launch-')), [], 'the file is still removed after the timeout');
 });
 
+test('PR #112 review: a launch file with only the master token is recorded as launch evidence of the run', async t => {
+  const value = await createRconFixture({ printExecing: false, managerOptions: { launchFileWaitMs: 300 } });
+  t.after(value.cleanup);
+  const { manager, create, setMaster, rconService } = value;
+  await create('argv-m');
+  await setMaster('argv-m', master);
+  const state = await manager.launch('argv-m');
+  assert.equal(rconService.status('argv-m').provisioning, 'NOT_CONFIGURED');
+  assert.deepEqual([manager.launchedWith('argv-m').runId, manager.launchedWith('argv-m').launchFile], [state.runId, 'UNKNOWN']);
+});
+
 test('Phase J (native Linux core 21.2): "execing <file>" on stderr counts as read', async t => {
   const value = await createRconFixture({ printExecing: 'stderr', managerOptions: { launchFileWaitMs: 15_000 } });
   t.after(value.cleanup);

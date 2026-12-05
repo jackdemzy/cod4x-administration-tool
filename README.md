@@ -33,6 +33,11 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 - **Network**
   - local only by default
   - public only after explicit confirmation
+- **Join diagnosis** (per instance, read-only)
+  - explains why players cannot join: server not running or silent, port held by
+    another program (for example the CoD4 game), core version label wrong, core
+    package files missing, launch file not confirmed, local-only binding,
+    Windows firewall rule missing, master list not confirming reachability
 
 ## Configuration
 
@@ -270,23 +275,14 @@ dist-installer/COD4X-CONTROL-Setup-3.0.2-x64.exe
 The build does not embed or invent game binaries. Release artifacts are resolved from configured/trusted sources and verified where SHA-256 is available. The FPSChallenge and RusCOD anti-cheat profiles refuse unverified third-party binaries by default.
 
 
-## IW4MAdmin / RaidMax integration — 2.3.0
+## 2.3.0 — Admin integration (historical note)
 
-The former generic "RAID Server Admin Tool" adapter is replaced by the verified
-**IW4MAdmin (RaidMax)** integration.
-
-GitHub:
-https://github.com/RaidMax/IW4M-Admin
-
-COD4X CONTROL exposes IW4MAdmin as a first-class server administration profile
-and records the CoD4x parser selection. It does not bundle or modify the
-third-party IW4MAdmin binaries. Endpoint validation is configuration-only and
-does not transmit API keys.
-
-Capabilities intended for the integration include RCON/server administration,
-player management, bans, plugins, logs and the IW4MAdmin web administration
-layer. Exact runtime capabilities remain those provided by the installed
-IW4MAdmin release.
+Earlier releases described an IW4MAdmin (RaidMax) profile and a generic
+"RAID Server Admin Tool" adapter. Neither was ever wired up: no configuration
+was written and nothing was sent to IW4MAdmin. The leftovers were removed after
+4.18.32. COD4X CONTROL currently supports native CoD4x RCON and B3.
+IW4MAdmin remains a separate third-party application
+(https://github.com/RaidMax/IW4M-Admin).
 
 
 ## 2.4.0 — Control Center modules
@@ -296,9 +292,6 @@ provider registry, safe RCON command validation, and backup/recovery API.
 
 The RCON validation endpoint deliberately uses an allowlist and does not execute
 arbitrary commands. Backup operations copy only selected server directories/files.
-IW4MAdmin remains a third-party application and is referenced as the verified
-RaidMax integration:
-https://github.com/RaidMax/IW4M-Admin
 
 
 ## 2.5.0 — eBc Promod Server Provider

@@ -369,7 +369,7 @@ const cloneBringsCode = body => body.serverCore !== undefined || body.basePath !
 const RBAC_ENDPOINT_BINDINGS = Object.freeze([
   { area: "installation", permission: "install.execute", routes: ["POST /api/installer"] },
   { area: "updates", permission: "update.execute", routes: ["GET /api/fpschallenge/anticheat/download/:version"] },
-  { area: "server", permission: "server.manage", routes: ["POST /api/server/start", "POST /api/runtime/start", "POST /api/runtime/stop", "POST /api/runtime/restart", "POST /api/rcon/execute", "POST /api/instances/:id/rcon/connect", "POST /api/instances/:id/rcon/command", "POST /api/admin/test"] },
+  { area: "server", permission: "server.manage", routes: ["POST /api/server/start", "POST /api/runtime/start", "POST /api/runtime/stop", "POST /api/runtime/restart", "POST /api/rcon/execute", "POST /api/instances/:id/rcon/connect", "POST /api/instances/:id/rcon/command", "POST /api/instances/:id/join-diagnosis", "POST /api/admin/test"] },
   { area: "restore-points", permission: "config.manage", routes: ["GET /api/instances/:id/restore-points", "POST /api/instances/:id/restore-points", "GET /api/instances/:id/restore-points/:pointId/integrity", "POST /api/instances/:id/restore-points/:pointId/restore", "GET /api/runtime/restore-points", "POST /api/runtime/restore-points", "GET /api/runtime/restore-points/:pointId/integrity"] },
   { area: "configuration", permission: "config.manage", routes: ["GET /api/policy", "POST /api/policy/validate", "POST /api/policy/save", "GET /api/config/profiles", "POST /api/config/profiles/save", "POST /api/config/profiles/activate", "POST /api/config/profiles/delete"] },
   { area: "diagnostics", permission: "diagnostics.read", routes: ["GET /api/diagnostics", "GET /api/runtime/status"] },
@@ -920,7 +920,7 @@ function validateProfile(body) {
   if (!policyState.security.allowedCod4xVersions.includes(p.cod4x)) throw new Error("Unsupported CoD4x version");
   if (![...FPS_PROMOD_VERSIONS, "custom"].includes(p.fps)) throw new Error("Unsupported FPS Promod version");
   if (!["none", "fpschallenge", "cod4x", "ruscod"].includes(p.anticheat || "none")) throw new Error("Unsupported anti-cheat provider");
-  if (!["native", "b3", "raid"].includes(p.adminIntegration || "native")) throw new Error("Unsupported admin integration");
+  if (!["native", "b3"].includes(p.adminIntegration || "native")) throw new Error("Unsupported admin integration");
   if (p.fpsacVersion && !FPSAC_RELEASES.includes(String(p.fpsacVersion))) throw new Error("Unsupported FPSAC version");
   if (!policyState.security.targets.includes(String(p.target || "server"))) throw new Error("Unsupported client/server target");
   const relative = normalizeSafeRelativePath(p.path);
@@ -1964,12 +1964,7 @@ app.post("/api/rcon/execute", requirePermission("server.manage"), async (req,res
 app.post("/api/admin/test", requirePermission("server.manage"), async (req,res) => {
   try {
     const provider=req.body?.provider||"native";
-    if (!["native","b3","raid"].includes(provider)) throw new Error("Unsupported admin integration");
-    if (provider==="raid") {
-      const u=new URL(String(req.body?.endpoint||""));
-      if (!["http:","https:"].includes(u.protocol)) throw new Error("RAID endpoint must use HTTP(S)");
-      return res.json({ok:true,provider,mode:"config-validation-only",endpoint:u.origin+u.pathname});
-    }
+    if (!["native","b3"].includes(provider)) throw new Error("Unsupported admin integration");
     res.json({ok:true,provider,mode:provider==="b3"?"profile":"local-rcon"});
   } catch(e) { res.status(400).json({ok:false,error:e.message}); }
 });
@@ -2751,6 +2746,8 @@ app.post("/api/instances/:id/rcon/command", requirePermission("server.manage"), 
   if (!req.body || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).join(",") !== "command") throw Object.assign(new Error("RCON_COMMAND_BLOCKED"), { code: "RCON_COMMAND_BLOCKED" });
   return { result: await rconService.execute(req.params.id, req.body.command, req.auth.username) };
 }));
+// Client join diagnosis: read-only checks; server.manage because the Windows probes start PowerShell.
+app.post("/api/instances/:id/join-diagnosis", requirePermission("server.manage"), instanceRoute(async req => ({ diagnosis: await instanceManager.joinDiagnosis(req.params.id) })));
 app.get("/api/instances/:id/master", requirePermission("diagnostics.read"), instanceRoute(async req => ({ master: await masterService.status(req.params.id) })));
 // Explicit operator action: one HTTPS request to the fixed CoD4x master list URL.
 app.post("/api/instances/:id/master/verify", requirePermission("server.manage"), instanceRoute(async req => ({ master: await masterService.verify(req.params.id, req.auth.username) })));
