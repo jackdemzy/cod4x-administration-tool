@@ -156,6 +156,9 @@ test('windowsFirewallAllows passes the core path through the environment and par
   // PR #112 review: numeric protocol 17 is UDP; interface exemptions of a profile are reported.
   assert.match(script, /\[string\]\$_\.Protocol -in 'UDP','Any','17'/);
   assert.match(script, /DisabledInterfaceAliases/);
+  // PR #112 review: a rule limited to some Windows versions counts as scoped.
+  assert.match(script, /if\(@\(\$_\.Platform\|Where-Object\{\$_\}\)\.Count\)\{\$plat\[\$_\.Name\]=\$true\}/);
+  assert.match(script, /\$plat\.ContainsKey\(\$_\.InstanceID\)/);
   assert.match(script, /exemptProfiles=@\(\$exempt\)/);
   assert.match(script, /Get-NetFirewallSecurityFilter -All -PolicyStore ActiveStore\|Where-Object\{\[string\]\$_\.Authentication -ne 'NotRequired'/);
   assert.match(script, /\$covered\[\$n\]=\$true/);
@@ -225,6 +228,15 @@ test('the manager ignores launch evidence of an earlier run and checks the port 
   assert.equal(calls.probe, 0);
   assert.equal(byId(report, 'port').code, 'JOIN_PORT_HELD_BY_CLIENT');
   assert.equal(byId(report, 'launch-file').status, 'SKIP');
+});
+
+test('unreadable core files are reported as unknown, not missing (PR #112 review)', () => {
+  const base = { platform: 'windows', port: 28960, scope: 'LOOPBACK', runtimeStatus: 'STOPPED', coreLabel: '21.2' };
+  const unreadable = byId(evaluateJoin({ ...base, coreSupport: { complete: false, missing: [], unreadable: ['main/xbase_00.iwd'] } }), 'core-files');
+  assert.equal(unreadable.code, 'JOIN_CORE_FILES_UNREADABLE');
+  assert.equal(unreadable.status, 'WARN');
+  assert.equal(byId(evaluateJoin({ ...base, coreSupport: { complete: false, missing: [], error: 'EACCES' } }), 'core-files').code, 'JOIN_CORE_FILES_UNREADABLE');
+  assert.equal(byId(evaluateJoin({ ...base, coreSupport: { complete: false, missing: ['zone/common.ff'], unreadable: [] } }), 'core-files').code, 'JOIN_CORE_FILES_MISSING');
 });
 
 test('a stopped instance whose port bind fails for another reason is not reported as taken (PR #112 review)', async t => {
