@@ -98,10 +98,10 @@
   "author": "COD4X CONTROL",
   "overrides": {
     "app-builder-lib": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "@electron/universal": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "cross-spawn": "7.1.2",
     "tar": "$tar"
