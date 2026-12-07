@@ -28,7 +28,9 @@ test('opening Tools keeps the window at the top and the side menu in view, at ev
     const { context, page } = await openApp(browser, { indexHtml: built.indexHtml, backend, viewport });
     try {
       const buttons = page.locator('nav button');
-      await buttons.last().click();
+      // element.click(): Playwright's click first scrolls a partly hidden button into view (windows-latest
+      // at 1024x640: 2 px), which would hide what the page itself does.
+      await buttons.last().evaluate(button => button.click());
       await page.getByRole('status').filter({ hasText: /Loading section|Bereich wird geladen/ }).waitFor({ state: 'detached', timeout: 15000 });
       await page.locator('input[aria-label]').last().waitFor({ timeout: 15000 });
       await page.waitForTimeout(800); // longer than a smooth scroll would take
