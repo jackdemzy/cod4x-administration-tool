@@ -10,6 +10,15 @@ import { createRuntimeManager } from '../lib/runtime-manager.mjs';
 import { createLinuxRuntimeAdapter, assertLinuxInstanceOwnership } from '../lib/linux-runtime-adapter.mjs';
 
 const exec = promisify(execFile);
+// Native WSL run on main c302734: the fixture's stdout was read right after the PID check, before the
+// process had written it. Wait for asynchronous output and exit state with a deadline instead.
+async function waitFor(check, what, { timeoutMs = 5000, intervalMs = 25 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await check())) {
+    if (Date.now() > deadline) assert.fail(`timed out after ${timeoutMs} ms waiting for ${what}`);
+    await new Promise(resolve => setTimeout(resolve, intervalMs));
+  }
+}
 test('shared Linux lifecycle verifies native PID, captures output, recovers and stops only owned process', { skip: process.platform !== 'linux' }, async () => {
   assert.notEqual(process.getuid(), 0);
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-lifecycle-'));
@@ -44,6 +53,10 @@ test('shared Linux lifecycle verifies native PID, captures output, recovers and 
     await runtime.startRuntime(launch);
     assert.equal(runtime.state.status, 'RUNNING');
     assert.ok(runtime.state.processCreatedAt);
+    // On Linux the output goes to files; reconcileRuntimeState re-reads them, as the app's status poll does.
+    const outputHas = async (field, pattern) => { await runtime.reconcileRuntimeState(); return pattern.test(runtime.state.output?.[field] || ''); };
+    await waitFor(() => outputHas('stdout', /fixture stdout/), 'fixture stdout');
+    await waitFor(() => outputHas('stderr', /fixture stderr/), 'fixture stderr');
     assert.match(runtime.state.output.stdout, /fixture stdout/);
     assert.match(runtime.state.output.stderr, /fixture stderr/);
     recovered = createRuntimeManager(dependencies, options);
@@ -56,8 +69,7 @@ test('shared Linux lifecycle verifies native PID, captures output, recovers and 
     await runtime.restartRuntime(launch);
     assert.equal(runtime.state.status, 'RUNNING');
     await adapter.signal(runtime.state.pid, { executablePath: executable, homePath, port: 49231, createdAt: runtime.state.processCreatedAt }, 'SIGKILL');
-    await new Promise(resolve => setTimeout(resolve, 100));
-    assert.equal(runtime.state.status, 'FAILED');
+    await waitFor(() => runtime.state.status === 'FAILED', 'the killed process to be reported as FAILED');
     assert.equal(runtime.state.exitSignal, 'SIGKILL');
     await runtime.startRuntime(launch);
     await runtime.stopRuntime();

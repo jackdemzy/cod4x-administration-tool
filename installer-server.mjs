@@ -24,6 +24,7 @@ import { promisify } from "node:util";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
 import { rotateGameLogs, capGameLogs, GAME_LOG_CAP_INTERVAL_MS } from "./lib/game-log-rotation.mjs";
+import { renameWithRetry } from "./lib/atomic-rename.mjs";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -200,11 +201,8 @@ async function writeAuthUsersFile() {
   const tmp = `${AUTH_USERS_FILE}.tmp-${process.pid}`;
   await fs.writeFile(tmp, authUsersText(), { encoding: "utf8", flag: "w", mode: 0o600 });
   await fs.chmod(tmp, 0o600).catch(() => {});
-  // Windows refuses to replace a file another process (a virus scanner, an editor) holds open: retry briefly.
-  for (let attempt = 0; ; attempt++) {
-    try { await fs.rename(tmp, AUTH_USERS_FILE); break; }
-    catch (err) { if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(err.code) || attempt >= 9) throw err; await new Promise(resolve => setTimeout(resolve, 50)); }
-  }
+  // Windows refuses to replace a file another process (a virus scanner, an editor) holds open: retry.
+  await renameWithRetry(tmp, AUTH_USERS_FILE, { rename: (from, to) => fs.rename(from, to) });
   await fs.chmod(AUTH_USERS_FILE, 0o600).catch(() => {});
 }
 
@@ -234,7 +232,7 @@ async function saveAuthUser(next) {
   const tmp = `${AUTH_USER_FILE}.tmp-${process.pid}`;
   await fs.writeFile(tmp, JSON.stringify(normalized, null, 2) + "\n", { encoding: "utf8", flag: "w", mode: 0o600 });
   await fs.chmod(tmp, 0o600).catch(() => {});
-  await fs.rename(tmp, AUTH_USER_FILE);
+  await renameWithRetry(tmp, AUTH_USER_FILE, { rename: (from, to) => fs.rename(from, to) });
   await fs.chmod(AUTH_USER_FILE, 0o600).catch(() => {});
   authUser = normalized;
   return authUser;
@@ -1446,7 +1444,7 @@ async function savePolicy(raw) {
   await fs.mkdir(dir, { recursive: true });
   const tmp = `${POLICY_FILE}.tmp-${process.pid}`;
   await fs.writeFile(tmp, JSON.stringify(checked.policy, null, 2) + "\n", { encoding: "utf8", flag: "w" });
-  await fs.rename(tmp, POLICY_FILE);
+  await renameWithRetry(tmp, POLICY_FILE, { rename: (from, to) => fs.rename(from, to) });
   policyState = checked.policy;
   return policyState;
 }
@@ -1512,7 +1510,7 @@ async function saveProfiles(next) {
   await fs.mkdir(dir, { recursive: true });
   const tmp = `${PROFILE_FILE}.tmp-${process.pid}`;
   await fs.writeFile(tmp, JSON.stringify(normalized, null, 2) + "\n", { encoding: "utf8", flag: "w" });
-  await fs.rename(tmp, PROFILE_FILE);
+  await renameWithRetry(tmp, PROFILE_FILE, { rename: (from, to) => fs.rename(from, to) });
   profileState = normalized;
   return profileState;
 }
@@ -1644,7 +1642,7 @@ async function rotateAuditLog(reason = "size") {
       catch { break; }
     }
     if (!isSafeAuditPath(target)) throw new Error("Rotated audit path escapes configured audit root");
-    await fs.rename(AUDIT_FILE, target);
+    await renameWithRetry(AUDIT_FILE, target, { rename: (from, to) => fs.rename(from, to) });
     await enforceAuditPermissions();
     const entries = rotatedAuditFiles(await fs.readdir(AUDIT_DIR));
     for (const stale of entries.slice(AUDIT_MAX_ROTATED())) {
@@ -2136,7 +2134,7 @@ async function atomicWriteJson(file, value) {
   await fs.mkdir(dir, { recursive: true });
   const tmp = `${file}.tmp-${process.pid}-${crypto.randomUUID()}`;
   await fs.writeFile(tmp, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
-  await fs.rename(tmp, file);
+  await renameWithRetry(tmp, file, { rename: (from, to) => fs.rename(from, to) });
 }
 async function loadBackupRegistry() {
   try {
@@ -2399,13 +2397,13 @@ app.post("/api/backups/:id/restore", requirePermission("config.manage"), async (
         const fileNow = await fs.readFile(AUTH_USERS_FILE, "utf8").catch(err => { if (err.code === "ENOENT") return null; throw err; });
         if (fileNow !== currentUsers || authUsersText() !== loadedUsers) throw conflict();
         const loaded = [...authUsers.values()];
-        await fs.rename(usersTemp.tmp, AUTH_USERS_FILE); usersTemp.done = true;
+        await renameWithRetry(usersTemp.tmp, AUTH_USERS_FILE, { rename: (from, to) => fs.rename(from, to) }); usersTemp.done = true;
         await fs.chmod(AUTH_USERS_FILE, 0o600).catch(() => {});
         // A change to a loaded account during the rename: keep it, write it back, restore nothing.
         if (authUsersText(loaded) !== loadedUsers) { await writeAuthUsersFile(); throw conflict(); }
         return applyRestoredUsers();
       });
-      for (const item of temps) { if (item.done) continue; await fs.rename(item.tmp,item.target); item.done = true; await fs.chmod(item.target, 0o600).catch(() => {}); }
+      for (const item of temps) { if (item.done) continue; await renameWithRetry(item.tmp, item.target, { rename: (from, to) => fs.rename(from, to) }); item.done = true; await fs.chmod(item.target, 0o600).catch(() => {}); }
     } catch (e) {
       for (const item of temps) { if (item.done) continue; try { await fs.unlink(item.tmp); } catch {} }
       throw e;
@@ -3148,7 +3146,7 @@ async function saveRemoteSettings(settings) {
   await fs.mkdir(path.dirname(REMOTE_SETTINGS_FILE), { recursive: true });
   const tmp = `${REMOTE_SETTINGS_FILE}.tmp-${process.pid}`;
   await fs.writeFile(tmp, JSON.stringify(settings, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
-  await fs.rename(tmp, REMOTE_SETTINGS_FILE);
+  await renameWithRetry(tmp, REMOTE_SETTINGS_FILE, { rename: (from, to) => fs.rename(from, to) });
 }
 // Same checks as the local login; the second factor is verified separately. An
 // unknown user is checked against a fixed hash so the answer takes as long.
