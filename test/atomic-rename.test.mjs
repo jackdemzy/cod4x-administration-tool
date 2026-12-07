@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 import { renameWithRetry, renameRetryDelay, RENAME_RETRY_BUDGET_MS, RENAME_RETRY_MAX_DELAY_MS } from '../lib/atomic-rename.mjs';
 import { renameWithRetry as vaultRename } from '../lib/credential-vault-storage.mjs';
@@ -64,4 +66,30 @@ test('a busy rename on Windows is retried, then the write lands', async () => {
   const rename = async () => { if (++calls < 3) throw Object.assign(new Error('busy'), { code: 'EPERM' }); };
   await renameWithRetry('a', 'b', { platform: 'win32', rename, wait: async () => {} });
   assert.equal(calls, 3);
+});
+
+// CI (windows-latest): a directory at the target answers EPERM on Windows. That is permanent, so the
+// save must fail at once (runtime-http-integration expects the HTTP error within its 5 s timeout).
+test('a target that can never be replaced (directory or read-only file) fails at once', async () => {
+  for (const info of [{ isDirectory: () => true, mode: 0o40755 }, { isDirectory: () => false, mode: 0o100444 }]) {
+    let calls = 0, waited = 0;
+    const rename = async () => { calls++; throw Object.assign(new Error('blocked'), { code: 'EPERM' }); };
+    await assert.rejects(renameWithRetry('a', 'b', { platform: 'win32', rename, stat: async () => info, wait: async ms => { waited += ms; } }), { code: 'EPERM' });
+    assert.equal(calls, 1);
+    assert.equal(waited, 0);
+  }
+  let calls = 0;
+  const rename = async () => { if (++calls < 3) throw Object.assign(new Error('held'), { code: 'EPERM' }); };
+  await renameWithRetry('a', 'b', { platform: 'win32', rename, stat: async () => ({ isDirectory: () => false, mode: 0o100644 }), wait: async () => {} });
+  assert.equal(calls, 3, 'a writable file that is only held is retried');
+});
+
+test('a real directory at the target is reported without waiting', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'rename-dir-'));
+  try {
+    await fs.mkdir(path.join(dir, 'target'));
+    let waited = 0;
+    await assert.rejects(renameWithRetry(path.join(dir, 'a'), path.join(dir, 'target'), { platform: 'win32', rename: async () => { throw Object.assign(new Error('dir'), { code: 'EPERM' }); }, wait: async ms => { waited += ms; } }), { code: 'EPERM' });
+    assert.equal(waited, 0);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
