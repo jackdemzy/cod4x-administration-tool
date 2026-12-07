@@ -109,6 +109,9 @@ test('a descendant is clean only with allowed allow entries; protected ones need
   assert.equal(clean(`D:AI(D;;FA;;;BG)${INHERITED.slice(4)}`), false, 'a deny entry');
   assert.equal(clean(`D:AI(A;;FA;;;OW)${INHERITED.slice(4)}`), false, 'a broad OWNER RIGHTS entry');
   assert.equal(clean('D:NO_ACCESS_CONTROL'), false);
+  assert.equal(clean('D:'), false, 'an empty DACL denies everyone (Codex round 8)');
+  assert.equal(clean('D:AI'), false);
+  assert.equal(clean(`D:AI(A;ID;FA;;;SY)(A;ID;FA;;;BA)`), false, 'no grant for the user');
   assert.equal(clean(`D:PAI(A;;FA;;;${USER})(A;;0x100000;;;OW)`), true);
   assert.equal(clean(`D:PAI(A;;FR;;;${USER})(A;;0x100000;;;OW)`), false, 'read only for the user (Codex round 6)');
   assert.equal(clean(`D:PAI(A;;0x1301bf;;;${USER})(A;;0x100000;;;OW)`), false, 'modify is not full control');
