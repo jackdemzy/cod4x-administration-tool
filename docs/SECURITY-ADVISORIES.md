@@ -100,3 +100,15 @@ As of 4.18.19, `npm audit` lists 6 entries; all of them inherit this one advisor
   - *Code-Review*, *Contributors*, *Maintained*: one-person project; not changeable by code.
   - Any further check at 0 is added here with a fix or a reason.
 - **Build provenance and SBOM**: see `docs/RELEASE.md` ("Herkunft prüfen", "Artefakte").
+
+## Update 2026-12-07: GHSA-3924-r96c-gp9w – `minimatch` ≥ 11.0.6, ≤ 11.0.9 (low, Dependabot alert #93)
+
+- The npm `overrides` for `app-builder-lib` and `@electron/universal` pinned `minimatch` to `^11.0.8`,
+  which resolved to 11.0.8 (affected). Both overrides now ask for `^11.0.10`; the lock file resolves
+  `node_modules/minimatch` to 11.0.10. The other copies in the tree (3.1.5 under `@electron/asar`,
+  5.1.9 under `filelist`) are outside the affected range.
+- Build tooling only: `electron-builder` 26.18.0 is still the latest version, and
+  `npm ls minimatch --omit=dev` stays empty, so the shipped app does not contain `minimatch`.
+- Not part of this change: `npm audit` also reports GHSA-c6wh-w8c3-cv3g (`glob` ≤ 14.0.5, moderate),
+  again only through `electron-builder` (`@electron/asar` uses `glob` 7, plus `rimraf`). Its fix
+  needs a `glob` major version that `@electron/asar` 3.x cannot use, so it is tracked separately.
