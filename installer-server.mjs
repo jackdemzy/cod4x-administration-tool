@@ -71,7 +71,7 @@ import { readThrottleState, throttleStateWriter } from "./lib/throttle-state.mjs
 import { DESKTOP_CLIENT_HEADER, desktopSecretMatches, localOriginDecision } from "./lib/local-origin-policy.mjs";
 import { restrictWindowsDataRoot } from "./lib/windows-data-acl.mjs";
 import { RemoteSessions } from "./lib/remote-sessions.mjs";
-import { REMOTE_DEFAULT_PORT, REMOTE_ROUTES, REMOTE_PROXY_MAX_FAILURES, caddyfileTemplate, createRemoteGateway, listenRemoteGateway, remoteListenOptions } from "./lib/remote-gateway.mjs";
+import { REMOTE_DEFAULT_PORT, REMOTE_ROUTES, REMOTE_PROXY_MAX_FAILURES, REMOTE_USER_MAX_FAILURES, caddyfileTemplate, createRemoteGateway, listenRemoteGateway, remoteListenOptions } from "./lib/remote-gateway.mjs";
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, matchRecoveryCode, totpUri, verifyTotp } from "./lib/totp.mjs";
 import { assertWindowsInstanceOwnership } from "./lib/windows-process-ownership.mjs";
 import { createLinuxRuntimeAdapter, assertLinuxInstanceOwnership } from "./lib/linux-runtime-adapter.mjs";
@@ -1025,11 +1025,16 @@ const THROTTLE_STATE_FILE = dataPath("data", "security", "auth-throttle.json");
 const saveThrottleState = () => saveThrottles();
 const loginThrottle = new LoginThrottle({ onChange: saveThrottleState });
 const vaultThrottle = new LoginThrottle({ onChange: saveThrottleState });
-const saveThrottles = throttleStateWriter(THROTTLE_STATE_FILE, { login: loginThrottle, vault: vaultThrottle }, { onError: error => audit("warn", "auth.throttle_state_write_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32) }) });
+// Codex review of #117: the remote gateway's proxy brake and per-user brake are stored as well.
+const remoteProxyThrottle = new LoginThrottle({ maxFailures: REMOTE_PROXY_MAX_FAILURES, onChange: saveThrottleState });
+const remoteUserThrottle = new LoginThrottle({ maxFailures: REMOTE_USER_MAX_FAILURES, onChange: saveThrottleState });
+const saveThrottles = throttleStateWriter(THROTTLE_STATE_FILE, { login: loginThrottle, vault: vaultThrottle, remoteProxy: remoteProxyThrottle, remoteUser: remoteUserThrottle }, { onError: error => audit("warn", "auth.throttle_state_write_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32) }) });
 {
   const stored = await readThrottleState(THROTTLE_STATE_FILE);
   loginThrottle.restore(stored.login);
   vaultThrottle.restore(stored.vault);
+  remoteProxyThrottle.restore(stored.remoteProxy);
+  remoteUserThrottle.restore(stored.remoteUser);
 }
 app.post("/api/auth/login", async (req, res) => {
   try {
@@ -3225,7 +3230,7 @@ async function remoteSecondFactor(username, code, { totpOnly = false } = {}) {
   return { ok: true, method: "recovery", remaining: user.recovery.length };
 }
 const remoteApp = createRemoteGateway({
-  login: remoteLogin, verifySecondFactor: remoteSecondFactor, hasPermission, sessions: remoteSessions, throttle: loginThrottle, proxyThrottle: new LoginThrottle({ maxFailures: REMOTE_PROXY_MAX_FAILURES }),
+  login: remoteLogin, verifySecondFactor: remoteSecondFactor, hasPermission, sessions: remoteSessions, throttle: loginThrottle, proxyThrottle: remoteProxyThrottle, userThrottle: remoteUserThrottle,
   policy: () => ({ proxy: remoteState.settings.mode === "proxy" }), audit: (level, event, details) => audit(level, event, details),
   // Block 24d: the same services as the admin tool; actor is marked as remote.
   actions: {

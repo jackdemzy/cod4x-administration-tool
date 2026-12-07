@@ -62,3 +62,25 @@ test('the state file is written 0600, collapses parallel saves, and a damaged fi
   await failing();
   assert.equal(errors.length, 1);
 });
+
+// Codex review of #117: an unauthenticated caller must not grow the state file with huge user names
+// (or forwarded client addresses), and the remote gateway's proxy and per-user brakes persist too.
+test('throttle keys stay short however long the user name or client is, and stay distinct and stable', () => {
+  const long = 'x'.repeat(60_000);
+  const key = LoginThrottle.key('loopback', long);
+  assert.ok(key.length <= 200, `key length ${key.length}`);
+  assert.equal(key, LoginThrottle.key('loopback', long.toUpperCase()), 'case still folded');
+  assert.notEqual(key, LoginThrottle.key('loopback', `${long}y`));
+  assert.ok(LoginThrottle.key(`remote:${'1'.repeat(20_000)}`, 'owner').length <= 200);
+  assert.equal(LoginThrottle.key('loopback', ' Owner '), 'loopback|owner', 'short keys unchanged');
+  const throttle = new LoginThrottle();
+  throttle.fail(key);
+  assert.ok(JSON.stringify(throttle.snapshot()).length < 500);
+});
+
+test('the backend persists the remote gateway proxy and per-user brakes as well', async () => {
+  const server = await fs.readFile(new URL('../installer-server.mjs', import.meta.url), 'utf8');
+  assert.match(server, /throttleStateWriter\(THROTTLE_STATE_FILE, \{ login: loginThrottle, vault: vaultThrottle, remoteProxy: remoteProxyThrottle, remoteUser: remoteUserThrottle \}/);
+  assert.match(server, /proxyThrottle: remoteProxyThrottle, userThrottle: remoteUserThrottle/);
+  for (const name of ['login', 'vault', 'remoteProxy', 'remoteUser']) assert.ok(server.includes(`.restore(stored.${name})`), name);
+});
