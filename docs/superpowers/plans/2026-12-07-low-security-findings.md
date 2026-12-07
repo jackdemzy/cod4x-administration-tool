@@ -29,3 +29,10 @@ Decisions:
   remain, the backend walks the tree itself (lstat, links never entered), reads each directory's own
   entries without `/t`, and resets (`/reset /l`) every descendant with a foreign entry, a null DACL, or a
   protected DACL without full control for the user and the owner limit. No step resolves a SID.
+- Codex round 7: hard-linked files (`nlink > 1`) are never reset (their DACL is shared with a name that
+  may be outside the data root); the pass reports `ACL_HARDLINK_SKIPPED`. No size cap on the walk;
+  directories are read and objects reset four at a time, and the window waits up to 120 s for the
+  backend. First run without the desktop app: a loopback peer must also name a loopback Host and send no
+  forwarding header (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `Via`), because a reverse proxy on the
+  same machine makes every request a loopback peer; `COD4X_SETUP_TOKEN` (at least 16 characters) makes
+  init require it in `X-COD4X-Setup-Token` instead, for proxied or container setups.

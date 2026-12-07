@@ -175,7 +175,9 @@ function startBackend(){
 }
 // Audit 4.18.31 (S-1): ready means our own child printed the ready line after it bound the port.
 // An HTTP answer on the port proves nothing: another program may have taken it first.
-function waitForBackend(retries=200){
+// 120 s: before it listens the backend restricts the ACLs of an existing Windows data tree, which takes
+// longer for a large profile (Codex review of #117); a backend that exits is still noticed at once.
+function waitForBackend(retries=1200){
   return new Promise(resolve=>{
     const attempt=()=>{
       // Our backend ended (e.g. the port is taken by another program): never talk to whatever answers there.

@@ -68,7 +68,7 @@ import { AlertNotifier } from "./lib/alert-notifier.mjs";
 import { readInstanceConsoleLog } from "./lib/instance-console-log.mjs";
 import { LoginThrottle, loginClient } from "./lib/login-throttle.mjs";
 import { readThrottleState, throttleStateWriter } from "./lib/throttle-state.mjs";
-import { DESKTOP_CLIENT_HEADER, desktopSecretMatches, localOriginDecision } from "./lib/local-origin-policy.mjs";
+import { DESKTOP_CLIENT_HEADER, firstRunRefusal as firstRunDecision, localOriginDecision } from "./lib/local-origin-policy.mjs";
 import { restrictWindowsDataRoot, restrictWindowsDataTree } from "./lib/windows-data-acl.mjs";
 import { RemoteSessions } from "./lib/remote-sessions.mjs";
 import { REMOTE_DEFAULT_PORT, REMOTE_ROUTES, REMOTE_PROXY_MAX_FAILURES, REMOTE_USER_MAX_FAILURES, caddyfileTemplate, createRemoteGateway, listenRemoteGateway, remoteListenOptions } from "./lib/remote-gateway.mjs";
@@ -987,16 +987,19 @@ app.get("/api/auth/status", (_req, res) => {
 // Native security check 2026-12-07 (low finding 2): while no administrator exists, any local process could
 // create one. With the desktop app (a per-launch secret is set) only its window, which sends the secret,
 // may do so; without it (browser, dev server, scripts) only a loopback client may.
+// Behind a reverse proxy every request comes from loopback, so forwarded requests and foreign Host names are
+// refused too, and COD4X_SETUP_TOKEN lets such a setup require a token instead (Codex review of #117).
+const SETUP_TOKEN = process.env.COD4X_SETUP_TOKEN || "";
 function firstRunRefusal(req) {
-  if (DESKTOP_CLIENT_TOKEN) return desktopSecretMatches(req.headers[DESKTOP_CLIENT_HEADER], DESKTOP_CLIENT_TOKEN) ? null : "INIT_DESKTOP_REQUIRED";
-  return loginClient(req.socket.remoteAddress) === "loopback" ? null : "INIT_LOCAL_ONLY";
+  return firstRunDecision({ desktopToken: DESKTOP_CLIENT_TOKEN, setupToken: SETUP_TOKEN, headers: req.headers, peer: loginClient(req.socket.remoteAddress) });
 }
 app.post("/api/auth/init", async (req, res) => {
   try {
     const refusal = firstRunRefusal(req);
     if (refusal) {
       audit("warn", "auth.init_refused", { code: refusal });
-      return res.status(403).json({ ok: false, code: refusal, error: "The first administrator can only be created in the COD4X CONTROL window on this computer." });
+      const error = refusal === "INIT_SETUP_TOKEN_REQUIRED" ? "The first administrator needs the setup token (COD4X_SETUP_TOKEN) in the X-COD4X-Setup-Token header." : "The first administrator can only be created in the COD4X CONTROL window on this computer.";
+      return res.status(403).json({ ok: false, code: refusal, error });
     }
     if (authUser) return res.status(409).json({ ok: false, error: "Administrator is already initialized." });
     const username = String(req.body?.username || "").trim();

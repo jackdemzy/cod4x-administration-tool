@@ -25,6 +25,25 @@ test('finding 2: a backend without the desktop app (browser, dev server, scripts
   assert.equal(created.status, 201);
 });
 
+// Codex review of #117: behind a reverse proxy on the same machine every request has a loopback peer.
+test('finding 2: forwarded requests and foreign host names never create the first administrator; a setup token can be required', { timeout: 60000 }, async t => {
+  const { call } = await backend(t, { COD4X_DESKTOP_CLIENT_TOKEN: '' });
+  const body = { username: 'intruder', password: password() };
+  for (const headers of [{ 'X-Forwarded-For': '203.0.113.9' }, { Forwarded: 'for=203.0.113.9' }, { 'X-Real-IP': '203.0.113.9' }, { Via: '1.1 proxy' }]) {
+    const refused = await call('/api/auth/init', { body, headers: { 'X-COD4X-Desktop': '', ...headers } });
+    assert.equal(refused.status, 403, JSON.stringify(headers));
+    assert.equal(refused.json.code, 'INIT_LOCAL_ONLY');
+  }
+  assert.equal((await call('/api/auth/status')).json.initialized, false);
+  const token = 'setup-token-for-the-proxy-0123456789';
+  const proxied = await backend(t, { COD4X_DESKTOP_CLIENT_TOKEN: '', COD4X_SETUP_TOKEN: token });
+  const missing = await proxied.call('/api/auth/init', { body, headers: { 'X-COD4X-Desktop': '' } });
+  assert.equal(missing.status, 403);
+  assert.equal(missing.json.code, 'INIT_SETUP_TOKEN_REQUIRED');
+  assert.equal((await proxied.call('/api/auth/init', { body, headers: { 'X-COD4X-Desktop': '', 'X-COD4X-Setup-Token': `${token}x` } })).status, 403);
+  assert.equal((await proxied.call('/api/auth/init', { body: { username: 'owner', password: password() }, headers: { 'X-COD4X-Desktop': '', 'X-COD4X-Setup-Token': token } })).status, 201);
+});
+
 test('findings 3 and 4: failed vault unlocks are braked, and both brakes survive a restart', { timeout: 120000 }, async t => {
   const { call, root, restart } = await backend(t);
   const secret = password();
@@ -73,4 +92,14 @@ test('finding 6: the API sends protective headers and no X-Powered-By', { timeou
     assert.match(headers.get('content-security-policy') || '', /frame-ancestors 'none'/, route);
     assert.match(headers.get('content-security-policy') || '', /default-src 'none'/, route);
   }
+});
+
+import { firstRunRefusal } from '../lib/local-origin-policy.mjs';
+
+test('finding 2: the first-run policy checks the Host name as well as the peer', () => {
+  const decide = (headers, peer = 'loopback') => firstRunRefusal({ desktopToken: '', setupToken: '', headers, peer });
+  for (const host of ['localhost:8787', '127.0.0.1:8787', '127.0.0.2', '[::1]:8787', 'LOCALHOST']) assert.equal(decide({ host }), null, host);
+  for (const host of ['cod4x.example.com', 'cod4x.example.com:443', '192.168.1.5:8787', '', undefined]) assert.equal(decide({ host }), 'INIT_LOCAL_ONLY', String(host));
+  assert.equal(decide({ host: 'localhost' }, 'remote'), 'INIT_LOCAL_ONLY');
+  assert.equal(firstRunRefusal({ desktopToken: '', setupToken: 'short', headers: { host: 'localhost', 'x-cod4x-setup-token': 'short' }, peer: 'loopback' }), 'INIT_SETUP_TOKEN_REQUIRED', 'a too short setup token fails closed');
 });

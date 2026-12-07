@@ -124,16 +124,16 @@ test('a descendant is clean only with allowed allow entries; protected ones need
 function fakeTree(tree, dacls) {
   const calls = [], listed = [];
   const listDir = async dir => { listed.push(dir); return tree[dir] || []; };
-  let lastSave;
+  const saves = new Map();
   const run = async (file, args) => {
     calls.push([file.split('\\').pop(), ...args]);
     if (file.endsWith('whoami.exe')) return { stdout: `"pc\\u","${USER}"` };
-    if (args[1] === '/save') { lastSave = args[0].slice(0, -2); return { stdout: '' }; }
+    if (args[1] === '/save') { saves.set(args[2], args[0].slice(0, -2)); await new Promise(resolve => setTimeout(resolve, 1)); return { stdout: '' }; }
     if (args[1] === '/reset') { assert.ok(args.includes('/l')); dacls[args[0]] = INHERITED; return { stdout: '' }; }
     if (args[1]?.startsWith('/remove')) throw Object.assign(new Error('none mapped'), { code: 1332 });
     throw new Error(`unexpected ${args.join(' ')}`);
   };
-  const readSaved = async () => treeDump((tree[lastSave] || []).map(entry => [entry.name, dacls[`${lastSave}\\${entry.name}`]]));
+  const readSaved = async file => { const dir = saves.get(file); return treeDump((tree[dir] || []).map(entry => [entry.name, dacls[`${dir}\\${entry.name}`]])); };
   return { calls, listed, input: { dataRoot: 'C:\\Shared\\cod4x', desktop: true, platform: 'win32', systemRoot: 'C:\\Windows', run, readSaved, listDir } };
 }
 const R = 'C:\\Shared\\cod4x';
@@ -168,13 +168,42 @@ test('the real directory walk does not follow symbolic links', async () => {
     await fs.mkdir(path.join(base, 'outside', 'deep'), { recursive: true });
     await fs.writeFile(path.join(base, 'root', 'data', 'a.txt'), 'x');
     await fs.symlink(path.join(base, 'outside'), path.join(base, 'root', 'link'), 'dir');
+    await fs.writeFile(path.join(base, 'outside', 'shared.txt'), 'x');
+    await fs.link(path.join(base, 'outside', 'shared.txt'), path.join(base, 'root', 'hard.txt'));
     const entries = await listDirEntries(path.join(base, 'root'));
-    assert.deepEqual(entries.sort((a, b) => a.name.localeCompare(b.name)), [{ name: 'data', dir: true, link: false }, { name: 'link', dir: false, link: true }]);
-    assert.deepEqual(await walkDataTree(path.join(base, 'root'), listDirEntries, path.join), [path.join(base, 'root'), path.join(base, 'root', 'data')]);
-    await assert.rejects(walkDataTree(path.join(base, 'root'), listDirEntries, path.join, 1), { code: 'ACL_TREE_TOO_LARGE' });
+    assert.deepEqual(entries.sort((a, b) => a.name.localeCompare(b.name)), [
+      { name: 'data', dir: true, link: false, hardLinked: false },
+      { name: 'hard.txt', dir: false, link: false, hardLinked: true },
+      { name: 'link', dir: false, link: true, hardLinked: false },
+    ]);
+    const walked = await walkDataTree(path.join(base, 'root'), listDirEntries, path.join);
+    assert.deepEqual(walked.dirs, [path.join(base, 'root'), path.join(base, 'root', 'data')]);
+    assert.deepEqual([...walked.hardLinked], [path.join(base, 'root', 'hard.txt').toLowerCase()]);
   } finally {
     await fs.rm(base, { recursive: true, force: true });
   }
+});
+
+// Codex review of #117: a hard-linked file shares its DACL with a name that may be outside the data root.
+test('a hard-linked file is never reset; the pass reports it instead', async () => {
+  const outsideDacl = `D:AI(A;;FA;;;${DOMAIN_GROUP})${INHERITED.slice(4)}`;
+  const dacls = { [`${R}\\hard.txt`]: outsideDacl, [`${R}\\plain.txt`]: outsideDacl };
+  const { calls, input } = fakeTree({ [R]: [{ name: 'hard.txt', hardLinked: true }, { name: 'plain.txt' }] }, dacls);
+  assert.deepEqual(await restrictWindowsDataTree(input), { applied: false, reason: 'ACL_HARDLINK_SKIPPED' });
+  assert.deepEqual(calls.filter(call => call[2] === '/reset').map(call => call[1]), [`${R}\\plain.txt`]);
+  assert.equal(dacls[`${R}\\hard.txt`], outsideDacl);
+});
+
+// Codex review of #117: many directories are read in parallel, not one after another.
+test('directories are read four at a time and there is no size cap', async () => {
+  const tree = { [R]: [] };
+  for (let i = 0; i < 40; i++) { tree[R].push({ name: `d${i}`, dir: true }); tree[`${R}\\d${i}`] = Array.from({ length: 600 }, (_, j) => ({ name: `f${j}` })); }
+  const dacls = new Proxy({}, { get: () => INHERITED, set: () => true });
+  const { input } = fakeTree(tree, dacls);
+  let active = 0, peak = 0;
+  const run = async (file, args) => { active++; peak = Math.max(peak, active); try { return await input.run(file, args); } finally { active--; } };
+  assert.deepEqual(await restrictWindowsDataTree({ ...input, run }), { applied: true, reason: null }, '24,000 entries are all checked');
+  assert.equal(peak, 4);
 });
 
 test('the tree pass verifies, refuses odd names and reports failures', async () => {
