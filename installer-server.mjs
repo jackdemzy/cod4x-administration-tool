@@ -1055,8 +1055,7 @@ app.post("/api/auth/login", async (req, res) => {
       // A5-2: only the right password may learn that the account is disabled.
       return res.status(401).json({ ok: false, error: candidate?.disabled && validUser && validPassword ? "User is disabled." : "Invalid username or password." });
     }
-    loginThrottle.succeed(throttleKey);
-    await saveThrottles();
+    if (loginThrottle.succeed(throttleKey)) await saveThrottles();
     const session = createAuthSession(candidate.username, candidate.role);
     audit({ level: "info", event: "auth.login", details: { username: candidate.username } });
     res.json({ ok: true, token: session.token, sessionId: session.sessionId, expiresAt: session.expiresAt, user: { username: candidate.username, role: candidate.role } });
@@ -2739,7 +2738,7 @@ function vaultBrake(req, res, next) {
   res.status(429).json({ ok: false, code: "VAULT_UNLOCK_LOCKED", retryAfterMs: lock.retryAfterMs, error: `Too many wrong passphrases. Try again in ${Math.ceil(lock.retryAfterMs / 60000)} min.` });
 }
 const vaultBraked = action => async req => {
-  try { const result = await action(req); vaultThrottle.succeed(vaultThrottleKey(req)); await saveThrottles(); return result; }
+  try { const result = await action(req); if (vaultThrottle.succeed(vaultThrottleKey(req))) await saveThrottles(); return result; }
   catch (error) { if (error?.code === "VAULT_UNLOCK_FAILED") { vaultThrottle.fail(vaultThrottleKey(req)); await saveThrottles(); } throw error; }
 };
 app.post("/api/credentials/vault/unlock", requirePermission("config.manage"), vaultBrake, credentialRoute(vaultBraked(async req => ({ vault: await credentialService.unlock(vaultPassphrase(req)) }))));
