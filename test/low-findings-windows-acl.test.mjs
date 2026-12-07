@@ -112,7 +112,7 @@ test('every descendant is read from a /t dump; foreign SIDs are found, Chromium 
 });
 
 test('the tree pass removes the foreign SIDs throughout the tree and verifies the result', async () => {
-  let dump = [['data\\vault.json', `D:PAI(A;;FA;;;${USER})(A;;FR;;;${DOMAIN_GROUP})`], ['logs', 'D:PAI(D;;FA;;;WD)(A;ID;FA;;;SY)']];
+  let dump = [['data\\vault.json', `D:PAI(A;;FA;;;${USER})(A;;FR;;;${DOMAIN_GROUP})`], ['logs', 'D:AI(D;;FA;;;WD)(A;ID;FA;;;SY)']];
   const calls = [];
   const run = async (file, args) => {
     calls.push([file.split('\\').pop(), ...args]);
@@ -140,7 +140,37 @@ test('the tree pass removes the foreign SIDs throughout the tree and verifies th
   assert.deepEqual(await restrictWindowsDataTree({ ...input, platform: 'linux' }), { applied: false, reason: 'SKIPPED' });
 });
 
-test('the backend starts the tree pass in the background after the root is restricted', async () => {
+test('the backend finishes the tree pass before it listens', async () => {
   const server = await fs.readFile(new URL('../installer-server.mjs', import.meta.url), 'utf8');
-  assert.match(server, /if \(acl\.applied\) restrictWindowsDataTree\(\{ dataRoot: DATA_ROOT, desktop: Boolean\(DESKTOP_CLIENT_TOKEN\) \}\)\.then\(/);
+  const call = server.indexOf('await restrictWindowsDataTree({ dataRoot: DATA_ROOT, desktop: Boolean(DESKTOP_CLIENT_TOKEN) })');
+  assert.ok(call > server.indexOf('await restrictWindowsDataRoot(') && call < server.indexOf('app.listen(PORT'));
+});
+
+test('null DACLs and protected DACLs without the user are reset to inherit, then verified', async () => {
+  const nullDacl = parseSavedDacl('D:NO_ACCESS_CONTROL');
+  assert.equal(nullDacl.nullDacl, true);
+  assert.equal(daclFindings(nullDacl, USER).ok, false, 'a null root DACL is never a pass');
+  let dump = [
+    ['data\\vault.json', 'D:NO_ACCESS_CONTROL'],
+    ['config\\users.json', `D:PAI(A;;FA;;;${DOMAIN_GROUP})`],
+    ['logs\\app.log', `D:PAI(A;;FA;;;${USER})`],
+  ];
+  const findings = treeFindings(parseSavedDacls(treeDump(dump)), USER);
+  assert.deepEqual(findings.repair, ['data\\vault.json', 'config\\users.json'], 'a protected DACL that still grants the user stays');
+  const calls = [];
+  const run = async (file, args) => {
+    calls.push([file.split('\\').pop(), ...args]);
+    if (file.endsWith('whoami.exe')) return { stdout: `"pc\\u","${USER}"` };
+    if (args[1] === '/reset') dump = dump.map(([name, sddl]) => [name, `C:\\Shared\\cod4x\\${name}` === args[0] ? `D:AI(A;ID;FA;;;${USER})(A;ID;FA;;;SY)(A;ID;FA;;;BA)` : sddl]);
+    if (args[1] === '/remove:g') dump = dump.map(([name, sddl]) => [name, sddl.replace(`(A;;FA;;;${DOMAIN_GROUP})`, '')]);
+    return { stdout: '' };
+  };
+  const input = { dataRoot: 'C:\\Shared\\cod4x', desktop: true, platform: 'win32', systemRoot: 'C:\\Windows', run, readSaved: async () => treeDump(dump), listChildren: async () => ['data'] };
+  assert.deepEqual(await restrictWindowsDataTree(input), { applied: true, reason: null });
+  assert.deepEqual(calls.filter(call => call[2] === '/reset').map(call => call[1]), ['C:\\Shared\\cod4x\\data\\vault.json', 'C:\\Shared\\cod4x\\config\\users.json']);
+  dump = [['..\\outside.txt', 'D:NO_ACCESS_CONTROL']];
+  assert.deepEqual(await restrictWindowsDataTree(input), { applied: false, reason: 'ACL_PATH_INVALID' }, 'never outside the data root');
+  dump = [['x', 'D:NO_ACCESS_CONTROL']];
+  const stuck = async (file, args) => (args[1] === '/reset' ? { stdout: '' } : run(file, args));
+  assert.deepEqual(await restrictWindowsDataTree({ ...input, run: stuck }), { applied: false, reason: 'ACL_VERIFY_FAILED' });
 });

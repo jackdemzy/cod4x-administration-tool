@@ -3331,11 +3331,12 @@ app.use((error, req, res, _next) => {
   const acl = await restrictWindowsDataRoot({ dataRoot: DATA_ROOT, desktop: Boolean(DESKTOP_CLIENT_TOKEN) });
   if (acl.applied) audit("info", "storage.acl_restricted", {});
   else if (acl.reason !== "SKIPPED") audit("warn", "storage.acl_failed", { code: acl.reason });
-  // Existing files below the root: a second pass in the background (a large profile takes a while).
-  if (acl.applied) restrictWindowsDataTree({ dataRoot: DATA_ROOT, desktop: Boolean(DESKTOP_CLIENT_TOKEN) }).then(tree => {
+  // Existing files below the root, before the backend serves anything (Codex review of #117).
+  if (acl.applied) {
+    const tree = await restrictWindowsDataTree({ dataRoot: DATA_ROOT, desktop: Boolean(DESKTOP_CLIENT_TOKEN) });
     if (tree.applied) audit("info", "storage.acl_tree_restricted", {});
     else audit("warn", "storage.acl_tree_failed", { code: tree.reason });
-  });
+  }
 }
 // Audit 4.18.31 (S-1): a port taken by another program ends the backend (Express 5 hands the listen
 // error to this callback instead of throwing). Only after a successful listen does the backend print
