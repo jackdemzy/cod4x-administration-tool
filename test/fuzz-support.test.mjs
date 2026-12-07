@@ -45,7 +45,10 @@ test('allowed errors pass, other errors fail', () => {
 });
 
 test('an input slower than the limit fails as slow input', () => {
-  const busy = () => { const end = Date.now() + 30; while (Date.now() < end) { /* spin */ } };
+  // Spins until 40 ms of CPU time are used (the guard measures CPU time). A 30 ms wall-clock spin failed
+  // on the Windows runner under load: the process got almost no CPU in that window, so it measured < 5 ms.
+  const cpu = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+  const busy = () => { const end = cpu() + 40; while (cpu() < end) { /* spin */ } };
   assert.throws(() => fuzzProperty('slow', [fc.constant('x')], busy, { numRuns: 1, timeLimitMs: 5 }), /slow input/);
 });
 
