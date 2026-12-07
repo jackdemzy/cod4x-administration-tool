@@ -19,3 +19,7 @@ Decisions:
 - 5: restrict instead of warn. A warning asks the user to fix ACLs by hand; icacls with well-known SIDs is
   language independent and ships with Windows. Only the desktop app (or `COD4X_DATA_ACL=restrict`), never
   a drive root, never in dev runs (data root = repository).
+- 5 (Codex round 5): only named capability SIDs (`S-1-15-3-1024-...`, Chromium's LPAC grants) stay on
+  descendants; package SIDs and well-known capabilities are removed. The root carries an inheritable
+  `OWNER RIGHTS` entry with SYNCHRONIZE only, so a foreign owner loses its implicit WRITE_DAC; verified
+  on root and tree. Every tree command uses `/L`, so links are never followed out of the data root.
