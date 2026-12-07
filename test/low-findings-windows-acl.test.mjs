@@ -89,3 +89,58 @@ test('the backend restricts its data root before it listens', async () => {
   assert.ok(call > 0 && call < server.indexOf('app.listen(PORT'));
   assert.match(server.slice(call, call + 200), /desktop: Boolean\(DESKTOP_CLIENT_TOKEN\)/);
 });
+
+// Codex review of #117 (round 3): existing descendants with their own entries.
+import { parseSavedDacls, treeFindings, restrictWindowsDataTree } from '../lib/windows-data-acl.mjs';
+
+const treeDump = objects => `\uFEFF${objects.map(([name, sddl]) => `${name}\r\n${sddl}\r\n`).join('')}`;
+
+test('every descendant is read from a /t dump; foreign SIDs are found, Chromium AppContainer SIDs stay', () => {
+  const objects = parseSavedDacls(treeDump([
+    ['config\\users.json', `D:AI(A;ID;FA;;;${USER})(A;ID;FA;;;SY)(A;ID;FA;;;BA)`],
+    ['data\\vault.json', `D:PAI(A;;FA;;;${USER})(A;;FR;;;${DOMAIN_GROUP})`],
+    ['Network\\Cookies', `D:AI(A;;FA;;;S-1-15-2-2-1-2-3-4-5-6-7)(A;;FA;;;S-1-15-3-1024-1-2-3-4-5-6-7-8)(A;ID;FA;;;${USER})`],
+    ['logs', `D:PAI(D;;FA;;;WD)(A;OICI;FA;;;BU)`],
+  ]));
+  assert.equal(objects.length, 4);
+  const findings = treeFindings(objects, USER);
+  assert.equal(findings.ok, false);
+  assert.deepEqual(findings.extra.map(ace => `${ace.type}:${ace.sid}`), [`A:${DOMAIN_GROUP}`, 'D:S-1-1-0', 'A:S-1-5-32-545']);
+  assert.deepEqual(icaclsRemove('C:\\x\\*', findings.extra, true), [['C:\\x\\*', '/remove:g', `*${DOMAIN_GROUP}`, '*S-1-5-32-545', '/t', '/c', '/q'], ['C:\\x\\*', '/remove:d', '*S-1-1-0', '/t', '/c', '/q']]);
+  assert.equal(treeFindings(parseSavedDacls(treeDump([['a', `D:AI(A;ID;FA;;;${USER})`]])), USER).ok, true);
+  assert.equal(treeFindings([{ name: 'x', aces: null }], USER).ok, false, 'an unreadable entry is not a pass');
+});
+
+test('the tree pass removes the foreign SIDs throughout the tree and verifies the result', async () => {
+  let dump = [['data\\vault.json', `D:PAI(A;;FA;;;${USER})(A;;FR;;;${DOMAIN_GROUP})`], ['logs', 'D:PAI(D;;FA;;;WD)(A;ID;FA;;;SY)']];
+  const calls = [];
+  const run = async (file, args) => {
+    calls.push([file.split('\\').pop(), ...args]);
+    if (file.endsWith('whoami.exe')) return { stdout: `"pc\\u","${USER}"` };
+    if (args[1] === '/remove:g' || args[1] === '/remove:d') {
+      const type = args[1] === '/remove:g' ? 'A' : 'D', sids = args.slice(2).filter(value => value.startsWith('*')).map(value => value.slice(1));
+      dump = dump.map(([name, sddl]) => [name, sddl.replace(/\(([A-Z]+);[^)]*;([^;)]+)\)/g, (ace, aceType, sid) => (aceType === type && sids.includes(sid === 'WD' ? 'S-1-1-0' : sid) ? '' : ace))]);
+    }
+    return { stdout: '' };
+  };
+  const input = { dataRoot: 'C:\\Shared\\cod4x', desktop: true, platform: 'win32', systemRoot: 'C:\\Windows', run, readSaved: async () => treeDump(dump), listChildren: async () => ['data', 'logs'] };
+  assert.deepEqual(await restrictWindowsDataTree(input), { applied: true, reason: null });
+  assert.deepEqual(calls.filter(call => call[0] === 'icacls.exe').map(call => [call[1], call[2], ...call.slice(-3)]), [
+    ['C:\\Shared\\cod4x\\*', '/save', '/t', '/c', '/q'],
+    ['C:\\Shared\\cod4x\\*', '/remove:g', '/t', '/c', '/q'],
+    ['C:\\Shared\\cod4x\\*', '/remove:d', '/t', '/c', '/q'],
+    ['C:\\Shared\\cod4x\\*', '/save', '/t', '/c', '/q'],
+  ]);
+  assert.deepEqual(await restrictWindowsDataTree({ ...input, listChildren: async () => [] }), { applied: true, reason: null }, 'nothing below the root yet');
+  const exit = Object.assign(new Error('icacls failed'), { code: 5 });
+  assert.deepEqual(await restrictWindowsDataTree({ ...input, run: async () => { throw exit; } }), { applied: false, reason: 'ACL_TOOL_EXIT_5' });
+  const stubborn = async (file, args) => (args[1]?.startsWith('/remove') ? { stdout: '' } : run(file, args));
+  dump = [['data\\vault.json', `D:PAI(A;;FA;;;${USER})(A;;FR;;;${DOMAIN_GROUP})`]];
+  assert.deepEqual(await restrictWindowsDataTree({ ...input, run: stubborn }), { applied: false, reason: 'ACL_VERIFY_FAILED' });
+  assert.deepEqual(await restrictWindowsDataTree({ ...input, platform: 'linux' }), { applied: false, reason: 'SKIPPED' });
+});
+
+test('the backend starts the tree pass in the background after the root is restricted', async () => {
+  const server = await fs.readFile(new URL('../installer-server.mjs', import.meta.url), 'utf8');
+  assert.match(server, /if \(acl\.applied\) restrictWindowsDataTree\(\{ dataRoot: DATA_ROOT, desktop: Boolean\(DESKTOP_CLIENT_TOKEN\) \}\)\.then\(/);
+});

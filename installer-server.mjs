@@ -69,7 +69,7 @@ import { readInstanceConsoleLog } from "./lib/instance-console-log.mjs";
 import { LoginThrottle, loginClient } from "./lib/login-throttle.mjs";
 import { readThrottleState, throttleStateWriter } from "./lib/throttle-state.mjs";
 import { DESKTOP_CLIENT_HEADER, desktopSecretMatches, localOriginDecision } from "./lib/local-origin-policy.mjs";
-import { restrictWindowsDataRoot } from "./lib/windows-data-acl.mjs";
+import { restrictWindowsDataRoot, restrictWindowsDataTree } from "./lib/windows-data-acl.mjs";
 import { RemoteSessions } from "./lib/remote-sessions.mjs";
 import { REMOTE_DEFAULT_PORT, REMOTE_ROUTES, REMOTE_PROXY_MAX_FAILURES, REMOTE_USER_MAX_FAILURES, caddyfileTemplate, createRemoteGateway, listenRemoteGateway, remoteListenOptions } from "./lib/remote-gateway.mjs";
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, matchRecoveryCode, totpUri, verifyTotp } from "./lib/totp.mjs";
@@ -3331,6 +3331,11 @@ app.use((error, req, res, _next) => {
   const acl = await restrictWindowsDataRoot({ dataRoot: DATA_ROOT, desktop: Boolean(DESKTOP_CLIENT_TOKEN) });
   if (acl.applied) audit("info", "storage.acl_restricted", {});
   else if (acl.reason !== "SKIPPED") audit("warn", "storage.acl_failed", { code: acl.reason });
+  // Existing files below the root: a second pass in the background (a large profile takes a while).
+  if (acl.applied) restrictWindowsDataTree({ dataRoot: DATA_ROOT, desktop: Boolean(DESKTOP_CLIENT_TOKEN) }).then(tree => {
+    if (tree.applied) audit("info", "storage.acl_tree_restricted", {});
+    else audit("warn", "storage.acl_tree_failed", { code: tree.reason });
+  });
 }
 // Audit 4.18.31 (S-1): a port taken by another program ends the backend (Express 5 hands the listen
 // error to this callback instead of throwing). Only after a successful listen does the backend print
