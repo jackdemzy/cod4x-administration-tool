@@ -23,3 +23,9 @@ Decisions:
   descendants; package SIDs and well-known capabilities are removed. The root carries an inheritable
   `OWNER RIGHTS` entry with SYNCHRONIZE only, so a foreign owner loses its implicit WRITE_DAC; verified
   on root and tree. Every tree command uses `/L`, so links are never followed out of the data root.
+- 5 (native PC check of round 5, Codex round 6): `icacls /remove` failed as a whole on an orphaned SID
+  (exit 1332), and `icacls /save /t` walked through a directory junction so the reset changed a file
+  outside the data root. Now the root is written as one exact SDDL (`icacls /restore`) when other entries
+  remain, the backend walks the tree itself (lstat, links never entered), reads each directory's own
+  entries without `/t`, and resets (`/reset /l`) every descendant with a foreign entry, a null DACL, or a
+  protected DACL without full control for the user and the owner limit. No step resolves a SID.
