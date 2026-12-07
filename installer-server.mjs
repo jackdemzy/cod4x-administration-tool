@@ -3230,7 +3230,7 @@ async function remoteSecondFactor(username, code, { totpOnly = false } = {}) {
   return { ok: true, method: "recovery", remaining: user.recovery.length };
 }
 const remoteApp = createRemoteGateway({
-  login: remoteLogin, verifySecondFactor: remoteSecondFactor, hasPermission, sessions: remoteSessions, throttle: loginThrottle, proxyThrottle: remoteProxyThrottle, userThrottle: remoteUserThrottle,
+  login: remoteLogin, verifySecondFactor: remoteSecondFactor, hasPermission, sessions: remoteSessions, throttle: loginThrottle, proxyThrottle: remoteProxyThrottle, userThrottle: remoteUserThrottle, persistThrottles: () => saveThrottles(),
   policy: () => ({ proxy: remoteState.settings.mode === "proxy" }), audit: (level, event, details) => audit(level, event, details),
   // Block 24d: the same services as the admin tool; actor is marked as remote.
   actions: {

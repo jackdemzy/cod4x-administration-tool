@@ -84,3 +84,31 @@ test('the backend persists the remote gateway proxy and per-user brakes as well'
   assert.match(server, /proxyThrottle: remoteProxyThrottle, userThrottle: remoteUserThrottle/);
   for (const name of ['login', 'vault', 'remoteProxy', 'remoteUser']) assert.ok(server.includes(`.restore(stored.${name})`), name);
 });
+
+test('the remote gateway answers a failed login only after the brake state is stored', async t => {
+  const { createRemoteGateway, listenRemoteGateway } = await import('../lib/remote-gateway.mjs');
+  const { RemoteSessions } = await import('../lib/remote-sessions.mjs');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-gw-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const events = [];
+  let release;
+  const app = createRemoteGateway({
+    login: async () => null, verifySecondFactor: async () => ({ ok: false }), hasPermission: () => false,
+    monitor: { overview: async () => ({ instances: [] }), history: async () => ({}), events: async () => ({ events: [] }) },
+    sessions: new RemoteSessions(), staticDir: dir, policy: () => ({ proxy: false }),
+    persistThrottles: () => new Promise(resolve => { events.push('persist-started'); release = () => { events.push('persist-done'); resolve(); }; }),
+  });
+  const server = await listenRemoteGateway(app, { host: '127.0.0.1', port: 0 });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const answer = fetch(`${base}/remote/api/login`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify({ username: 'op', password: 'wrong-password-123' }) }).then(response => { events.push('answered'); return response; });
+  for (const deadline = Date.now() + 3000; !release; ) {
+    assert.ok(Date.now() < deadline, `the gateway never stored the brake state (${events.join(', ')})`);
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(events, ['persist-started'], 'no answer while the state is being written');
+  release();
+  assert.equal((await answer).status, 401);
+  assert.deepEqual(events, ['persist-started', 'persist-done', 'answered']);
+});
