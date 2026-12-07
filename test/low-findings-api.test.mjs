@@ -99,7 +99,7 @@ import { firstRunRefusal } from '../lib/local-origin-policy.mjs';
 test('finding 2: the first-run policy checks the Host name as well as the peer', () => {
   const decide = (headers, peer = 'loopback') => firstRunRefusal({ desktopToken: '', setupToken: '', headers, peer });
   for (const host of ['localhost:8787', '127.0.0.1:8787', '127.0.0.2', '[::1]:8787', 'LOCALHOST']) assert.equal(decide({ host }), null, host);
-  for (const host of ['cod4x.example.com', 'cod4x.example.com:443', '192.168.1.5:8787', '', undefined]) assert.equal(decide({ host }), 'INIT_LOCAL_ONLY', String(host));
+  for (const host of ['cod4x.example.com', 'cod4x.example.com:443', '192.168.1.5:8787', '127.999.999.999', '127.0.0.256:8787', '127.0.0', '127.0.0.1.evil.example', '', undefined]) assert.equal(decide({ host }), 'INIT_LOCAL_ONLY', String(host));
   assert.equal(decide({ host: 'localhost' }, 'remote'), 'INIT_LOCAL_ONLY');
   for (const name of ['x-forwarded-port', 'x-forwarded-server', 'X-Forwarded-Prefix', 'x-original-forwarded-for', 'true-client-ip', 'cf-connecting-ip', 'x-client-ip']) {
     assert.equal(decide({ host: 'localhost', [name]: '1' }), 'INIT_LOCAL_ONLY', name);

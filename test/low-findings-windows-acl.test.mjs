@@ -33,6 +33,7 @@ test('every other explicit entry is found, also a custom or domain group, a deny
   assert.equal(parseSavedDacl('no dacl here'), null);
   assert.equal(rootSddl(USER), `D:PAI(A;OICI;FA;;;${USER})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x100000;;;OW)`);
   assert.equal(daclFindings(parseSavedDacl(saved(rootSddl(USER))), USER).ok, true, 'the restored DACL passes the check');
+  assert.equal(daclFindings(parseSavedDacl(saved(`D:PAI(A;OICIIO;FA;;;${USER})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)${OW}`)), USER).ok, false, 'an inherit-only grant does not give the root to the user');
 });
 
 test('only the desktop app on Windows restricts, never a drive root, and it can be switched off', () => {
@@ -116,6 +117,9 @@ test('a descendant is clean only with allowed allow entries; protected ones need
   assert.equal(clean(`D:PAI(A;;FR;;;${USER})(A;;0x100000;;;OW)`), false, 'read only for the user (Codex round 6)');
   assert.equal(clean(`D:PAI(A;;0x1301bf;;;${USER})(A;;0x100000;;;OW)`), false, 'modify is not full control');
   assert.equal(clean(`D:PAI(A;;FA;;;${USER})`), false, 'no owner limit');
+  assert.equal(clean(`D:PAI(A;OICIIO;FA;;;${USER})(A;;0x100000;;;OW)`), false, 'an inherit-only user grant does not apply (Codex round 10)');
+  assert.equal(clean(`D:PAI(A;;FA;;;${USER})(A;OICIIO;0x100000;;;OW)`), false, 'an inherit-only owner limit does not apply');
+  assert.equal(clean(`D:AI(A;OICIIO;FA;;;${USER})(A;OICIIO;0x100000;;;OW)(A;ID;FA;;;SY)`), false);
   assert.equal(cleanDescendant(null, USER), false, 'unreadable');
   assert.equal(fullMask('0x1f01ff'), true);
   assert.equal(fullMask('FR'), false);
