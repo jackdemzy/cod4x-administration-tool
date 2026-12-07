@@ -16,6 +16,19 @@ const {createReadyWatcher}=require('./lib/backend-ready.cjs');
 // The packaged app has no menu bar, no developer tools and no reload shortcuts (lib/electron-app-menu.cjs).
 const {devToolsAllowed,appMenuTemplate}=require('./lib/electron-app-menu.cjs');
 const APP_INDEX=path.join(__dirname,'dist','index.html');
+// Native security check 2026-12-07 (low finding 1): a packaged app started with a remote debugging or
+// inspector switch exits at once, before the single instance lock, the backend or any window exist.
+const {forbiddenDebugSwitches,FORBIDDEN_DEBUG_SWITCHES}=require('./lib/electron-debug-switches.cjs');
+function refuseDebugSwitches(){
+  if(!app.isPackaged) return;
+  const found=forbiddenDebugSwitches(process.argv,process.platform);
+  for(const name of FORBIDDEN_DEBUG_SWITCHES) if(app.commandLine.hasSwitch(name)&&!found.includes(name)) found.push(name);
+  if(!found.length) return;
+  process.stderr.write('COD4X CONTROL refuses to start with debugging switches: '+found.join(', ')+'\n');
+  app.exit(1);
+  process.exit(1);
+}
+refuseDebugSwitches();
 // Debug phase (4.18.31): one CONTROL per user session. A second launch started a second backend that
 // failed on the busy port (dialog "exited with code 1") while its window talked to the first
 // backend with the wrong per-launch secret and was refused. Now the second launch focuses the first window.

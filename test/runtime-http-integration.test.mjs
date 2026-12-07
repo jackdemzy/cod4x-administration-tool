@@ -49,7 +49,7 @@ test('authenticated runtime/instance APIs persist isolated definitions across ba
     }
     await startBackend();
     const password = `${crypto.randomBytes(20).toString('hex')}Aa9!`;
-    const initialized = await fetch(`${url}/api/auth/init`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'runtimeAuditAdmin', password }), signal: AbortSignal.timeout(5000) });
+    const initialized = await fetch(`${url}/api/auth/init`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-COD4X-Desktop': 'd'.repeat(64) /* low finding 2 */ }, body: JSON.stringify({ username: 'runtimeAuditAdmin', password }), signal: AbortSignal.timeout(5000) });
     assert.equal(initialized.status, 201);
     let { token } = await initialized.json();
     assert.equal(typeof token, 'string');

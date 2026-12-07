@@ -66,7 +66,7 @@ async function startBackend(serverFile, root) {
   }
   let token = null;
   const request = async (route, body, method = body ? 'POST' : 'GET') => {
-    const response = await fetch(`${url}${route}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
+    const response = await fetch(`${url}${route}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(route === '/api/auth/init' ? { 'X-COD4X-Desktop': env.COD4X_DESKTOP_CLIENT_TOKEN } : {}) /* low finding 2 */ }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
     return { status: response.status, json: await response.json().catch(() => null) };
   };
   const stop = async () => { if (child.exitCode === null) { child.kill('SIGTERM'); await closed; } };

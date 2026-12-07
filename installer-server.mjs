@@ -66,7 +66,9 @@ import { MonitorAlerts } from "./lib/monitor-alerts.mjs";
 import { AlertNotifier } from "./lib/alert-notifier.mjs";
 import { readInstanceConsoleLog } from "./lib/instance-console-log.mjs";
 import { LoginThrottle, loginClient } from "./lib/login-throttle.mjs";
-import { DESKTOP_CLIENT_HEADER, localOriginDecision } from "./lib/local-origin-policy.mjs";
+import { readThrottleState, throttleStateWriter } from "./lib/throttle-state.mjs";
+import { DESKTOP_CLIENT_HEADER, desktopSecretMatches, localOriginDecision } from "./lib/local-origin-policy.mjs";
+import { restrictWindowsDataRoot } from "./lib/windows-data-acl.mjs";
 import { RemoteSessions } from "./lib/remote-sessions.mjs";
 import { REMOTE_DEFAULT_PORT, REMOTE_ROUTES, REMOTE_PROXY_MAX_FAILURES, caddyfileTemplate, createRemoteGateway, listenRemoteGateway, remoteListenOptions } from "./lib/remote-gateway.mjs";
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, matchRecoveryCode, totpUri, verifyTotp } from "./lib/totp.mjs";
@@ -83,6 +85,17 @@ const require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
 
 const app = express();
+// Native security check 2026-12-07 (low finding 6): no framework banner, and protective headers on every
+// answer. The API serves JSON and downloads only, never a page, so nothing may embed, sniff or frame it;
+// the renderer's own CSP (lib/desktop-csp.mjs) is unaffected, the remote gateway sets its own headers.
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+  next();
+});
 
 // ─── 4.17.0 Production Runtime Foundation ───────────────────────────────────
 // All mutable application state lives below one explicit data root. This is
@@ -973,8 +986,20 @@ app.get("/api/auth/status", (_req, res) => {
   res.json({ ok: true, initialized: Boolean(authUser), sessionLifetimeMs: AUTH_SESSION_MS, username: authUser?.username || null });
 });
 
+// Native security check 2026-12-07 (low finding 2): while no administrator exists, any local process could
+// create one. With the desktop app (a per-launch secret is set) only its window, which sends the secret,
+// may do so; without it (browser, dev server, scripts) only a loopback client may.
+function firstRunRefusal(req) {
+  if (DESKTOP_CLIENT_TOKEN) return desktopSecretMatches(req.headers[DESKTOP_CLIENT_HEADER], DESKTOP_CLIENT_TOKEN) ? null : "INIT_DESKTOP_REQUIRED";
+  return loginClient(req.socket.remoteAddress) === "loopback" ? null : "INIT_LOCAL_ONLY";
+}
 app.post("/api/auth/init", async (req, res) => {
   try {
+    const refusal = firstRunRefusal(req);
+    if (refusal) {
+      audit("warn", "auth.init_refused", { code: refusal });
+      return res.status(403).json({ ok: false, code: refusal, error: "The first administrator can only be created in the COD4X CONTROL window on this computer." });
+    }
     if (authUser) return res.status(409).json({ ok: false, error: "Administrator is already initialized." });
     const username = String(req.body?.username || "").trim();
     const password = String(req.body?.password || "");
@@ -996,7 +1021,18 @@ app.post("/api/auth/init", async (req, res) => {
 });
 
 // Block 24b: the login brake also guards the local login (per client address and user).
-const loginThrottle = new LoginThrottle();
+// Native security check 2026-12-07 (low findings 3, 4): the login brake (local and remote gateway) and
+// the vault unlock brake are stored in data/security/auth-throttle.json and survive a restart.
+const THROTTLE_STATE_FILE = dataPath("data", "security", "auth-throttle.json");
+const saveThrottleState = () => saveThrottles();
+const loginThrottle = new LoginThrottle({ onChange: saveThrottleState });
+const vaultThrottle = new LoginThrottle({ onChange: saveThrottleState });
+const saveThrottles = throttleStateWriter(THROTTLE_STATE_FILE, { login: loginThrottle, vault: vaultThrottle }, { onError: error => audit("warn", "auth.throttle_state_write_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32) }) });
+{
+  const stored = await readThrottleState(THROTTLE_STATE_FILE);
+  loginThrottle.restore(stored.login);
+  vaultThrottle.restore(stored.vault);
+}
 app.post("/api/auth/login", async (req, res) => {
   try {
     if (!authUser) return res.status(428).json({ ok: false, error: "First-run initialization required." });
@@ -2692,13 +2728,27 @@ function vaultPassphrase(req) {
 }
 app.get("/api/credentials/vault", requirePermission("config.manage"), credentialRoute(async () => ({ vault: await credentialService.status() })));
 app.post("/api/credentials/vault/initialize", requirePermission("config.manage"), credentialRoute(async req => ({ vault: await credentialService.initialize(vaultPassphrase(req)) }), 201));
-app.post("/api/credentials/vault/unlock", requirePermission("config.manage"), credentialRoute(async req => ({ vault: await credentialService.unlock(vaultPassphrase(req)) })));
+// Native security check 2026-12-07 (low finding 3): wrong vault passphrases are braked like logins
+// (10 failures in 15 min lock unlocking and passphrase changes for 15 min), per client.
+const vaultThrottleKey = req => LoginThrottle.key(loginClient(req.socket.remoteAddress), "vault");
+function vaultBrake(req, res, next) {
+  const lock = vaultThrottle.check(vaultThrottleKey(req));
+  if (!lock.locked) return next();
+  audit("warn", "credentials.vault_unlock_locked", { actor: req.auth?.username || null });
+  res.setHeader("Retry-After", String(Math.ceil(lock.retryAfterMs / 1000)));
+  res.status(429).json({ ok: false, code: "VAULT_UNLOCK_LOCKED", retryAfterMs: lock.retryAfterMs, error: `Too many wrong passphrases. Try again in ${Math.ceil(lock.retryAfterMs / 60000)} min.` });
+}
+const vaultBraked = action => async req => {
+  try { const result = await action(req); vaultThrottle.succeed(vaultThrottleKey(req)); return result; }
+  catch (error) { if (error?.code === "VAULT_UNLOCK_FAILED") vaultThrottle.fail(vaultThrottleKey(req)); throw error; }
+};
+app.post("/api/credentials/vault/unlock", requirePermission("config.manage"), vaultBrake, credentialRoute(vaultBraked(async req => ({ vault: await credentialService.unlock(vaultPassphrase(req)) }))));
 // Issue #67 (A2-7): change the vault passphrase (re-encrypts the vault, deletes the backups under the old key).
-app.post("/api/credentials/vault/passphrase", requirePermission("config.manage"), credentialRoute(async req => {
+app.post("/api/credentials/vault/passphrase", requirePermission("config.manage"), vaultBrake, credentialRoute(vaultBraked(async req => {
   const body = req.body;
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).sort().join(",") !== "expectedSha256,newPassphrase,passphrase") throw Object.assign(new Error("CREDENTIAL_INVALID"), { code: "CREDENTIAL_INVALID" });
   return { vault: await credentialService.changePassphrase(body) };
-}));
+})));
 app.post("/api/credentials/vault/lock", requirePermission("config.manage"), credentialRoute(async () => { credentialService.lock(); return { vault: await credentialService.status() }; }));
 app.get("/api/instances/:id/credentials", requirePermission("config.manage"), credentialRoute(async req => ({ credentials: await credentialService.instanceStatus(req.params.id) })));
 // Block 8 audit names for the master token; the generic credential event stays.
@@ -3262,6 +3312,8 @@ await applyRemoteGateway();
 
 // Audit 4.18.31 (W-3, S-2): the last error handler. Express's default one would log a malformed body
 // (with the password or webhook it holds) and answer with a stack trace; this one answers fixed codes.
+// Low finding 6: an unknown route answers in JSON with the headers above, not with the HTML page of Express.
+app.use((_req, res) => { res.status(404).json({ ok: false, code: "NOT_FOUND", error: "Not found." }); });
 app.use((error, req, res, _next) => {
   const status = error?.type === "entity.too.large" ? 413 : Number.isInteger(error?.status) && error.status >= 400 && error.status < 500 ? error.status : 500;
   if (status === 500) console.error(`[api] ${req.method} ${req.path} failed: ${error?.stack || error?.code || "unknown error"}`);
@@ -3269,6 +3321,13 @@ app.use((error, req, res, _next) => {
   res.status(status).json({ ok: false, code: status === 413 ? "REQUEST_TOO_LARGE" : status === 500 ? "INTERNAL_ERROR" : "REQUEST_INVALID", error: status === 413 ? "Request is too large." : status === 500 ? "Internal error." : "Request is invalid." });
 });
 
+// Native security check 2026-12-07 (low finding 5): the desktop app's data root gets an explicit ACL on
+// Windows (lib/windows-data-acl.mjs); a failure is audited and does not stop the backend.
+{
+  const acl = await restrictWindowsDataRoot({ dataRoot: DATA_ROOT, desktop: Boolean(DESKTOP_CLIENT_TOKEN) });
+  if (acl.applied) audit("info", "storage.acl_restricted", {});
+  else if (acl.reason !== "SKIPPED") audit("warn", "storage.acl_failed", { code: acl.reason });
+}
 // Audit 4.18.31 (S-1): a port taken by another program ends the backend (Express 5 hands the listen
 // error to this callback instead of throwing). Only after a successful listen does the backend print
 // the ready line on its own stdout, which the desktop app waits for instead of trusting whatever

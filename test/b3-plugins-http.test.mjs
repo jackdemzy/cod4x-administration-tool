@@ -56,7 +56,7 @@ test('B3 plugins API on the real backend', { timeout: 60000 }, async t => {
   }
   assert.ok(ready, `backend did not become ready: ${diagnostics}`);
   const call = async (token, route, body, method = body ? 'POST' : 'GET') => {
-    const response = await fetch(`${url}${route}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const response = await fetch(`${url}${route}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(route === '/api/auth/init' ? { 'X-COD4X-Desktop': 'd'.repeat(64) } : {}) /* low finding 2 */, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: response.status, json: await response.json() };
   };
   const password = `${crypto.randomBytes(16).toString('hex')}Aa9!`;
