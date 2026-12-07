@@ -110,5 +110,45 @@ As of 4.18.19, `npm audit` lists 6 entries; all of them inherit this one advisor
 - Build tooling only: `electron-builder` 26.18.0 is still the latest version, and
   `npm ls minimatch --omit=dev` stays empty, so the shipped app does not contain `minimatch`.
 - Not part of this change: `npm audit` also reports GHSA-c6wh-w8c3-cv3g (`glob` ≤ 14.0.5, moderate),
-  again only through `electron-builder` (`@electron/asar` uses `glob` 7, plus `rimraf`). Its fix
-  needs a `glob` major version that `@electron/asar` 3.x cannot use, so it is tracked separately.
+  see the next section.
+
+## Update 2026-12-07: GHSA-c6wh-w8c3-cv3g – `glob` ≤ 14.0.5 (moderate, Dependabot alert #94)
+
+**Decision: tolerable risk, no dependency change.** The alert stays documented here until
+`electron-builder` ships a tree without `glob` < 14.0.6.
+
+Where `glob` comes from: only `glob` 7.2.3, only as a dev dependency of `electron-builder` 26.18.0
+(still the latest version): `app-builder-lib` → `@electron/asar` 3.4.1 (pinned exactly by
+`app-builder-lib`), and `electron-builder-squirrel-windows` → `electron-winstaller` 5.4.0 → `temp`
+0.9.4 → `rimraf` 2.6.3. `npm ls glob --omit=dev` is empty, so the shipped app does not contain it.
+
+Why it is not exploitable here:
+
+- **The vulnerable code is not in `glob` 7.** The advisory's root cause is `src/ignore.ts` of the
+  rewritten `glob` (v9 and later): the resolved `root` is pasted into absolute `ignore` patterns
+  and escaped without `magicalBraces`. `glob` 7 maps each `ignore` pattern to a `Minimatch` of its
+  own and never composes `root` into it. Checked on 2026-12-07 with a directory named `proj{7,8}`
+  and the advisory's case (`root` set, absolute ignore `/sub/**`): `glob` 14.0.5 returns
+  `sub/secret.txt` (bug reproduced), `glob` 7.2.3 with its own `minimatch` 3.1.5 excludes it,
+  like the fixed 14.0.6.
+- **The build never calls it.** `app-builder-lib` packs `app.asar` with
+  `createPackageFromStreams` and checks it with `statFile`; neither path uses `glob`. Only
+  `createPackageWithOptions` (via `crawlfs`) does, and the build does not call it.
+  `electron-winstaller` (Squirrel) and `@electron/universal` (macOS) are not used: the targets are
+  `nsis`, `portable` and `AppImage`.
+- **No input from an attacker.** The paths are the repository checkout and the build output on
+  the developer machine or the CI runner.
+
+Why no override: there is no patched `glob` 7 to 13 (the fix exists only from 14.0.6 on).
+`@electron/asar` 4.x is ESM-only, needs Node ≥ 22.12, and still asks for `glob` ^14.0.2, so
+switching would change how every installer is packed for code that is not reached. `rimraf` 2.6.3
+needs the callback API of `glob` 7, which `glob` 14 no longer has, so forcing `glob` ^14.0.6 there
+would break it.
+
+Re-assess when `electron-builder` moves to `@electron/asar` 4.x with `glob` ≥ 14.0.6, or when a new
+advisory affects `glob` 7 itself.
+
+Side note found during this check: because the `minimatch` overrides apply to the whole
+`app-builder-lib` subtree, `glob` 7.2.3 resolves the hoisted `minimatch` 11, and a `**` pattern then
+throws in `glob.sync`. The build is not affected (it does not call `glob`, see above, and the
+Windows and Linux release builds pass); it is one more reason not to start using these code paths.
