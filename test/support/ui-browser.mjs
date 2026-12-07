@@ -76,8 +76,8 @@ export async function startBackend() {
 }
 
 // Opens the page signed in as a fresh administrator; onSignInPage(page) runs on the sign-in form first. Collects console errors and CSP reports.
-export async function openApp(browser, { indexHtml, backend, lang = 'en', onSignInPage = null }) {
-  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+export async function openApp(browser, { indexHtml, backend, lang = 'en', onSignInPage = null, viewport = { width: 1400, height: 900 } }) {
+  const context = await browser.newContext({ viewport });
   await context.addInitScript(value => { try { localStorage.setItem('cod4x.ui.lang', value); } catch {} }, lang);
   await context.route(`${APP_ORIGIN}/**`, async route => {
     const request = route.request();

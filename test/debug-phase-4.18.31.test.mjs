@@ -30,7 +30,13 @@ test('no effect returns the value of an expression: React would call it as clean
     const bad = [...read(file).matchAll(/useEffect\(\s*\(\)\s*=>(?!\s*\{|\s*\(\)\s*=>|\s*[A-Za-z_$][\w$]*\s*,)[^\n]*/g)].map(match => match[0].slice(0, 90));
     assert.deepEqual(bad, [], file);
   }
-  assert.match(ui, /useEffect\(\(\)=>\{bottomRef\.current\?\.scrollIntoView\(\{behavior:"smooth"\}\);\},\[messages,loading\]\)/);
+  assert.match(ui, /useEffect\(\(\)=>\{const list=chatRef\.current;if\(list\)list\.scrollTop=list\.scrollHeight;\},\[messages,loading\]\)/);
+});
+
+// Native test run (main c302734): opening Tools scrolled the whole window and the side menu out of view.
+test('no page scrolls the window or the side menu away with scrollIntoView', () => {
+  const files = ['cod4x-control-improved.jsx', ...readdirSync(new URL('../lib/', import.meta.url)).filter(name => name.endsWith('.jsx')).map(name => `lib/${name}`)];
+  for (const file of files) assert.doesNotMatch(read(file), /scrollIntoView\(/, file);
 });
 
 test('an error in one page shows a message in that page instead of an empty window', { skip }, async () => {

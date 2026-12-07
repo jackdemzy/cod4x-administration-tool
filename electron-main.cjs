@@ -15,6 +15,7 @@ const {openCappedLog}=require('./lib/capped-log.cjs');
 const {createReadyWatcher}=require('./lib/backend-ready.cjs');
 // The packaged app has no menu bar, no developer tools and no reload shortcuts (lib/electron-app-menu.cjs).
 const {devToolsAllowed,appMenuTemplate}=require('./lib/electron-app-menu.cjs');
+const {renameWithRetry}=require('./lib/atomic-rename.cjs');
 const APP_INDEX=path.join(__dirname,'dist','index.html');
 // Debug phase (4.18.31): one CONTROL per user session. A second launch started a second backend that
 // failed on the busy port (dialog "exited with code 1") while its window talked to the first
@@ -88,7 +89,7 @@ async function writeRememberedLogin(username, password){
   await fs.mkdir(path.dirname(file), {recursive:true, mode:0o700});
   const encrypted = (await safeStorage.encryptStringAsync(password)).toString('base64');
   await fs.writeFile(tmp, JSON.stringify({version:1, username, password:encrypted}) + '\n', {encoding:'utf8', mode:0o600});
-  await fs.rename(tmp, file);
+  await renameWithRetry(tmp, file, {rename:(from, to) => fs.rename(from, to)});
 }
 
 async function readRememberedLogin(){
