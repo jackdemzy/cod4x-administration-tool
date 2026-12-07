@@ -1071,10 +1071,12 @@ function MsgContent({content,t}) {
 function GSCAssistant({t,lang}) {
   const [messages,setMessages]=useState([{role:"assistant",content:lang==="de"?"Hallo! Ich bin dein CoD4x GSC-Assistent. Stelle eine Frage oder füge Code/Fehler ein.":"Hello! I am your CoD4x GSC assistant. Ask a question or paste code/an error."}]);
   const [input,setInput]=useState(""),[loading,setLoading]=useState(false),[error,setError]=useState("");
-  const bottomRef=useRef(null),inputRef=useRef(null),abortRef=useRef(null);
-  // Debug phase (4.18.31): braces, so the effect returns nothing. scrollIntoView returns a Promise in current
-  // Chromium; returned from the effect React called it as cleanup and the whole app went blank on leaving Tools.
-  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[messages,loading]);
+  const chatRef=useRef(null),inputRef=useRef(null),abortRef=useRef(null);
+  // Native test run (main c302734): scrollIntoView scrolled every scrollable ancestor, so opening Tools moved
+  // the whole window down to the assistant and the side menu out of view, at any window size. Only the
+  // message list scrolls now. Braces, so the effect returns nothing (debug phase 4.18.31: a returned value
+  // is called as cleanup by React).
+  useEffect(()=>{const list=chatRef.current;if(list)list.scrollTop=list.scrollHeight;},[messages,loading]);
   useEffect(()=>()=>abortRef.current?.abort(),[]);
   const send=async override=>{
     const text=(override??input).trim(); if(!text||loading)return;
@@ -1095,9 +1097,9 @@ function GSCAssistant({t,lang}) {
     <SectionHeader sub={t.gscSub}>{t.gscTitle}</SectionHeader>
     <div style={{background:C.accentDim,border:`1px solid ${C.accent}33`,borderRadius:6,padding:"8px 11px",fontSize:11,color:C.muted,marginBottom:12}}>{t.apiHint}</div>
     <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{(lang==="de"?QUICK_PROMPTS:QUICK_PROMPTS_EN).map((p,i)=><button key={i} onClick={()=>send(p)} style={{background:C.surface,border:`1px solid ${C.border}`,color:C.muted,borderRadius:6,padding:"5px 9px",fontSize:11,cursor:"pointer"}}>{p.length>48?p.slice(0,48)+"…":p}</button>)}</div>
-    <div style={{flex:1,minHeight:360,overflow:"auto",background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:14,display:"flex",flexDirection:"column",gap:10}}>
+    <div ref={chatRef} style={{flex:1,minHeight:360,overflow:"auto",background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:14,display:"flex",flexDirection:"column",gap:10}}>
       {messages.map((m,i)=><div key={i} style={{display:"flex",justifyContent:m.role==="user"?"flex-end":"flex-start"}}><div style={{maxWidth:"88%",background:m.role==="user"?C.accentDim:C.card,border:`1px solid ${m.role==="user"?C.accent+"33":C.border}`,borderRadius:8,padding:"9px 13px",color:C.text,fontSize:13,lineHeight:1.7}}><MsgContent content={m.content} t={t}/></div></div>)}
-      {loading&&<div style={{color:C.muted,fontFamily:"monospace",fontSize:12}}>{t.analyzing}...</div>}<div ref={bottomRef}/>
+      {loading&&<div style={{color:C.muted,fontFamily:"monospace",fontSize:12}}>{t.analyzing}...</div>}
     </div>
     {error&&<div role="alert" style={{color:C.danger,fontSize:11,marginTop:7}}>{error}</div>}
     <div style={{display:"flex",gap:10,marginTop:10}}><input aria-label={t.ask} ref={inputRef} value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} placeholder={t.ask} style={{...inputStyle,flex:1,padding:"10px 14px"}}/><button onClick={()=>send()} disabled={loading||!input.trim()} style={{background:loading||!input.trim()?C.surface:C.accent,border:`1px solid ${loading||!input.trim()?C.border:C.accent}`,color:loading||!input.trim()?C.muted:"#000",borderRadius:8,padding:"10px 22px",fontSize:13,fontWeight:700,cursor:loading||!input.trim()?"not-allowed":"pointer"}}>{t.send} ↵</button></div>

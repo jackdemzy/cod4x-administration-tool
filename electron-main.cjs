@@ -15,6 +15,7 @@ const {openCappedLog}=require('./lib/capped-log.cjs');
 const {createReadyWatcher}=require('./lib/backend-ready.cjs');
 // The packaged app has no menu bar, no developer tools and no reload shortcuts (lib/electron-app-menu.cjs).
 const {devToolsAllowed,appMenuTemplate}=require('./lib/electron-app-menu.cjs');
+const {renameWithRetry}=require('./lib/atomic-rename.cjs');
 const APP_INDEX=path.join(__dirname,'dist','index.html');
 // Native security check 2026-12-07 (low finding 1): a packaged app started with a remote debugging or
 // inspector switch exits at once, before the single instance lock, the backend or any window exist.
@@ -101,7 +102,7 @@ async function writeRememberedLogin(username, password){
   await fs.mkdir(path.dirname(file), {recursive:true, mode:0o700});
   const encrypted = (await safeStorage.encryptStringAsync(password)).toString('base64');
   await fs.writeFile(tmp, JSON.stringify({version:1, username, password:encrypted}) + '\n', {encoding:'utf8', mode:0o600});
-  await fs.rename(tmp, file);
+  await renameWithRetry(tmp, file, {rename:(from, to) => fs.rename(from, to)});
 }
 
 async function readRememberedLogin(){
