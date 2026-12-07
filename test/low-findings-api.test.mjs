@@ -37,6 +37,8 @@ test('finding 2: forwarded requests and foreign host names never create the firs
   assert.equal((await call('/api/auth/status')).json.initialized, false);
   const token = 'setup-token-for-the-proxy-0123456789';
   const proxied = await backend(t, { COD4X_DESKTOP_CLIENT_TOKEN: '', COD4X_SETUP_TOKEN: token });
+  const preflight = await proxied.call('/api/auth/init', { method: 'OPTIONS', headers: { Origin: proxied.url, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type,x-cod4x-setup-token' } });
+  assert.match(preflight.headers.get('access-control-allow-headers') || '', /X-COD4X-Setup-Token/i, 'a browser may send the setup token');
   const missing = await proxied.call('/api/auth/init', { body, headers: { 'X-COD4X-Desktop': '' } });
   assert.equal(missing.status, 403);
   assert.equal(missing.json.code, 'INIT_SETUP_TOKEN_REQUIRED');
