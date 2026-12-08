@@ -120,7 +120,7 @@ export async function e2eBackend(t, { prefix = 'cod4x-e2e-', extraEnv = {}, serv
   }
 
   async function request(route, body, method = body ? 'POST' : 'GET', { timeoutMs = 10000 } = {}) {
-    const response = await fetch(`${url}${route}`, { method, headers: { 'Content-Type': 'application/json', ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeoutMs) });
+    const response = await fetch(`${url}${route}`, { method, headers: { 'Content-Type': 'application/json', ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}), ...(route === '/api/auth/init' && env.COD4X_DESKTOP_CLIENT_TOKEN ? { 'X-COD4X-Desktop': env.COD4X_DESKTOP_CLIENT_TOKEN } : {}) /* low finding 2: the desktop window creates the first admin */ }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeoutMs) });
     const json = await response.json().catch(() => null);
     // Cores run detached and outlive the backend; remember every PID as a last-resort cleanup.
     if (Number.isInteger(json?.runtime?.pid) && json.runtime.pid > 0) state.corePids.add(json.runtime.pid);
