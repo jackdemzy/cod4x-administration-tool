@@ -1,6 +1,6 @@
 # COD4X CONTROL – Features
 
-Version 4.18.32 · release candidate (development source; releases are drafted by the Release workflow)
+Version 4.18.33 · release candidate (development source; releases are drafted by the Release workflow)
 
 - Desktop app for Windows and Linux
 - Install, configure, run and monitor CoD4x dedicated servers
@@ -112,7 +112,7 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 
 - About 1,200 tests plus one gate per roadmap block (`npm run preflight`)
 - CI on Windows and Linux
-- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.18.32.md`)
+- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.18.33.md`)
 - License: AGPL-3.0-or-later
 
 <img width="2800" height="1800" alt="admin-start" src="https://github.com/user-attachments/assets/6e96a099-ad43-4db0-8950-f600e1f0a4cf" />
@@ -434,6 +434,10 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 ## 4.18.25 Docker deployment note
 
 4.18.25 implements roadmap Block 19. A server on an SSH host (Block 18) can run as a Docker container instead of a process: the instance gets the field `deployment` (`native` or `docker`). CONTROL builds one small runtime image on the host from a fixed Dockerfile (32-bit Debian, base pinned by digest, sent over stdin without a build context) and starts one container per instance. Nothing of the game is in the image: the base game and the uploaded, hash-checked core are mounted read-only, and the instance directory is the only writable mount, so `main`, `zone`, `mods`, `plugins` and `usermaps` stay ordinary directories on the host (bind mounts, no named volumes). The container has a read-only root file system, no capabilities, no new privileges, a process and memory limit, and Docker never restarts it. A restart, a stop followed by a start, and a switch between `native` and `docker` (only while the instance is stopped) keep every file. Reaching Docker through the `docker` group is equivalent to root on that host; CONTROL asks for a typed confirmation per host and prefers rootless Docker, where the server may not see the real source address of players. Ports published by Docker bypass `ufw`. Docker instances listen on IPv4 only. RCON, monitoring and phone actions work as for native remote servers. Since this release the core for a remote server is read only from the import folder `<data root>/remote-core-import` (shown in the panel); put `cod4x18_dedrun` there and name it relative to that folder. Not included: Docker on this PC, Docker Desktop, Compose. Checked in the cloud container with a scripted docker, a real Docker daemon and a real sshd, always with a stand-in core; the run with a real CoD4x core and base game (`scripts/verify-4.18.25-docker-native.mjs`) is still open. Details: `CHANGELOG-4.18.25.md`.
+
+## 4.18.33 release note
+
+4.18.33 bundles the fixes made after the 4.18.32 tag (#111 to #117); functions are unchanged apart from the new join diagnosis. The packaged app has no menu bar, developer tools or reload any more and exits when started with DevTools, inspector or `--js-flags` switches. A read-only join diagnosis per instance explains why players cannot join (nine checks: server running and answering, port holder, core version label, core package files, launch file, network exposure, Windows firewall, master list). Security hardening from the native security check: the first administrator can only be created from the desktop window (or from loopback), vault unlock is braked like the login, login, vault and gateway brakes survive a restart, the data folder gets a protected ACL on Windows, and the API sends security headers and a JSON 404. Native PC findings fixed: atomic renames on Windows retry for up to 10 s under a scanner lock, a WSL timing race in a test, and the Tools page no longer scrolls the whole window. Build tools: minimatch 11.0.10 (Dependabot #93); the glob alert (#94) is documented as tolerable risk in `docs/SECURITY-ADVISORIES.md`. Still open: a client join with players from other networks. Details: `CHANGELOG-4.18.33.md`.
 
 ## 4.18.32 testing and hardening note
 

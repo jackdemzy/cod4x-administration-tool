@@ -1,6 +1,6 @@
 # COD4X CONTROL – Features
 
-Version 4.18.32 · release candidate (development source; releases are drafted by the Release workflow)
+Version 4.18.33 · release candidate (development source; releases are drafted by the Release workflow)
 
 - Desktop app for Windows and Linux
 - Install, configure, run and monitor CoD4x dedicated servers
@@ -33,6 +33,11 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 - **Network**
   - local only by default
   - public only after explicit confirmation
+- **Join diagnosis** (per instance, read-only)
+  - explains why players cannot join: server not running or silent, port held by
+    another program (for example the CoD4 game), core version label wrong, core
+    package files missing, launch file not confirmed, local-only binding,
+    Windows firewall rule missing, master list not confirming reachability
 
 ## Configuration
 
@@ -107,5 +112,5 @@ Version 4.18.32 · release candidate (development source; releases are drafted b
 
 - About 1,200 tests plus one gate per roadmap block (`npm run preflight`)
 - CI on Windows and Linux
-- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.18.32.md`)
+- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.18.33.md`)
 - License: AGPL-3.0-or-later
