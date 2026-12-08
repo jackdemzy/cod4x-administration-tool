@@ -2904,7 +2904,7 @@ app.post("/api/runtime/restore-points/:pointId/restore", requirePermission("serv
       if (target === path.resolve(INSTALL_ROOT)) throw Object.assign(new Error("RESTORE_POINT_INVALID"), { code: "RESTORE_POINT_INVALID" });
     }
     const record = manifest.parts.includes("record") ? checkedRuntimeRecord(manifest.data.record) : null;
-    const safety = await restorePoints.capture(DEFAULT_RUNTIME_SUBJECT, { action: "restore.safety", actor: req.auth.username, ...(files ? await snapshotFiles(target, point) : {}), data: { record: structuredClone(defaultRuntime.state) } });
+    const safety = await restorePoints.capture(DEFAULT_RUNTIME_SUBJECT, { action: "restore.safety", actor: req.auth.username, keep: [req.params.pointId], ...(files ? await snapshotFiles(target, point) : {}), data: { record: structuredClone(defaultRuntime.state) } });
     const restored = [];
     if (files) { await restoreFilesPoint(target, point); restored.push("files"); }
     if (record) { await restoreDefaultRuntimeRecord(record); restored.push("record"); }
