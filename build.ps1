@@ -7,7 +7,7 @@ Set-Location $PSScriptRoot
 
 Write-Host ''
 Write-Host '========================================='
-Write-Host ' COD4X CONTROL 4.18.33 - Windows Build'
+Write-Host ' COD4X CONTROL 4.18.34 - Windows Build'
 Write-Host '========================================='
 Write-Host ''
 
@@ -72,8 +72,8 @@ Write-Host '[4/5] Creating Electron/NSIS installer and portable EXE ...'
 npx electron-builder --win nsis portable --publish never
 if ($LASTEXITCODE -ne 0) { throw "Electron/NSIS build failed (exit code $LASTEXITCODE)." }
 
-$installer = Join-Path $PSScriptRoot 'dist-installer\COD4X-CONTROL-Setup-4.18.33-x64.exe'
-$portable = Join-Path $PSScriptRoot 'dist-installer\COD4X-CONTROL-Portable-4.18.33-x64.exe'
+$installer = Join-Path $PSScriptRoot 'dist-installer\COD4X-CONTROL-Setup-4.18.34-x64.exe'
+$portable = Join-Path $PSScriptRoot 'dist-installer\COD4X-CONTROL-Portable-4.18.34-x64.exe'
 foreach ($artifact in @($installer, $portable)) {
   if (-not (Test-Path $artifact)) { throw "Build finished, but the expected EXE was not found: $artifact" }
 }
