@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { openSession } from '../lib/ssh-transport.mjs';
 import { RemoteSessionPool } from '../lib/remote-session-pool.mjs';
+import { generateTestKeyPair } from './support/ssh-keys.mjs';
 
 // Security/debug check 2026-12-08 (M-1): after the SSH connection dropped, ssh2 threw "Not connected"
 // without a code, the pool kept the dead session and every remote call failed until a backend restart.
@@ -11,8 +12,10 @@ const require = createRequire(import.meta.url);
 const { Server, utils } = require('ssh2');
 
 test('a dropped SSH connection is detected and the pool logs in again', async t => {
-  const hostKey = utils.generateKeyPairSync('ed25519');
-  const userKey = utils.generateKeyPairSync('ed25519');
+  // ssh2 sometimes generates an ed25519 key it cannot parse again (Windows CI run of this PR); the shared
+  // helper retries until both halves parse.
+  const hostKey = generateTestKeyPair();
+  const userKey = generateTestKeyPair();
   const connections = [];
   const server = new Server({ hostKeys: [hostKey.private] }, client => {
     connections.push(client);
