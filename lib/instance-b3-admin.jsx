@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { B3Section } from './b3-section.jsx';
 import { B3_ADMIN_MESSAGES, loadAdminView, actionMessage } from './b3-admin-messages.mjs';
 import { useDialogFocus } from './use-dialog-focus.mjs';
 
@@ -9,7 +10,7 @@ const when = seconds => (seconds ? new Date(seconds * 1000).toISOString().replac
 const TABS = [['players', 'Players'], ['admins', 'Admins'], ['penalties', 'Penalties'], ['commands', 'Commands']];
 const UNITS = { minutes: 1, hours: 60, days: 1440 };
 
-export function InstanceB3Admin({ instance, request, de, initial = null, basePath = null, remote = false }) {
+export function InstanceB3Admin({ instance, request, de, initial = null, basePath = null, remote = false, embedded = false }) {
   const [state, setState] = useState(initial || { ready: null, tab: 'players' });
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
   const [search, setSearch] = useState(''), [filter, setFilter] = useState({ type: 'any', status: 'active' });
@@ -65,8 +66,7 @@ export function InstanceB3Admin({ instance, request, de, initial = null, basePat
   </tr>;
   const clientTable = rows => <table><thead><tr><th>Name</th><th>GUID</th><th>IP</th><th>{de ? 'Gruppe' : 'Group'}</th><th>{de ? 'Verbindungen' : 'Connections'}</th><th>{de ? 'Zuletzt' : 'Last seen'}</th>{manage && <th>{de ? 'Aktionen' : 'Actions'}</th>}</tr></thead>
     <tbody>{rows.map(playerRow)}</tbody></table>;
-  return <details style={{ marginTop: 12 }}>
-    <summary>{de ? 'B3 Administration' : 'B3 administration'}</summary>
+  return <B3Section embedded={embedded} title={de ? 'B3 Administration' : 'B3 administration'}>
     {remote && <p role="note">{de ? 'B3 läuft auf dem Server. Bans wirken beim nächsten Connect, Gruppen beim nächsten Connect des Spielers; B3 kann die Gruppe verbundener Spieler zurückschreiben. Ein Kick geht sofort über RCON.' : 'B3 runs on the server. Bans apply at the next connection, groups at the player\'s next connection; B3 may write back the group of connected players. A kick goes out at once over RCON.'}</p>}
     {error && <p role="alert">{say(error, de)}</p>}
     {message && <p role="status">{message}</p>}
@@ -117,7 +117,7 @@ export function InstanceB3Admin({ instance, request, de, initial = null, basePat
         <button type="button" onClick={() => patch({ banFor: null })}>{de ? 'Abbrechen' : 'Cancel'}</button>
       </form>}
     </>}
-  </details>;
+  </B3Section>;
 }
 
 function KickDialog({ de, name, busy, onKick, onCancel }) {

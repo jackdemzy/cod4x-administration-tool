@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { B3Section } from './b3-section.jsx';
 
 const STATUS_TEXT = {
   OK: ['erfüllt', 'satisfied'], MISSING: ['fehlt', 'missing'], INCOMPATIBLE: ['inkompatibel', 'incompatible'],
@@ -46,7 +47,7 @@ export function B3DependencyTable({ dependencies, de }) {
   </>;
 }
 
-export function B3DependencyPanel({ request, de }) {
+export function B3DependencyPanel({ request, de, embedded = false }) {
   const [environment, setEnvironment] = useState(null), [pythonPath, setPythonPath] = useState(''), [b3Path, setB3Path] = useState('');
   const [dependencies, setDependencies] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const mounted = useRef(true);
@@ -75,8 +76,7 @@ export function B3DependencyPanel({ request, de }) {
     const { dependencies: value } = await call('/api/b3/dependencies/check', {});
     if (mounted.current) setDependencies(value);
   });
-  return <details style={{ marginTop: 12 }}>
-    <summary>{de ? 'B3 (eBc-B3) – Abhängigkeiten' : 'B3 (eBc-B3) – dependencies'}</summary>
+  return <B3Section embedded={embedded} title={de ? 'B3 (eBc-B3) – Abhängigkeiten' : 'B3 (eBc-B3) – dependencies'} onOpen={embedded ? () => { void load(); } : undefined}>
     <p>{de ? 'eBc-B3 läuft als separater Prozess und benötigt Python 2.7, python-dateutil, einen MySQL-Treiber (PyMySQL) und MySQL/MariaDB. CONTROL startet B3 hier nicht, sondern prüft nur den Interpreter (feste Import-Probe) und liest die B3-Dateien statisch. Audit: docs/EBC-B3-AUDIT.md.' : 'eBc-B3 runs as a separate process and needs Python 2.7, python-dateutil, a MySQL driver (PyMySQL) and MySQL/MariaDB. CONTROL does not start B3 here; it only probes the interpreter (fixed import probe) and reads the B3 files statically. Audit: docs/EBC-B3-AUDIT.md.'}</p>
     <button disabled={busy} onClick={load}>{de ? 'Einstellungen laden' : 'Load settings'}</button>
     {environment && <>
@@ -87,5 +87,5 @@ export function B3DependencyPanel({ request, de }) {
     </>}
     {error && <p role="alert">{b3DependencyMessage(error, de)}</p>}
     <B3DependencyTable dependencies={dependencies} de={de}/>
-  </details>;
+  </B3Section>;
 }

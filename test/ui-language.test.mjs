@@ -23,8 +23,8 @@ async function load(entry, exportsLine) {
 
 test('every menu item has a label and a description in German and English, and the quick start has both languages', () => {
   const tabLine = ui.match(/const TABS=\[(.*)\];/)[1];
-  const ids = [...tabLine.matchAll(/\["([a-z]+)"/g)].map(match => match[1]);
-  assert.equal(ids.length, 12);
+  const ids = [...tabLine.matchAll(/\["([a-z0-9]+)"/g)].map(match => match[1]);
+  assert.equal(ids.length, 13);
   assert.deepEqual(MENU_GUIDE.map(([id]) => id), ids, 'one description per menu item, in menu order');
   for (const id of ids) assert.ok(MENU_LABELS[id]?.[0] && MENU_LABELS[id]?.[1], `label ${id}`);
   for (const [id, german, english] of MENU_GUIDE) { assert.ok(german.length > 20 && english.length > 20, id); assert.notEqual(german, english, id); }
