@@ -68,7 +68,7 @@ import { AlertNotifier } from "./lib/alert-notifier.mjs";
 import { readInstanceConsoleLog } from "./lib/instance-console-log.mjs";
 import { LoginThrottle, loginClient } from "./lib/login-throttle.mjs";
 import { readThrottleState, throttleStateWriter } from "./lib/throttle-state.mjs";
-import { DESKTOP_CLIENT_HEADER, firstRunRefusal as firstRunDecision, localOriginDecision } from "./lib/local-origin-policy.mjs";
+import { DESKTOP_CLIENT_HEADER, desktopSecretMatches, firstRunRefusal as firstRunDecision, localOriginDecision, rebindingHostRefused } from "./lib/local-origin-policy.mjs";
 import { restrictWindowsDataRoot, restrictWindowsDataTree } from "./lib/windows-data-acl.mjs";
 import { RemoteSessions } from "./lib/remote-sessions.mjs";
 import { REMOTE_DEFAULT_PORT, REMOTE_ROUTES, REMOTE_PROXY_MAX_FAILURES, REMOTE_USER_MAX_FAILURES, caddyfileTemplate, createRemoteGateway, listenRemoteGateway, remoteListenOptions } from "./lib/remote-gateway.mjs";
@@ -81,6 +81,7 @@ import { isCredentialPath } from "./lib/credential-request.mjs";
 import backendReady from "./lib/backend-ready.cjs";
 import { rateLimit } from "express-rate-limit";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, normalizeCod4xVersion, FPS_PROMOD_VERSIONS, DEFAULT_FPS_PROMOD_VERSION, normalizeFpsPromodVersion, fpsPromodEnvName, FPSAC_VERSION, FPSAC_RELEASES, configuredFpsacVersion } from "./lib/component-versions.mjs";
+import { monotonicMs } from "./lib/monotonic-clock.mjs";
 
 const require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
@@ -139,8 +140,13 @@ function validateAuthPassword(password) {
   const value = String(password ?? "");
   if (value.length < AUTH_MIN_PASSWORD) return `Password: at least ${AUTH_MIN_PASSWORD} characters required.`;
   if (value.length > 256) return "Password: at most 256 characters.";
+  // Security/debug check 2026-12-08 (N-10): length alone let "password1234" and "123456789012" through.
+  if (new Set(value.toLowerCase()).size < 5) return "Password: too simple, use at least 5 different characters.";
+  const letters = value.toLowerCase().replace(/[^a-z]/g, "");
+  if (/^\d+$/.test(value) || WEAK_PASSWORD_WORDS.has(letters)) return "Password: too common, use a passphrase or a password manager.";
   return "";
 }
+const WEAK_PASSWORD_WORDS = new Set(["password", "passwort", "passw", "pass", "qwerty", "qwertz", "qwertyuiop", "asdf", "asdfgh", "asdfghjkl", "admin", "administrator", "root", "letmein", "welcome", "willkommen", "iloveyou", "secret", "geheim", "abc", "abcd", "abcdef", "abcdefgh", "abcdefghijkl", "cod", "codx", "cod4x", "codfourx", "control", "codxcontrol", "changeme", "default", "test", "user", "login", "master", "dragon", "monkey", "football", "fussball", "sunshine", "princess", "trustno"]);
 
 function hashAuthPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -208,6 +214,19 @@ function withAuthUsersLock(fn) {
   return run;
 }
 const saveAuthUsers = () => withAuthUsersLock(writeAuthUsersFile);
+// Security/debug check 2026-12-08 (N-7): a change that cannot be stored must not stay in effect in
+// memory (a reported failed change used to apply until the next restart, and vanish after it).
+const snapshotAuthUsers = () => new Map([...authUsers].map(([key, value]) => [key, structuredClone(value)]));
+async function saveAuthUsersOrRestore(snapshot) {
+  try { await saveAuthUsers(); }
+  catch (error) {
+    authUsers.clear();
+    for (const [key, value] of snapshot) authUsers.set(key, value);
+    audit("error", "auth.users_save_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32) });
+    throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
+  }
+}
+const usersSaveFailure = (res, error) => res.status(500).json({ ok: false, code: error.code === "USERS_SAVE_FAILED" ? "USERS_SAVE_FAILED" : "INTERNAL_ERROR", error: error.code === "USERS_SAVE_FAILED" ? error.message : "Internal error." });
 async function writeAuthUsersFile() {
   const dir = path.dirname(AUTH_USERS_FILE);
   await fs.mkdir(dir, { recursive: true });
@@ -215,7 +234,8 @@ async function writeAuthUsersFile() {
   await fs.writeFile(tmp, authUsersText(), { encoding: "utf8", flag: "w", mode: 0o600 });
   await fs.chmod(tmp, 0o600).catch(() => {});
   // Windows refuses to replace a file another process (a virus scanner, an editor) holds open: retry.
-  await renameWithRetry(tmp, AUTH_USERS_FILE, { rename: (from, to) => fs.rename(from, to) });
+  try { await renameWithRetry(tmp, AUTH_USERS_FILE, { rename: (from, to) => fs.rename(from, to) }); }
+  catch (error) { await fs.unlink(tmp).catch(() => {}); throw error; }
   await fs.chmod(AUTH_USERS_FILE, 0o600).catch(() => {});
 }
 
@@ -245,7 +265,8 @@ async function saveAuthUser(next) {
   const tmp = `${AUTH_USER_FILE}.tmp-${process.pid}`;
   await fs.writeFile(tmp, JSON.stringify(normalized, null, 2) + "\n", { encoding: "utf8", flag: "w", mode: 0o600 });
   await fs.chmod(tmp, 0o600).catch(() => {});
-  await renameWithRetry(tmp, AUTH_USER_FILE, { rename: (from, to) => fs.rename(from, to) });
+  try { await renameWithRetry(tmp, AUTH_USER_FILE, { rename: (from, to) => fs.rename(from, to) }); }
+  catch (error) { await fs.unlink(tmp).catch(() => {}); throw error; }
   await fs.chmod(AUTH_USER_FILE, 0o600).catch(() => {});
   authUser = normalized;
   return authUser;
@@ -344,16 +365,34 @@ function hasPermission(role, permission) {
 // quietAllowed: polled read routes (monitoring; since the 4.18.31 debug phase also the runtime page's status, preflight,
 // instance list and RCON state, which the UI asks every 2.5-5 s) audit denials only. Before, an open
 // Runtime page wrote about one audit entry per second and pushed real events out of the bounded log.
+const RBAC_DENIAL_WINDOW_MS = 60_000;
+const rbacDenials = new Map();
+// Returns how many denials the entry to write stands for, or 0 while this key is inside its window.
+function rbacDenialBrake(key) {
+  const now = monotonicMs();
+  const entry = rbacDenials.get(key);
+  if (entry && now - entry.since < RBAC_DENIAL_WINDOW_MS) { entry.suppressed++; return 0; }
+  if (!entry && rbacDenials.size >= 1000) for (const [name, value] of rbacDenials) if (now - value.since >= RBAC_DENIAL_WINDOW_MS) rbacDenials.delete(name);
+  if (!entry && rbacDenials.size >= 1000) return 0; // bounded: a flood of new keys is not audited one by one
+  rbacDenials.set(key, { since: now, suppressed: 0 });
+  return 1 + (entry?.suppressed || 0);
+}
 function requirePermission(permission, { quietAllowed = false } = {}) {
   return (req, res, next) => {
     const session = getAuthSession(req);
     if (!session) return res.status(401).json({ ok: false, code: "AUTH_REQUIRED", error: "Authentication required" });
     const allowed = hasPermission(session.role, permission);
-    if (!allowed || !quietAllowed) audit(allowed ? "info" : "warn", "rbac.permission.checked", {
+    // Security/debug check 2026-12-08 (N-1): a loop of reads (even denied ones by a viewer) wrote one
+    // audit entry each and rotated real events out of the log. Allowed reads are not audited; a denied
+    // check is written at most once per user, permission and minute, with the number it stands for.
+    const read = ["GET", "HEAD", "OPTIONS"].includes(req.method);
+    const denialCount = allowed ? 0 : rbacDenialBrake(`${session.username}|${permission}|${read ? "read" : req.method}`);
+    if ((allowed && !quietAllowed && !read) || denialCount > 0) audit(allowed ? "info" : "warn", "rbac.permission.checked", {
       username: session.username,
       role: session.role,
       permission,
       allowed,
+      ...(denialCount > 1 ? { repeated: denialCount } : {}),
     });
     if (!allowed) return res.status(403).json({ ok: false, error: "Permission denied", permission, role: session.role });
     req.auth = session;
@@ -420,6 +459,22 @@ function authorizationBindingChecks() {
 // secret header; the secret is taken out of the environment so no child process inherits it.
 const DESKTOP_CLIENT_TOKEN = process.env.COD4X_DESKTOP_CLIENT_TOKEN || "";
 delete process.env.COD4X_DESKTOP_CLIENT_TOKEN;
+// Security/debug check 2026-12-08 (N-4): every local process shares the loopback client, so any of them
+// could keep the administrator locked out of the desktop login (the lock outlives restarts since #117).
+// The app's own window proves itself with its secret and gets a throttle client of its own.
+const throttleClient = req => (DESKTOP_CLIENT_TOKEN && desktopSecretMatches(req.headers[DESKTOP_CLIENT_HEADER], DESKTOP_CLIENT_TOKEN) ? "desktop" : loginClient(req.socket.remoteAddress));
+// Security/debug check 2026-12-08 (N-9): a web page that rebinds its own DNS name to 127.0.0.1 reaches the
+// API without an Origin header on simple GETs. A direct loopback request that names a foreign DNS host is
+// refused. Reverse proxies (forwarding headers), IP literals and localhost are unaffected;
+// COD4X_ALLOWED_HOSTS (comma-separated host names) admits further names. Only the admin API (/api) is
+// guarded; the remote page (/remote) is meant to be reached by name through its proxy.
+const ALLOWED_HOSTS = new Set(String(process.env.COD4X_ALLOWED_HOSTS || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean));
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api") && rebindingHostRefused({ host: req.headers.host, peer: loginClient(req.socket.remoteAddress), headers: req.headers, allowedHosts: ALLOWED_HOSTS })) {
+    return res.status(403).json({ ok: false, code: "HOST_REFUSED", error: "Request for a foreign host name refused." });
+  }
+  next();
+});
 app.use((req, res, next) => {
   const decision = localOriginDecision({
     origin: req.headers.origin,
@@ -545,6 +600,12 @@ async function executeRcon({host,port,password,command}) {
   if (cmd.length>256 || /[^\x20-\x7e]/.test(cmd) || /[^\x21-\x7e]/.test(String(password)) || String(password).length>128) throw new Error("RCON command or password contains characters that are not allowed");
   const base=cmd.split(/\s+/)[0];
   if (!SAFE_RCON_COMMANDS.has(base)) throw new Error(`RCON command not allowed: ${base}`);
+  // Security/debug check 2026-12-08 (N-8): this legacy route sent RCON to any host and port and could be
+  // used as a relay to guess other servers' RCON passwords. It reaches local servers only.
+  const target=String(host).trim().toLowerCase()==="localhost"?"127.0.0.1":String(host).trim();
+  if (!/^127\.(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){2}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(target)) throw new Error("RCON host not allowed: only local servers (127.0.0.0/8) can be reached here");
+  const portNumber=port===undefined||port===null||port===""?28960:Number(port);
+  if (!Number.isInteger(portNumber)||portNumber<1||portNumber>65535) throw new Error("RCON port not allowed");
   const socket=dgram.createSocket("udp4");
   const payload=Buffer.from(`\xff\xff\xff\xffrcon ${password} ${cmd}\n`, "utf8");
   return await new Promise((resolve,reject)=>{
@@ -554,7 +615,7 @@ async function executeRcon({host,port,password,command}) {
       resolve(msg.toString("utf8").replace(/^\xff\xff\xff\xffprint\n?/,"").trim());
     });
     socket.once("error",(err)=>{clearTimeout(timer);socket.close();reject(err);});
-    socket.send(payload,Number(port)||28960,String(host),err=>{
+    socket.send(payload,portNumber,target,err=>{
       if(err){clearTimeout(timer);socket.close();reject(err);}
     });
   });
@@ -579,6 +640,9 @@ function normalizeRuntimePath(value) {
   // Audit 4.18.31 (F-1): the core splits its command line at "+"; a path with "+" would add commands.
   if (/[+\r\n]/.test(raw)) throw new Error("Runtime path must not contain \"+\" or line breaks.");
   if (process.platform === "linux" && raw.startsWith("/")) return path.normalize(raw);
+  // Security/debug check 2026-12-08 (N-11): no UNC or device paths; opening one can hand the account's
+  // NTLM credentials to another host before any later check refuses the path.
+  if (process.platform === "win32" && /^[\\/]{2}/.test(raw)) throw new Error("Network (UNC) and device paths are not supported.");
   if (/^(?:[A-Za-z]:[\\/]|\\\\)/.test(raw)) return path.normalize(raw);
   return normalizeSafeRelativePath(raw || "./server");
 }
@@ -982,7 +1046,8 @@ async function downloadArtifact(entry, directory, index, log) {
 }
 
 app.get("/api/auth/status", (_req, res) => {
-  res.json({ ok: true, initialized: Boolean(authUser), sessionLifetimeMs: AUTH_SESSION_MS, username: authUser?.username || null });
+  // No account name without a login (security/debug check 2026-12-08, N-9).
+  res.json({ ok: true, initialized: Boolean(authUser), sessionLifetimeMs: AUTH_SESSION_MS });
 });
 
 // Native security check 2026-12-07 (low finding 2): while no administrator exists, any local process could
@@ -1045,7 +1110,7 @@ app.post("/api/auth/login", async (req, res) => {
     if (!authUser) return res.status(428).json({ ok: false, error: "First-run initialization required." });
     const username = String(req.body?.username || "").trim();
     const password = String(req.body?.password || "");
-    const throttleKey = LoginThrottle.key(loginClient(req.socket.remoteAddress), username);
+    const throttleKey = LoginThrottle.key(throttleClient(req), username);
     const lock = loginThrottle.check(throttleKey);
     if (lock.locked) {
       audit({ level: "warn", event: "auth.login_locked", details: { username } });
@@ -1106,20 +1171,37 @@ app.post("/api/auth/totp/confirm", requireAuth, async (req, res) => {
   const step = verifyTotp(pending.secret, req.body?.code);
   if (step === null) { audit("warn", "auth.totp.confirm_failed", { username: user.username }); return res.status(400).json({ ok: false, code: "TOTP_INVALID", error: "Invalid code. Check the clock on the phone and the computer." }); }
   const codes = generateRecoveryCodes();
+  const snapshot = snapshotAuthUsers();
   user.totp = { secret: pending.secret, lastStep: step, enabledAt: new Date().toISOString() };
   user.recovery = codes.map(hashRecoveryCode);
   user.updatedAt = new Date().toISOString();
+  try { await saveAuthUsersOrRestore(snapshot); } catch (error) { return usersSaveFailure(res, error); }
   totpPending.delete(key);
-  await saveAuthUsers();
   audit("info", "auth.totp.enabled", { username: user.username });
   res.set("Cache-Control", "no-store").json({ ok: true, recoveryCodes: codes });
 });
 app.post("/api/auth/totp/disable", requireAuth, async (req, res) => {
   const user = findAuthUser(req.auth.username);
-  if (!user?.totp) return res.status(409).json({ ok: false, code: "TOTP_NOT_ENABLED", error: "Kein zweiter Faktor eingerichtet." });
-  if (!verifyAuthPassword(String(req.body?.password || ""), user.passwordHash)) { audit("warn", "auth.totp.disable_failed", { username: user.username }); return res.status(401).json({ ok: false, code: "PASSWORD_INVALID", error: "Invalid password." }); }
+  if (!user?.totp) return res.status(409).json({ ok: false, code: "TOTP_NOT_ENABLED", error: "No second factor is set up." });
+  // Security/debug check 2026-12-08 (N-5): the password check shares the login brake of this user, so a
+  // stolen session token cannot be used to guess the password at the write rate and drop the second factor.
+  const throttleKey = LoginThrottle.key(throttleClient(req), user.username);
+  const lock = loginThrottle.check(throttleKey);
+  if (lock.locked) {
+    audit("warn", "auth.totp.disable_locked", { username: user.username });
+    res.setHeader("Retry-After", String(Math.ceil(lock.retryAfterMs / 1000)));
+    return res.status(429).json({ ok: false, code: "LOGIN_LOCKED", retryAfterMs: lock.retryAfterMs, error: `Too many failed attempts. Try again in ${Math.ceil(lock.retryAfterMs / 60000)} min.` });
+  }
+  if (!verifyAuthPassword(String(req.body?.password || ""), user.passwordHash)) {
+    loginThrottle.fail(throttleKey);
+    await saveThrottles();
+    audit("warn", "auth.totp.disable_failed", { username: user.username });
+    return res.status(401).json({ ok: false, code: "PASSWORD_INVALID", error: "Invalid password." });
+  }
+  if (loginThrottle.succeed(throttleKey)) await saveThrottles();
+  const snapshot = snapshotAuthUsers();
   user.totp = null; user.recovery = []; user.updatedAt = new Date().toISOString();
-  await saveAuthUsers();
+  try { await saveAuthUsersOrRestore(snapshot); } catch (error) { return usersSaveFailure(res, error); }
   const revoked = remoteSessions.revokeUser(user.username);
   audit("warn", "auth.totp.disabled", { username: user.username, remoteSessionsRevoked: revoked });
   res.json({ ok: true, remoteSessionsRevoked: revoked });
@@ -1177,12 +1259,13 @@ app.post("/api/users", requirePermission("user.manage"), async (req, res) => {
     if (authUsers.size >= 100) return res.status(409).json({ ok: false, error: "At most 100 users allowed." });
     const now = new Date().toISOString();
     const user = { version: 1, username, role, passwordHash: hashAuthPassword(password), disabled: false, createdAt: now, updatedAt: now };
+    const snapshot = snapshotAuthUsers();
     authUsers.set(username.toLowerCase(), user);
-    await saveAuthUsers();
+    await saveAuthUsersOrRestore(snapshot);
     audit("info", "user.created", { actor: req.auth.username, username, role });
     res.status(201).json({ ok: true, user: sanitizeUserMetadata(user) });
   } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
+    usersSaveFailure(res, e);
   }
 });
 
@@ -1196,33 +1279,33 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     if (req.body?.disabled === true && target.username.toLowerCase() === req.auth.username.toLowerCase()) return res.status(400).json({ ok: false, error: "Your own admin account cannot be disabled." });
     if (req.body?.remoteAccess !== undefined && typeof req.body.remoteAccess !== "boolean") return res.status(400).json({ ok: false, error: "remoteAccess must be true or false." });
     if (req.body?.remoteActions !== undefined && typeof req.body.remoteActions !== "boolean") return res.status(400).json({ ok: false, error: "remoteActions must be true or false." });
+    // Everything is checked before anything changes (N-7: a refused password used to leave the new role in memory).
+    const newPassword = typeof req.body?.password === "string" && req.body.password.length ? req.body.password : null;
+    if (newPassword) { const passwordError = validateAuthPassword(newPassword); if (passwordError) return res.status(400).json({ ok: false, error: passwordError }); }
+    const snapshot = snapshotAuthUsers();
     const roleChanged = target.role !== nextRole;
     target.role = nextRole;
     if (req.body?.disabled !== undefined) target.disabled = Boolean(req.body.disabled);
     if (req.body?.remoteAccess !== undefined) target.remoteAccess = req.body.remoteAccess;
     if (req.body?.remoteActions !== undefined) target.remoteActions = req.body.remoteActions;
     if (req.body?.totpReset === true) { target.totp = null; target.recovery = []; }
+    if (newPassword) target.passwordHash = hashAuthPassword(newPassword);
+    target.updatedAt = new Date().toISOString();
+    // Stored first: when the write fails, nothing below has happened and memory is back to the stored state.
+    await saveAuthUsersOrRestore(snapshot);
     // Anything that narrows access ends the user's remote sessions at once.
     let remoteRevoked = 0;
-    if (target.disabled || target.remoteAccess !== true || req.body?.totpReset === true || (typeof req.body?.password === "string" && req.body.password.length)) remoteRevoked = remoteSessions.revokeUser(target.username);
+    if (target.disabled || target.remoteAccess !== true || req.body?.totpReset === true || newPassword) remoteRevoked = remoteSessions.revokeUser(target.username);
     // Without remote access (or disabled) the user's phones get no more push alerts.
     if (target.disabled || target.remoteAccess !== true) await alertNotifier.removeUser(target.username).catch(() => 0);
     else if (roleChanged) remoteSessions.setRole(target.username, target.role);
-    if (typeof req.body?.password === "string" && req.body.password.length) {
-      const passwordError = validateAuthPassword(req.body.password);
-      if (passwordError) return res.status(400).json({ ok: false, error: passwordError });
-      target.passwordHash = hashAuthPassword(req.body.password);
-      for (const [token, session] of authSessions) if (session.username.toLowerCase() === target.username.toLowerCase()) authSessions.delete(token);
-    }
-    if (target.disabled) for (const [token, session] of authSessions) if (session.username.toLowerCase() === target.username.toLowerCase()) authSessions.delete(token);
-    target.updatedAt = new Date().toISOString();
-    await saveAuthUsers();
+    if (newPassword || target.disabled) for (const [token, session] of authSessions) if (session.username.toLowerCase() === target.username.toLowerCase()) authSessions.delete(token);
     if (authUser?.username.toLowerCase() === target.username.toLowerCase()) await saveAuthUser(target);
     for (const session of authSessions.values()) if (session.username.toLowerCase() === target.username.toLowerCase()) session.role = target.role;
     audit("info", "user.updated", { actor: req.auth.username, username: target.username, role: target.role, disabled: target.disabled, remoteAccess: target.remoteAccess === true, remoteActions: target.remoteActions === true, totpReset: req.body?.totpReset === true, remoteSessionsRevoked: remoteRevoked });
     res.json({ ok: true, user: sanitizeUserMetadata(target) });
   } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
+    usersSaveFailure(res, e);
   }
 });
 
@@ -1399,6 +1482,14 @@ app.post("/api/policy/validate", requirePermission("config.manage"), async (req,
 
 app.post("/api/policy/save", requirePermission("config.manage"), async (req, res) => {
   try {
+    // Security/debug check 2026-12-08 (N-1): shrinking the audit retention could wipe the audit trail;
+    // only an account with user.manage (the administrator) may lower it.
+    const proposed = validatePolicy(req.body?.policy || req.body || {});
+    if (proposed.ok && !hasPermission(req.auth.role, "user.manage")
+        && (proposed.policy.audit.maxBytes < policyState.audit.maxBytes || proposed.policy.audit.maxRotated < policyState.audit.maxRotated)) {
+      audit("warn", "policy.save.rejected", { error: "AUDIT_RETENTION_LOWER_REQUIRES_ADMIN", username: req.auth.username });
+      return res.status(403).json({ ok: false, code: "AUDIT_RETENTION_LOWER_REQUIRES_ADMIN", error: "Only an administrator may lower the audit retention." });
+    }
     const next = await savePolicy(req.body?.policy || req.body || {});
     audit("info", "policy.saved", {
       auditMaxBytes: next.audit.maxBytes,
@@ -2016,8 +2107,10 @@ app.post("/api/admin/test", requirePermission("server.manage"), async (req,res) 
 app.post("/api/installer", requirePermission("install.execute"), async (req, res) => {
   const log = [];
   audit("info", "installer.prepare.started", { action: req.body?.action, dryRun: Boolean(req.body?.dryRun), cod4x: req.body?.profile?.cod4x, fps: req.body?.profile?.fps, target: req.body?.profile?.target });
+  // Declared outside the try: the catch reads it (before, every failure became a ReferenceError → 500, N-3).
+  let profile = null;
   try {
-    const profile = validateProfile(req.body);
+    profile = validateProfile(req.body);
     const dryRun = req.body?.dryRun !== false;
 
     log.push(`Target: ${profile.target}`);
@@ -2738,7 +2831,7 @@ app.get("/api/credentials/vault", requirePermission("config.manage"), credential
 app.post("/api/credentials/vault/initialize", requirePermission("config.manage"), credentialRoute(async req => ({ vault: await credentialService.initialize(vaultPassphrase(req)) }), 201));
 // Native security check 2026-12-07 (low finding 3): wrong vault passphrases are braked like logins
 // (10 failures in 15 min lock unlocking and passphrase changes for 15 min), per client.
-const vaultThrottleKey = req => LoginThrottle.key(loginClient(req.socket.remoteAddress), "vault");
+const vaultThrottleKey = req => LoginThrottle.key(throttleClient(req), "vault");
 function vaultBrake(req, res, next) {
   const lock = vaultThrottle.check(vaultThrottleKey(req));
   if (!lock.locked) return next();

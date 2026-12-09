@@ -55,7 +55,7 @@ test('component versions: the shipped policy, .env.example and the backend catal
   for (const version of v.FPS_PROMOD_VERSIONS) assert.match(env, new RegExp(`^${v.fpsPromodEnvName(version)}_URL=$`, 'm'));
   assert.doesNotMatch(env, /COD4X_21[45]_|FPS_30[02]_/);
   const { call } = await backend(t);
-  const owner = (await call('/api/auth/init', { body: { username: 'owner', password: `${'x'.repeat(12)}Aa9!` } })).json.token;
+  const owner = (await call('/api/auth/init', { body: { username: 'owner', password: `owner-${'x'.repeat(8)}-Kq7Aa9!` } })).json.token;
   assert.deepEqual((await call('/api/fpschallenge/catalog', { token: owner })).json.versions.map(entry => entry.id), v.FPS_PROMOD_VERSIONS);
   const fpsac = (await call('/api/fpschallenge/anticheat/catalog', { token: owner })).json;
   // Without FPSAC_VERSION the configured artifact is the 9.2.0 of earlier releases, not relabeled as 9.4.0.
@@ -77,7 +77,7 @@ test('the desktop UI offers no CoD4x 21.4/21.5 server and no FPS Promod 3.00/3.0
 
 test('diagnostics count a core manifest of an earlier release (21.5) as 21.3', async t => {
   const { call, root } = await backend(t);
-  const owner = (await call('/api/auth/init', { body: { username: 'owner', password: `${'x'.repeat(12)}Aa9!` } })).json.token;
+  const owner = (await call('/api/auth/init', { body: { username: 'owner', password: `owner-${'x'.repeat(8)}-Kq7Aa9!` } })).json.token;
   const target = path.join(root, 'installations', 'server');
   await fs.mkdir(target, { recursive: true });
   await fs.writeFile(path.join(target, 'cod4x-control-manifest.json'), JSON.stringify({ cod4x: '21.5', executable: 'cod4x18_dedrun' }));

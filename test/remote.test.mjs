@@ -126,6 +126,19 @@ async function gateway(t, overrides = {}) {
   return { base, post, audits, secret, now };
 }
 
+// Security/debug check 2026-12-08 (N-6): behind the public proxy the answer without a code does not depend on
+// the password, and every such attempt counts towards the brake.
+test('gateway login behind the public proxy: no password oracle before the second factor', async t => {
+  const { post, secret } = await gateway(t, { policy: () => ({ proxy: true }) });
+  const answer = async body => { const response = await post('/remote/api/login', body, { 'X-Forwarded-For': '203.0.113.50' }); return [response.status, (await response.json()).code]; };
+  assert.deepEqual(await answer({ username: 'watcher', password: 'correct-horse-battery' }), [401, 'REMOTE_TOTP_REQUIRED']);
+  assert.deepEqual(await answer({ username: 'watcher', password: 'wrong-password-1' }), [401, 'REMOTE_TOTP_REQUIRED']);
+  assert.deepEqual(await answer({ username: 'nobody', password: 'wrong-password-1' }), [401, 'REMOTE_TOTP_REQUIRED']);
+  assert.deepEqual(await answer({ username: 'watcher', password: 'correct-horse-battery', code: totp(secret) }), [200, undefined], 'a login with code clears the count');
+  for (let i = 0; i < 5; i++) assert.deepEqual(await answer({ username: 'watcher', password: 'wrong-password-1' }), [401, 'REMOTE_TOTP_REQUIRED']);
+  assert.deepEqual(await answer({ username: 'watcher', password: 'correct-horse-battery' }), [429, 'REMOTE_LOGIN_LOCKED'], 'attempts without a code are braked');
+});
+
 test('gateway login: password, remote access, second factor and cookie flags', async t => {
   const { base, post, audits, secret } = await gateway(t);
   const wrong = await post('/remote/api/login', { username: 'viewer', password: 'nope' });

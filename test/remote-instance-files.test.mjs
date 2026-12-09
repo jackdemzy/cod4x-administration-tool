@@ -78,6 +78,27 @@ test('readConfig returns the text with its hash, and refuses anything but a plai
   await rejects(f.manager.readConfig('public-01'), 'INSTANCE_CONFIG_INVALID');
 });
 
+// Security/debug check 2026-12-08 (N-15): a container shares its home with the host and could replace main/ by a
+// link to another place. Config editor, config write and console log never follow it.
+test('a main/ that was replaced by a link is never followed for the config or the console log', { skip }, async t => {
+  const f = await createRemoteFixture(t);
+  const instance = await f.install('public-01');
+  await f.manager.start('public-01');
+  await f.manager.stop('public-01');
+  const outside = f.loopback.path('outside-main');
+  await fs.mkdir(outside);
+  const original = await fs.readFile(`${instance.home}/main/server.cfg`);
+  await fs.writeFile(`${outside}/server.cfg`, original, { mode: 0o600 });
+  await fs.writeFile(`${outside}/qconsole.log`, 'text of another instance');
+  await fs.rm(`${instance.home}/main`, { recursive: true });
+  await fs.symlink(outside, `${instance.home}/main`);
+  await rejects(f.manager.readConfig('public-01'), 'INSTANCE_CONFIG_INVALID');
+  await rejects(f.manager.writeConfig('public-01', { text: config(instance, 'set x "1"\n'), expectedSha256: sha256(original) }), 'INSTANCE_CONFIG_INVALID');
+  assert.deepEqual(await fs.readFile(`${outside}/server.cfg`), original, 'the file behind the link is unchanged');
+  assert.deepEqual((await fs.readdir(outside)).sort(), ['qconsole.log', 'server.cfg'], 'no temporary file behind the link');
+  assert.equal((await f.manager.logs('public-01')).console, '');
+});
+
 test('writeConfig replaces the config atomically, keeps the old one as a backup and leaves no temporary file', { skip }, async t => {
   const f = await createRemoteFixture(t);
   const instance = await f.install('public-01');
