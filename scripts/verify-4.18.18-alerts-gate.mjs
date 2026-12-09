@@ -54,8 +54,11 @@ const listener = await listenRemoteGateway(app, { host: "127.0.0.1", port: 0 });
 const base = `http://127.0.0.1:${listener.address().port}`;
 const post = (body, headers = {}) => fetch(`${base}/remote/api/login`, { method: "POST", headers: { "content-type": "application/json", origin: base, "x-forwarded-for": "198.51.100.4", ...headers }, body: JSON.stringify(body) });
 // Audit 4.18.31 (A5-12): behind the public proxy a correct password without TOTP is answered like a wrong one.
-const viewerNeedsTotp = (await (await post({ username: "phone", password: "gate-password-123" })).json()).code === "REMOTE_LOGIN_INVALID";
-for (let i = 0; i < 5; i++) await post({ username: "phone", password: "wrong" });
+// Security/debug check 2026-12-08 (N-6): without a code the answer does not depend on the password at all.
+const viewerNeedsTotp = (await (await post({ username: "phone", password: "gate-password-123", code: "000000" })).json()).code === "REMOTE_LOGIN_INVALID"
+  && (await (await post({ username: "phone", password: "gate-password-123" }, { "x-forwarded-for": "198.51.100.5" })).json()).code === "REMOTE_TOTP_REQUIRED"
+  && (await (await post({ username: "phone", password: "wrong" }, { "x-forwarded-for": "198.51.100.5" })).json()).code === "REMOTE_TOTP_REQUIRED";
+for (let i = 0; i < 5; i++) await post({ username: "phone", password: "wrong", code: "000000" });
 const lockedAfterFive = (await post({ username: "phone", password: "gate-password-123" })).status === 429;
 const pushWithoutService = (await fetch(`${base}/remote/api/push/key`)).status === 401;
 await new Promise(resolve => listener.close(resolve));

@@ -363,7 +363,7 @@ test('a lost connection after the file was written leaves it private; recover an
   const real = f.control.session;
   f.control.session = Object.create(real);
   f.control.session.exec = async (command, options) => {
-    if (command.startsWith('[ -d ')) throw Object.assign(new Error('REMOTE_CONNECT_FAILED'), { code: 'REMOTE_CONNECT_FAILED' });
+    if (/^\[ -[Ld] /.test(command)) throw Object.assign(new Error('REMOTE_CONNECT_FAILED'), { code: 'REMOTE_CONNECT_FAILED' });
     const result = await real.exec(command, options);
     if (command.startsWith('setsid ')) throw Object.assign(new Error('REMOTE_CONNECT_FAILED'), { code: 'REMOTE_CONNECT_FAILED' });
     return result;
