@@ -23,4 +23,5 @@ test('English is the default language; unknown codes echo the code', () => {
   assert.equal(iw4mMessage('IW4M_NOT_RUNNING'), 'IW4MAdmin is not running.');
   assert.equal(iw4mMessage('IW4M_NOT_RUNNING', 'de'), 'IW4MAdmin läuft nicht.');
   assert.equal(iw4mMessage('SOMETHING_ELSE', 'de'), 'SOMETHING_ELSE');
+  for (const inherited of ['toString', '__proto__', 'constructor', 'hasOwnProperty']) assert.equal(iw4mMessage(inherited, 'en'), inherited);
 });
