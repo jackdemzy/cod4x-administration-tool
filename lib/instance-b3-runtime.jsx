@@ -3,6 +3,7 @@ import { InstanceB3Integration } from './instance-b3-integration.jsx';
 import { InstanceB3Plugins } from './instance-b3-plugins.jsx';
 import { b3IntegrationMessage } from './b3-integration-messages.mjs';
 import { B3_PLUGIN_MESSAGES, b3PluginMessage } from './b3-plugin-messages.mjs';
+import { B3Section } from './b3-section.jsx';
 
 const STATUS_TEXT = {
   RUNNING: ['läuft', 'running'], STARTING: ['startet', 'starting'], STOPPING: ['stoppt', 'stopping'], STOPPED: ['gestoppt', 'stopped'],
@@ -92,7 +93,7 @@ export function B3Dashboard({ dashboard, de }) {
   </div>;
 }
 
-export function InstanceB3Runtime({ instance, request, de }) {
+export function InstanceB3Runtime({ instance, request, de, embedded = false }) {
   const [b3, setB3] = useState(null), [dashboard, setDashboard] = useState(null), [panel, setPanel] = useState(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(null);
   const mounted = useRef(true);
@@ -128,8 +129,8 @@ export function InstanceB3Runtime({ instance, request, de }) {
     finally { if (mounted.current) setBusy(false); }
   }
   const running = b3?.runtime?.running;
-  return <details style={{ marginTop: 12 }}>
-    <summary>{de ? 'B3 Manager' : 'B3 manager'}</summary>
+  // On the B3 page the connection and the plugins have their own sub-items, and the status is read once on open.
+  return <B3Section embedded={embedded} title={de ? 'B3 Manager' : 'B3 manager'} onOpen={embedded ? () => { void run(null); } : undefined}>
     <p>{de ? 'B3 läuft als eigener Prozess, unabhängig vom CoD4x-Server: Ein B3-Absturz oder -Neustart beeinflusst den Server nicht und umgekehrt. Start nur mit erfüllten Abhängigkeiten (geprüftes eBc-B3, Python 2.7).' : 'B3 runs as its own process, independent of the CoD4x server: a B3 crash or restart does not affect the server and vice versa. Starts only with satisfied dependencies (audited eBc-B3, Python 2.7).'}</p>
     <button disabled={busy} onClick={() => run(null, true)}>{de ? 'Status prüfen' : 'Check status'}</button>
     <button disabled={busy || running} onClick={() => run('start')}>{de ? 'Start' : 'Start'}</button>
@@ -140,8 +141,8 @@ export function InstanceB3Runtime({ instance, request, de }) {
     <B3StartError error={error} de={de}/>
     <B3Dashboard dashboard={dashboard} de={de}/>
     <B3RuntimeView b3={b3} de={de}/>
-    <InstanceB3Integration instance={instance} request={request} de={de}/>
-    <InstanceB3Plugins instance={instance} request={request} de={de}/>
+    {!embedded && <InstanceB3Integration instance={instance} request={request} de={de}/>}
+    {!embedded && <InstanceB3Plugins instance={instance} request={request} de={de}/>}
     {panel && <pre aria-label={panel.kind} style={{ maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap' }}>{panel.text}</pre>}
-  </details>;
+  </B3Section>;
 }

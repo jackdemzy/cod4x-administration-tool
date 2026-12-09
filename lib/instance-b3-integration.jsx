@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { B3Section } from './b3-section.jsx';
 import { B3_HIDE_LEVELS, B3_LEVEL_NAMES, B3_PREFIX_CHARS } from './b3-integration-constants.mjs';
 import { b3IntegrationMessage } from './b3-integration-messages.mjs';
 import { B3_PLUGIN_MESSAGES } from './b3-plugin-messages.mjs';
@@ -64,7 +65,7 @@ export function B3IntegrationPanel({ data, canManage, de, busy, onSave, onSetPas
   </fieldset>;
 }
 
-export function InstanceB3Integration({ instance, request, de }) {
+export function InstanceB3Integration({ instance, request, de, embedded = false }) {
   const [data, setData] = useState(null), [canManage, setCanManage] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
   const mounted = useRef(true);
@@ -90,12 +91,11 @@ export function InstanceB3Integration({ instance, request, de }) {
     return call(base);
   });
   const saved = de ? 'Gespeichert; wirksam beim nächsten Start von Server und B3.' : 'Saved; effective on the next server and B3 start.';
-  return <details style={{ marginTop: 12 }} onToggle={event => { if (event.currentTarget.open && !data) void load(); }}>
-    <summary>{de ? 'CoD4x-Verbindung (b3hide)' : 'CoD4x connection (b3hide)'}</summary>
+  return <B3Section embedded={embedded} title={de ? 'CoD4x-Verbindung (b3hide)' : 'CoD4x connection (b3hide)'} onOpen={() => { if (!data) void load(); }}>
     {error && <p role="alert">{b3IntegrationMessage(error, de ? 'de' : 'en')}</p>}
     {message && <p role="status">{message}</p>}
     {data && <B3IntegrationPanel key={JSON.stringify(data.settings)} data={data} canManage={canManage} de={de} busy={busy}
       onSave={form => run(() => call(base, form), saved)}
       onSetPassword={(level, value) => run(() => call(`${base}/auth-password`, { level, value, expectedSha256: data.vault?.sha256 ?? null }), saved)}/>}
-  </details>;
+  </B3Section>;
 }

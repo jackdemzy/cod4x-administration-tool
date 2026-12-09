@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { B3Section } from './b3-section.jsx';
 
 const STATUS_TEXT = {
   OK: ['erfüllt', 'satisfied'], MISSING: ['fehlt', 'missing'], INCOMPATIBLE: ['inkompatibel', 'incompatible'],
@@ -46,9 +47,10 @@ export function B3DependencyTable({ dependencies, de }) {
   </>;
 }
 
-export function B3DependencyPanel({ request, de }) {
+export function B3DependencyPanel({ request, de, embedded = false }) {
   const [environment, setEnvironment] = useState(null), [pythonPath, setPythonPath] = useState(''), [b3Path, setB3Path] = useState('');
   const [dependencies, setDependencies] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [readOnly, setReadOnly] = useState(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   async function call(route, body) {
@@ -62,10 +64,18 @@ export function B3DependencyPanel({ request, de }) {
     try { await task(); } catch (failure) { if (mounted.current) setError(failure.message); }
     finally { if (mounted.current) setBusy(false); }
   }
-  const load = () => run(async () => {
+  const readEnvironment = async () => {
     const { environment: value } = await call('/api/b3/environment');
     if (!mounted.current) return;
     setEnvironment(value); setPythonPath(value.pythonPath || ''); setB3Path(value.b3Path || '');
+  };
+  const load = () => run(readEnvironment);
+  // On the B3 page the settings load on their own, but only for a role that may read them (config.manage);
+  // other roles see a note instead of a permission error they did not cause.
+  const autoLoad = () => run(async () => {
+    const me = await call('/api/rbac/me');
+    if (!me.permissions?.includes('config.manage')) { if (mounted.current) setReadOnly(true); return; }
+    await readEnvironment();
   });
   const save = () => run(async () => {
     const { environment: value } = await call('/api/b3/environment', { pythonPath: pythonPath.trim() || null, b3Path: b3Path.trim() || null });
@@ -75,10 +85,10 @@ export function B3DependencyPanel({ request, de }) {
     const { dependencies: value } = await call('/api/b3/dependencies/check', {});
     if (mounted.current) setDependencies(value);
   });
-  return <details style={{ marginTop: 12 }}>
-    <summary>{de ? 'B3 (eBc-B3) – Abhängigkeiten' : 'B3 (eBc-B3) – dependencies'}</summary>
+  return <B3Section embedded={embedded} title={de ? 'B3 (eBc-B3) – Abhängigkeiten' : 'B3 (eBc-B3) – dependencies'} onOpen={embedded ? () => { void autoLoad(); } : undefined}>
     <p>{de ? 'eBc-B3 läuft als separater Prozess und benötigt Python 2.7, python-dateutil, einen MySQL-Treiber (PyMySQL) und MySQL/MariaDB. CONTROL startet B3 hier nicht, sondern prüft nur den Interpreter (feste Import-Probe) und liest die B3-Dateien statisch. Audit: docs/EBC-B3-AUDIT.md.' : 'eBc-B3 runs as a separate process and needs Python 2.7, python-dateutil, a MySQL driver (PyMySQL) and MySQL/MariaDB. CONTROL does not start B3 here; it only probes the interpreter (fixed import probe) and reads the B3 files statically. Audit: docs/EBC-B3-AUDIT.md.'}</p>
-    <button disabled={busy} onClick={load}>{de ? 'Einstellungen laden' : 'Load settings'}</button>
+    {readOnly && <p role="note">{de ? 'Die B3-Abhängigkeiten kann nur eine Rolle mit Konfigurationsrecht (config.manage) ansehen und ändern.' : 'Only a role with the configuration permission (config.manage) can view and change the B3 dependencies.'}</p>}
+    {!readOnly && <button disabled={busy} onClick={load}>{de ? 'Einstellungen laden' : 'Load settings'}</button>}
     {environment && <>
       <label>{de ? 'Python-2.7-Interpreter (absoluter Pfad, z. B. C:\\Python27\\python.exe)' : 'Python 2.7 interpreter (absolute path, e.g. /usr/bin/python2.7)'} <input type="text" value={pythonPath} disabled={busy} onChange={event => setPythonPath(event.target.value)}/></label>
       <label>{de ? 'eBc-B3-Verzeichnis (enthält b3_run.py)' : 'eBc-B3 directory (contains b3_run.py)'} <input type="text" value={b3Path} disabled={busy} onChange={event => setB3Path(event.target.value)}/></label>
@@ -87,5 +97,5 @@ export function B3DependencyPanel({ request, de }) {
     </>}
     {error && <p role="alert">{b3DependencyMessage(error, de)}</p>}
     <B3DependencyTable dependencies={dependencies} de={de}/>
-  </details>;
+  </B3Section>;
 }

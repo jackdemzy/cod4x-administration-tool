@@ -7,7 +7,7 @@ import { buildDesktopPage, launchBrowser, openApp, startBackend } from './suppor
 
 // Block 24 phase G: the panels of the runtime, monitoring and Remote Linux pages are separate
 // chunks that load with their page; the start file does not contain them.
-const LAZY = ['remote-hosts', 'remote-access-panel', 'monitor-dashboard', 'instance-b3-runtime', 'instance-b3-admin', 'instance-b3-database', 'instance-plugin-manager', 'restore-points-panel', 'b3-dependency-panel', 'instance-rcon-console', 'instance-master-status', 'instance-credential-editor', 'instance-config-editor', 'instance-online-players'];
+const LAZY = ['remote-hosts', 'remote-access-panel', 'monitor-dashboard', 'instance-b3-runtime', 'instance-b3-admin', 'instance-b3-database', 'instance-plugin-manager', 'restore-points-panel', 'b3-dependency-panel', 'b3-workspace', 'instance-b3-plugins', 'instance-b3-integration', 'instance-rcon-console', 'instance-master-status', 'instance-credential-editor', 'instance-config-editor', 'instance-online-players'];
 
 let built;
 test.before(async () => {
@@ -25,7 +25,12 @@ test('phase G: rarely used panels are own chunks, and the start file does not co
   const start = fs.readFileSync(path.join(built.outDir, 'assets', entry), 'utf8');
   // An error code that exists only in lib/remote-hosts.jsx.
   assert.ok(!start.includes('REMOTE_CORE_OUTSIDE_IMPORT'), 'remote-hosts code is not in the start file');
-  for (const name of LAZY) assert.ok(start.includes(`./${name}-`), `the start file loads ${name} on demand`);
+  // B3 main menu item (2026-12-09): the B3 panels load on demand from the B3 page's own chunk.
+  const workspaceFile = assets.find(file => file.startsWith('b3-workspace-') && file.endsWith('.js'));
+  assert.ok(workspaceFile, 'b3-workspace chunk');
+  assert.ok(start.includes('./b3-workspace-'), 'the start file loads the B3 page on demand');
+  const workspace = fs.readFileSync(path.join(built.outDir, 'assets', workspaceFile), 'utf8');
+  for (const name of LAZY) assert.ok(start.includes(`./${name}-`) || (name.includes('b3') && workspace.includes(`./${name}-`)), `${name} loads on demand`);
   assert.ok(!/<link rel="modulepreload"[^>]*(remote-hosts|monitor-dashboard|instance-b3)/.test(html), 'no preload of lazy chunks in the page');
 });
 
@@ -37,7 +42,8 @@ test('phase G: the lazy pages load from file:// under the desktop CSP and render
   t.after(() => backend.stop());
   const { page, errors } = await openApp(browser, { indexHtml: built.indexHtml, backend });
   for (const [label, check] of [
-    ['Runtime', page.getByText('B3 / eBc-B3', { exact: true })],
+    ['Runtime', page.getByText('Legacy single runtime (compatibility)', { exact: true })],
+    ['B3', page.getByText('How to set up B3', { exact: true })],
     ['Monitoring', page.getByText(/Last checked|First check/).first()],
     ['Remote Linux', page.getByText('Manage Linux servers over SSH')],
   ]) {

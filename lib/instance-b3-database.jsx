@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { B3Section } from './b3-section.jsx';
 import { EBC_CONFIRMATION } from './b3-database.mjs';
 import { B3_DATABASE_MESSAGES, databaseFormKey } from './b3-database-messages.mjs';
 
@@ -8,7 +9,7 @@ const MESSAGES = B3_DATABASE_MESSAGES;
 const say = (code, de) => MESSAGES[code]?.[de ? 0 : 1] || code;
 
 // Block 18b: remote = B3 runs on a remote server; CONTROL only manages its database there (no migration, no SQLite).
-export function InstanceB3Database({ instance, request, de, initial = null, basePath = null, remote = false }) {
+export function InstanceB3Database({ instance, request, de, initial = null, basePath = null, remote = false, embedded = false }) {
   const [state, setState] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [ebc, setEbc] = useState(false), [phrase, setPhrase] = useState('');
   const mounted = useRef(true);
@@ -38,8 +39,7 @@ export function InstanceB3Database({ instance, request, de, initial = null, base
   const save = () => run(() => call(`${base}/b3/database`, Object.fromEntries(['host', 'port', 'database', 'username'].map(key => [key, key === 'port' ? Number(form.current.port?.value || 3306) : form.current[key]?.value || '']))));
   const migrate = () => run(() => call(`${base}/b3/database/migrate`, ebc ? { ebcOptIn: true, confirmation: phrase } : {}));
   const field = (key, label, value) => <label style={{ display: 'block' }}>{label} <input ref={input => { form.current[key] = input; }} defaultValue={value ?? ''} type={key === 'port' ? 'number' : 'text'} disabled={busy} /></label>;
-  return <details style={{ marginTop: 12 }}>
-    <summary>{de ? 'B3 Datenbank (MySQL/MariaDB)' : 'B3 database (MySQL/MariaDB)'}</summary>
+  return <B3Section embedded={embedded} title={de ? 'B3 Datenbank (MySQL/MariaDB)' : 'B3 database (MySQL/MariaDB)'}>
     {remote && <p role="note">{de ? 'B3 läuft auf dem Server und wird dort eingerichtet; CONTROL verwaltet nur seine Datenbank. Die Datenbank muss von diesem PC aus erreichbar sein. Achtung: Das Passwort geht unverschlüsselt über das Netz, wenn keine VPN- oder Tailscale-Verbindung genutzt wird.' : 'B3 runs on the server and is set up there; CONTROL only manages its database. The database must be reachable from this PC. Warning: the password crosses the network in clear text unless a VPN or Tailscale connection is used.'}</p>}
     <p>{de ? 'Ablauf: Verbindung testen → Schema prüfen → Backup → Migration → B3 Ready. Vor jeder Änderung an einer nicht leeren Datenbank wird ein geprüftes Backup erstellt.' : 'Flow: test connection → check schema → backup → migration → B3 Ready. A verified backup is taken before any change to a non-empty database.'}</p>
     {error && <p role="alert">{say(error, de)}</p>}
@@ -70,5 +70,5 @@ export function InstanceB3Database({ instance, request, de, initial = null, base
     {database?.settings && <button disabled={busy || state?.b3Running} onClick={() => run(() => call(`${base}/b3/database/remove`, {}))}>{remote ? (de ? 'DB-Einstellungen entfernen' : 'Remove database settings') : de ? 'DB-Einstellungen entfernen (B3 nutzt wieder SQLite)' : 'Remove database settings (B3 uses SQLite again)'}</button>}
     {database?.ready && <p role="status"><strong>B3 Ready</strong> – {remote ? (de ? 'die B3-Verwaltung kann diese Datenbank nutzen.' : 'B3 administration can use this database.') : de ? 'B3 nutzt MySQL ab dem nächsten Start.' : 'B3 uses MySQL from its next start.'}</p>}
     {check?.backup && <p>{de ? 'Backup: ' : 'Backup: '}<code>{check.backup.path}</code> (SHA-256 <code>{check.backup.sha256}</code>)</p>}
-  </details>;
+  </B3Section>;
 }

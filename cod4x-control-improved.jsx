@@ -12,10 +12,8 @@ const InstanceRconConsole = lazyPanel(() => import("./lib/instance-rcon-console.
 const InstanceMasterStatus = lazyPanel(() => import("./lib/instance-master-status.jsx"), "InstanceMasterStatus");
 const InstanceJoinDiagnosis = lazyPanel(() => import("./lib/instance-join-diagnosis.jsx"), "InstanceJoinDiagnosis");
 const InstancePluginManager = lazyPanel(() => import("./lib/instance-plugin-manager.jsx"), "InstancePluginManager");
-const B3DependencyPanel = lazyPanel(() => import("./lib/b3-dependency-panel.jsx"), "B3DependencyPanel");
-const InstanceB3Runtime = lazyPanel(() => import("./lib/instance-b3-runtime.jsx"), "InstanceB3Runtime");
-const InstanceB3Database = lazyPanel(() => import("./lib/instance-b3-database.jsx"), "InstanceB3Database");
-const InstanceB3Admin = lazyPanel(() => import("./lib/instance-b3-admin.jsx"), "InstanceB3Admin");
+// B3 main menu item (2026-12-09): every B3 panel lives on its own page and loads from there.
+const B3Workspace = lazyPanel(() => import("./lib/b3-workspace.jsx"), "B3Workspace");
 const InstanceOnlinePlayers = lazyPanel(() => import("./lib/instance-online-players.jsx"), "InstanceOnlinePlayers");
 const MonitorDashboard = lazyPanel(() => import("./lib/monitor-dashboard.jsx"), "MonitorDashboard");
 const RemoteAccessPanel = lazyPanel(() => import("./lib/remote-access-panel.jsx"), "RemoteAccessPanel");
@@ -1368,7 +1366,7 @@ function DiagnosticsPanel({t,lang}){
   </div>;
 }
 
-function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x}){
+function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x,onOpenTab=()=>{}}){
   const de=lang==="de";
   const [hostPlatform,setHostPlatform]=useState(null);
   const [instances,setInstances]=useState([]),[id,setId]=useState("public-01"),[name,setName]=useState("Public 01"),[port,setPort]=useState(28960),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
@@ -1408,9 +1406,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x})
       <InstanceMasterStatus instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceJoinDiagnosis instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstancePluginManager instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
-      <InstanceB3Runtime instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
-      <InstanceB3Database instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
-      <InstanceB3Admin instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
+      <div style={{marginTop:12,fontSize:11,color:C.muted}}>{de?"B3 (Manager, Plugins, Datenbank, Administration) hat einen eigenen Menüpunkt.":"B3 (manager, plugins, database, administration) has its own menu item."} <button type="button" style={{...buttonStyle,padding:"3px 8px"}} onClick={()=>onOpenTab("b3",instance.id)}>{de?"B3 öffnen":"Open B3"}</button></div>
       <RestorePointsPanel de={de} basePath={`/api/instances/${encodeURIComponent(instance.id)}`} allowB3Database request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceCoreChange instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
           <InstanceCoreSupport instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
@@ -1428,7 +1424,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x})
   </Section>
 }
 
-function ProductionRuntimePanel({lang}){
+function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
   const [runtime,setRuntime]=useState(null),[preflight,setPreflight]=useState(null),[path,setPath]=useState("./server"),[baseGamePath,setBaseGamePath]=useState(""),[executablePath,setExecutablePath]=useState(""),[platform,setPlatform]=useState("windows"),[cod4x,setCod4x]=useState(DEFAULT_COD4X_VERSION),[busy,setBusy]=useState(false),[searching,setSearching]=useState(false),[candidates,setCandidates]=useState([]),[error,setError]=useState(""),[message,setMessage]=useState("");
   const loadGeneration=useRef(0),seeded=useRef(false);
   const de=lang==="de";
@@ -1451,8 +1447,7 @@ function ProductionRuntimePanel({lang}){
       sub={de ? "4.18.34 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.18.34 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
     />
 
-    <ServerInstancesPanel lang={lang} executablePath={executablePath} baseGamePath={baseGamePath} platform={platform} cod4x={cod4x}/>
-    <Section title={de ? "B3 / eBc-B3" : "B3 / eBc-B3"}><B3DependencyPanel de={de} request={(route, options)=>apiFetch(apiUrl(route),options)}/></Section>
+    <ServerInstancesPanel lang={lang} executablePath={executablePath} baseGamePath={baseGamePath} platform={platform} cod4x={cod4x} onOpenTab={onOpenTab}/>
     <Section title={de ? "Bisherige Einzel-Runtime (Kompatibilität)" : "Legacy single runtime (compatibility)"}>
       {error && (
         <div style={{background:"rgba(239,68,68,.1)",border:`1px solid ${C.danger}55`,color:C.danger,borderRadius:6,padding:"8px 10px",fontSize:11,marginBottom:10}}>
@@ -1651,7 +1646,7 @@ function ProductionRuntimePanel({lang}){
 
 }
 
-const TABS=[["overview","⌂"],["monitor","◷"],["config","⚙"],["mods","▣"],["security","✓"],["diagnostics","◉"],["runtime","▶"],["remote","⇄"],["audit","≡"],["rcon","⌘"],["versions","⇩"],["tools","•"]];
+const TABS=[["overview","⌂"],["monitor","◷"],["config","⚙"],["mods","▣"],["security","✓"],["diagnostics","◉"],["runtime","▶"],["b3","β"],["remote","⇄"],["audit","≡"],["rcon","⌘"],["versions","⇩"],["tools","•"]];
 
 
 // Debug phase (4.18.31): the backend describes permissions in German only; the panel shows them in
@@ -2589,6 +2584,9 @@ function App(){ return <AuthGate/>; }
 
 export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
   const [tab,setTab]=useState("overview");
+  // "Open B3" on an instance card opens the B3 page with that instance selected (Codex review of #125).
+  const [b3Instance,setB3Instance]=useState("");
+  const openTab=(id,instanceId)=>{if(id==="b3")setB3Instance(instanceId||"");setTab(id)};
   const t=I18N[lang];
   const de=lang==="de";
   const labels={rotation:t.rotation,...Object.fromEntries(Object.entries(MENU_LABELS).map(([id,pair])=>[id,pick(de,pair)]))};
@@ -2620,7 +2618,8 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="mods"&&<VersionManager t={t} lang={lang}/>}
         {tab==="security"&&<SecurityPanel t={t} lang={lang}/>}
         {tab==="diagnostics"&&<DiagnosticsPanel t={t} lang={lang}/>}
-        {tab==="runtime"&&<ProductionRuntimePanel lang={lang}/>}
+        {tab==="runtime"&&<ProductionRuntimePanel lang={lang} onOpenTab={openTab}/>}
+        {tab==="b3"&&<><Header title="B3" sub={de?"eBc-B3 pro Serverinstanz: Manager, Plugins, CoD4x-Verbindung, Datenbank und Administration":"eBc-B3 per server instance: manager, plugins, CoD4x connection, database and administration"}/><B3Workspace de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab} initialInstanceId={b3Instance}/></>}
         {tab==="remote"&&<><Header title="Remote Linux" sub={de?"Linux-Server über SSH verwalten":"Manage Linux servers over SSH"}/><div className="remote-linux"><RemoteHostsPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></div></>}
         {tab==="audit"&&<><RBACPanel lang={lang}/><UserAdministrationPanel lang={lang} user={user}/><SessionManagementPanel lang={lang} user={user}/><BackupRecoveryPanel lang={lang}/>{/* Debug pass 4.18.31 (B8): only roles with audit.read see the audit panels (operator got three 403 panels). */}{["admin","auditor","viewer"].includes(user?.role)&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>}<ConfigurationPolicyPanel lang={lang}/><ConfigurationProfilesPanel lang={lang}/></>}
         {tab==="rcon"&&<RCONCommands t={t}/>}

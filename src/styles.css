@@ -65,3 +65,17 @@ body{background:#070b09;letter-spacing:.01em;}
 .remote-linux pre{background:#050806;border:1px solid #26382f;border-radius:6px;padding:10px;font-size:11px;color:#c6d8cc;overflow:auto;max-height:320px;white-space:pre-wrap;margin:0;}
 .remote-linux h4,.remote-linux h5{font-size:11px;font-weight:700;color:#e5eee8;margin:6px 0;}
 .remote-linux strong{color:#e5eee8;}
+/* B3 main menu item (2026-12-09): readable forms and tables for the B3 panels on the B3 page. */
+.b3-page{font-size:12px;line-height:1.5;}
+.b3-page label{display:block;margin:8px 0;color:#c6d8cc;}
+.b3-page input[type=text],.b3-page input[type=number],.b3-page input[type=search],.b3-page input[type=password],.b3-page select,.b3-page textarea{background:#101915;color:#e5eee8;border:1px solid #26382f;border-radius:5px;padding:5px 8px;font:inherit;}
+.b3-page input[type=text],.b3-page input[type=password]{min-width:320px;max-width:100%;}
+.b3-page button{background:#0b120f;border:1px solid #26382f;color:#6bc47b;border-radius:6px;padding:5px 10px;margin:2px 6px 2px 0;font:inherit;font-size:11px;cursor:pointer;}
+.b3-page button[aria-pressed=true],.b3-page button[aria-selected=true]{background:#12271a;border-color:#6bc47b;}
+.b3-page button:disabled{opacity:.45;cursor:default;}
+.b3-page table{border-collapse:collapse;width:100%;margin:8px 0;}
+.b3-page th,.b3-page td{border-bottom:1px solid #26382f;padding:6px 8px;text-align:left;vertical-align:top;}
+.b3-page th{color:#82938a;font-weight:600;}
+.b3-page fieldset{border:1px solid #26382f;border-radius:6px;padding:10px 12px;}
+.b3-page [role=alert]{color:#d45c5c;}
+.b3-page pre{background:#101915;border:1px solid #26382f;border-radius:5px;padding:8px;}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { b3PluginMessage } from './b3-plugin-messages.mjs';
+import { B3Section } from './b3-section.jsx';
 
 // Block 16b: "Plugins" section of the B3 view. Config text needs config.manage,
 // code text and custom-plugin creation need b3.plugins.code; without the
@@ -18,6 +19,19 @@ const TRUST = ['Ich habe diese Datei geprüft und vertraue ihr', 'I checked this
 const RELOAD = ['Neu laden', 'Reload'];
 const PY_NOTE = ['Python-Module werden beim B3-Start geprüft.', 'Python modules are checked at B3 start.'];
 const REQUIRES = ['Benötigt', 'Requires'];
+// B3 main menu item (2026-12-09): summary line, filter and search keep a long plugin list readable.
+const ATTENTION_STATES = new Set(['NOT_APPROVED', 'INTEGRITY_MISMATCH', 'MISSING', 'UNAVAILABLE']);
+const FILTERS = [['all', 'Alle', 'All'], ['enabled', 'Aktiv', 'Enabled'], ['attention', 'Braucht Aufmerksamkeit', 'Needs attention'], ['custom', 'Eigene', 'Custom']];
+const missingRequirements = (plugin, plugins) => (plugin.requires?.plugins || []).filter(need => !plugins.some(other => other.name === need && (other.source === 'fixed' || other.state === 'ENABLED')));
+export const needsAttention = (plugin, plugins) => plugin.source !== 'fixed' && (ATTENTION_STATES.has(plugin.state) || missingRequirements(plugin, plugins).length > 0);
+export function filterPlugins(plugins, filter = 'all', query = '') {
+  const text = query.trim().toLowerCase();
+  return plugins.filter(plugin => (!text || plugin.name.toLowerCase().includes(text))
+    && (filter === 'all'
+      || (filter === 'enabled' && (plugin.state === 'ENABLED' || plugin.source === 'fixed'))
+      || (filter === 'attention' && needsAttention(plugin, plugins))
+      || (filter === 'custom' && plugin.source === 'custom')));
+}
 // A trust tick only counts for the exact file content the user saw.
 export const trustKey = (name, sha256) => `${name}:${sha256}`;
 const reasonText = (code, lang) => (EXTRA_REASON[code] ? EXTRA_REASON[code][lang === 'en' ? 1 : 0] : b3PluginMessage(code, lang));
@@ -35,12 +49,16 @@ function EditorForm({ editor, de, busy, onSave, onClose, onReload }) {
   </div>;
 }
 
-export function B3PluginsPanel({ data, permissions = {}, de, busy, editor, onToggle, onApprove, onOpenConfig, onOpenCode, onSaveEditor, onReloadEditor, onReloadList, staleList, onCloseEditor, onCreate, onDelete, initialTrusted = {} }) {
+export function B3PluginsPanel({ data, permissions = {}, de, busy, editor, onToggle, onApprove, onOpenConfig, onOpenCode, onSaveEditor, onReloadEditor, onReloadList, staleList, onCloseEditor, onCreate, onDelete, initialTrusted = {}, initialFilter = 'all', initialQuery = '' }) {
   const [trusted, setTrusted] = useState(initialTrusted);
+  const [filter, setFilter] = useState(initialFilter), [query, setQuery] = useState(initialQuery);
   const [newName, setNewName] = useState('');
   const lang = de ? 'de' : 'en';
   const { manage, code } = permissions;
   const plugins = data?.plugins || [];
+  const shown = filterPlugins(plugins, filter, query);
+  const enabledCount = plugins.filter(plugin => plugin.state === 'ENABLED' || plugin.source === 'fixed').length;
+  const attentionCount = plugins.filter(plugin => needsAttention(plugin, plugins)).length;
   // Editor content is only rendered for a viewer holding the matching permission.
   const visibleEditor = editor && ((editor.kind === 'config' && manage) || (editor.kind === 'code' && code)) ? editor : null;
   const upload = async event => {
@@ -54,11 +72,20 @@ export function B3PluginsPanel({ data, permissions = {}, de, busy, editor, onTog
     <legend>{de ? 'Plugins' : 'Plugins'}</legend>
     {staleList && <p role="alert">{b3PluginMessage('B3_PLUGIN_FILE_CHANGED', lang)} <button disabled={busy} onClick={onReloadList}>{RELOAD[de ? 0 : 1]}</button></p>}
     {data?.restart && <p role="status">{b3PluginMessage(data.restart, lang)}</p>}
+    <p aria-label={de ? 'Plugin-Übersicht' : 'Plugin summary'}>
+      {de ? `${plugins.length} Plugins · ${enabledCount} aktiv · ${attentionCount} brauchen Aufmerksamkeit` : `${plugins.length} plugins · ${enabledCount} enabled · ${attentionCount} need attention`}
+      {' · '}{de ? 'Änderungen wirken nach einem B3-Neustart (Manager).' : 'Changes take effect after a B3 restart (Manager).'}
+    </p>
+    <div role="group" aria-label={de ? 'Plugin-Filter' : 'Plugin filter'} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+      {FILTERS.map(([id, german, english]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} style={{ fontWeight: filter === id ? 700 : 400 }}>{de ? german : english}</button>)}
+      <label>{de ? 'Suche' : 'Search'} <input type="search" value={query} onChange={event => setQuery(event.target.value)}/></label>
+    </div>
+    {shown.length === 0 && plugins.length > 0 && <p role="status">{de ? 'Kein Plugin passt zu Filter und Suche.' : 'No plugin matches the filter and search.'}</p>}
     <table>
       <thead><tr>
         <th>{de ? 'Plugin' : 'Plugin'}</th><th>{de ? 'Quelle' : 'Source'}</th><th>{de ? 'Voraussetzungen' : 'Requirements'}</th><th>{de ? 'Status' : 'State'}</th><th>{de ? 'Aktionen' : 'Actions'}</th>
       </tr></thead>
-      <tbody>{plugins.map(plugin => {
+      <tbody>{shown.map(plugin => {
         const fixed = plugin.source === 'fixed';
         const custom = plugin.source === 'custom';
         const tick = trustKey(plugin.name, plugin.sha256);
@@ -66,7 +93,7 @@ export function B3PluginsPanel({ data, permissions = {}, de, busy, editor, onTog
         const approvable = code && Boolean(plugin.sha256) && (plugin.state === 'NOT_APPROVED' || (plugin.state === 'INTEGRITY_MISMATCH' && plugin.source === 'shipped'));
         const stateText = (STATE_TEXT[plugin.state] || [plugin.state, plugin.state])[de ? 0 : 1];
         const needs = plugin.requires?.plugins || [], modules = plugin.requires?.pythonModules || [];
-        const missing = needs.filter(need => !plugins.some(other => other.name === need && (other.source === 'fixed' || other.state === 'ENABLED')));
+        const missing = missingRequirements(plugin, plugins);
         return <tr key={plugin.name} style={fixed ? { opacity: 0.6 } : undefined}>
           <td>{plugin.name}</td>
           <td>{({ fixed: de ? 'fest' : 'fixed', custom: de ? 'eigen' : 'custom', shipped: de ? 'mitgeliefert' : 'shipped' })[plugin.source] || plugin.source}</td>
@@ -104,7 +131,7 @@ export function B3PluginsPanel({ data, permissions = {}, de, busy, editor, onTog
   </fieldset>;
 }
 
-export function InstanceB3Plugins({ instance, request, de }) {
+export function InstanceB3Plugins({ instance, request, de, embedded = false }) {
   const [data, setData] = useState(null), [permissions, setPermissions] = useState({ manage: false, code: false });
   const [editor, setEditor] = useState(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [staleList, setStaleList] = useState(false);
@@ -130,8 +157,7 @@ export function InstanceB3Plugins({ instance, request, de }) {
     await refresh();
   });
   const name = encodeURIComponent;
-  return <details style={{ marginTop: 12 }} onToggle={event => { if (event.currentTarget.open && !data) void load(); }}>
-    <summary>{de ? 'Plugins (eBc-B3)' : 'Plugins (eBc-B3)'}</summary>
+  return <B3Section embedded={embedded} title={de ? 'Plugins (eBc-B3)' : 'Plugins (eBc-B3)'} onOpen={() => { if (!data) void load(); }}>
     {error && <p role="alert">{b3PluginMessage(error.code, lang)}{Number.isInteger(error.line) && ` (${de ? 'Zeile' : 'line'} ${error.line})`}</p>}
     {data && <B3PluginsPanel data={data} permissions={permissions} de={de} busy={busy} editor={editor} staleList={staleList}
       onToggle={(plugin, enabled) => run(async () => { await call(`${base}/${name(plugin)}/${enabled ? 'enable' : 'disable'}`, {}); await refresh(); })}
@@ -169,5 +195,5 @@ export function InstanceB3Plugins({ instance, request, de }) {
       onCloseEditor={() => setEditor(null)}
       onCreate={body => run(async () => { await call(`${base}/custom`, body); await refresh(); })}
       onDelete={plugin => run(async () => { await call(`${base}/custom/${name(plugin)}`, undefined, 'DELETE'); if (mounted.current && editor?.name === plugin) setEditor(null); await refresh(); })}/>}
-  </details>;
+  </B3Section>;
 }
