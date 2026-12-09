@@ -55,7 +55,7 @@ test('B3 panels render as open sections on the B3 page and stay collapsed elsewh
   assert.match(collapsed, /Plugins \(eBc-B3\)/);
   for (const [entry, name, title] of [['./lib/instance-b3-database.jsx', 'InstanceB3Database', 'B3 database (MySQL/MariaDB)'], ['./lib/instance-b3-admin.jsx', 'InstanceB3Admin', 'B3 administration'], ['./lib/instance-b3-plugins.jsx', 'InstanceB3Plugins', 'Plugins (eBc-B3)'], ['./lib/instance-b3-integration.jsx', 'InstanceB3Integration', 'CoD4x connection (b3hide)']]) {
     const { render } = await load(entry);
-    assert.match(render(name, { instance, request, de: false, embedded: true }), new RegExp(`^<section aria-label="${title.replace(/[()]/g, '\\$&')}"`), name);
+    assert.ok(render(name, { instance, request, de: false, embedded: true }).startsWith(`<section aria-label="${title}"`), name);
     assert.match(render(name, { instance, request, de: false }), /^<details/, name);
   }
 });
