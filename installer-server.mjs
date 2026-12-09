@@ -242,6 +242,15 @@ async function saveAuthUsersOrRestore(snapshot) {
     throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
   }
 }
+// Review of #121: every change of an account runs as one transaction, from its snapshot to the last write
+// (users.json and, for the first administrator, auth-user.json). A request can then never take a snapshot of
+// another request's change that is not stored yet, nor roll back onto one.
+let userChangeLock = Promise.resolve();
+function withUserChangeLock(fn) {
+  const run = userChangeLock.then(fn);
+  userChangeLock = run.catch(() => {});
+  return run;
+}
 const usersSaveFailure = (res, error) => {
   if (error.code !== "USERS_SAVE_FAILED") audit("error", "auth.users_change_failed", { code: String(error.code || "INTERNAL_ERROR").slice(0, 32), error: String(error.message || "").slice(0, 200) });
   return res.status(500).json({ ok: false, code: error.code === "USERS_SAVE_FAILED" ? "USERS_SAVE_FAILED" : "INTERNAL_ERROR", error: error.code === "USERS_SAVE_FAILED" ? error.message : "Internal error; see the audit log." });
@@ -1203,11 +1212,15 @@ app.post("/api/auth/totp/confirm", requireAuth, async (req, res) => {
   const step = verifyTotp(pending.secret, req.body?.code);
   if (step === null) { audit("warn", "auth.totp.confirm_failed", { username: user.username }); return res.status(400).json({ ok: false, code: "TOTP_INVALID", error: "Invalid code. Check the clock on the phone and the computer." }); }
   const codes = generateRecoveryCodes();
-  const snapshot = snapshotAuthUsers(user.username);
-  user.totp = { secret: pending.secret, lastStep: step, enabledAt: new Date().toISOString() };
-  user.recovery = codes.map(hashRecoveryCode);
-  user.updatedAt = new Date().toISOString();
-  try { await saveAuthUsersOrRestore(snapshot); } catch (error) { return usersSaveFailure(res, error); }
+  try {
+    await withUserChangeLock(async () => {
+      const snapshot = snapshotAuthUsers(user.username);
+      user.totp = { secret: pending.secret, lastStep: step, enabledAt: new Date().toISOString() };
+      user.recovery = codes.map(hashRecoveryCode);
+      user.updatedAt = new Date().toISOString();
+      await saveAuthUsersOrRestore(snapshot);
+    });
+  } catch (error) { return usersSaveFailure(res, error); }
   totpPending.delete(key);
   audit("info", "auth.totp.enabled", { username: user.username });
   res.set("Cache-Control", "no-store").json({ ok: true, recoveryCodes: codes });
@@ -1231,9 +1244,13 @@ app.post("/api/auth/totp/disable", requireAuth, async (req, res) => {
     return res.status(401).json({ ok: false, code: "PASSWORD_INVALID", error: "Invalid password." });
   }
   if (loginThrottle.succeed(throttleKey)) await saveThrottles();
-  const snapshot = snapshotAuthUsers(user.username);
-  user.totp = null; user.recovery = []; user.updatedAt = new Date().toISOString();
-  try { await saveAuthUsersOrRestore(snapshot); } catch (error) { return usersSaveFailure(res, error); }
+  try {
+    await withUserChangeLock(async () => {
+      const snapshot = snapshotAuthUsers(user.username);
+      user.totp = null; user.recovery = []; user.updatedAt = new Date().toISOString();
+      await saveAuthUsersOrRestore(snapshot);
+    });
+  } catch (error) { return usersSaveFailure(res, error); }
   const revoked = remoteSessions.revokeUser(user.username);
   audit("warn", "auth.totp.disabled", { username: user.username, remoteSessionsRevoked: revoked });
   res.json({ ok: true, remoteSessionsRevoked: revoked });
@@ -1287,13 +1304,18 @@ app.post("/api/users", requirePermission("user.manage"), async (req, res) => {
     const passwordError = validateAuthPassword(password);
     if (passwordError) return res.status(400).json({ ok: false, error: passwordError });
     if (!role) return res.status(400).json({ ok: false, error: "Invalid role." });
-    if (authUsers.has(username.toLowerCase())) return res.status(409).json({ ok: false, error: "User already exists." });
-    if (authUsers.size >= 100) return res.status(409).json({ ok: false, error: "At most 100 users allowed." });
+    const passwordHash = hashAuthPassword(password);
     const now = new Date().toISOString();
-    const user = { version: 1, username, role, passwordHash: hashAuthPassword(password), disabled: false, createdAt: now, updatedAt: now };
-    const snapshot = snapshotAuthUsers(username);
-    authUsers.set(username.toLowerCase(), user);
-    await saveAuthUsersOrRestore(snapshot);
+    const user = { version: 1, username, role, passwordHash, disabled: false, createdAt: now, updatedAt: now };
+    const conflict = await withUserChangeLock(async () => {
+      if (authUsers.has(username.toLowerCase())) return "User already exists.";
+      if (authUsers.size >= 100) return "At most 100 users allowed.";
+      const snapshot = snapshotAuthUsers(username);
+      authUsers.set(username.toLowerCase(), user);
+      await saveAuthUsersOrRestore(snapshot);
+      return null;
+    });
+    if (conflict) return res.status(409).json({ ok: false, error: conflict });
     audit("info", "user.created", { actor: req.auth.username, username, role });
     res.status(201).json({ ok: true, user: sanitizeUserMetadata(user) });
   } catch (e) {
@@ -1314,31 +1336,34 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     // Everything is checked before anything changes (N-7: a refused password used to leave the new role in memory).
     const newPassword = typeof req.body?.password === "string" && req.body.password.length ? req.body.password : null;
     if (newPassword) { const passwordError = validateAuthPassword(newPassword); if (passwordError) return res.status(400).json({ ok: false, error: passwordError }); }
-    const snapshot = snapshotAuthUsers(target.username);
-    const roleChanged = target.role !== nextRole;
-    target.role = nextRole;
-    if (req.body?.disabled !== undefined) target.disabled = Boolean(req.body.disabled);
-    if (req.body?.remoteAccess !== undefined) target.remoteAccess = req.body.remoteAccess;
-    if (req.body?.remoteActions !== undefined) target.remoteActions = req.body.remoteActions;
-    if (req.body?.totpReset === true) { target.totp = null; target.recovery = []; }
-    if (newPassword) target.passwordHash = hashAuthPassword(newPassword);
-    target.updatedAt = new Date().toISOString();
-    // What this request wrote, taken before any await (review of #121): a later PATCH of the same account
-    // must not be mistaken for this request's own change when auth-user.json fails below.
-    const written = authUsersWritten(snapshot);
-    // Stored first: when the write fails, nothing below has happened and memory is back to the stored state.
-    await saveAuthUsersOrRestore(snapshot);
-    // Codex review of #120: the first administrator also lives in auth-user.json. Both files are written before
-    // anything else happens; when the second write fails, users.json and memory go back to the stored state.
-    if (authUser?.username.toLowerCase() === target.username.toLowerCase()) {
-      try { await saveAuthUser(target); }
-      catch (error) {
-        // Review of #121: an account another request changed meanwhile stays as that request left it.
-        if (restoreAuthUsersIfUnchanged(snapshot, written)) await saveAuthUsers().catch(() => {});
-        audit("error", "auth.users_save_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32), file: "auth-user" });
-        throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
+    const passwordHash = newPassword ? hashAuthPassword(newPassword) : null;
+    let roleChanged = false;
+    // One transaction per change (review of #121): no other account change can interleave between the
+    // snapshot, the two writes and a rollback, so a rollback only ever takes back this request's change.
+    await withUserChangeLock(async () => {
+      const snapshot = snapshotAuthUsers(target.username);
+      roleChanged = target.role !== nextRole;
+      target.role = nextRole;
+      if (req.body?.disabled !== undefined) target.disabled = Boolean(req.body.disabled);
+      if (req.body?.remoteAccess !== undefined) target.remoteAccess = req.body.remoteAccess;
+      if (req.body?.remoteActions !== undefined) target.remoteActions = req.body.remoteActions;
+      if (req.body?.totpReset === true) { target.totp = null; target.recovery = []; }
+      if (passwordHash) target.passwordHash = passwordHash;
+      target.updatedAt = new Date().toISOString();
+      const written = authUsersWritten(snapshot);
+      // Stored first: when the write fails, nothing below has happened and memory is back to the stored state.
+      await saveAuthUsersOrRestore(snapshot);
+      // Codex review of #120: the first administrator also lives in auth-user.json. Both files are written before
+      // anything else happens; when the second write fails, users.json and memory go back to the stored state.
+      if (authUser?.username.toLowerCase() === target.username.toLowerCase()) {
+        try { await saveAuthUser(target); }
+        catch (error) {
+          if (restoreAuthUsersIfUnchanged(snapshot, written)) await saveAuthUsers().catch(() => {});
+          audit("error", "auth.users_save_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32), file: "auth-user" });
+          throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
+        }
       }
-    }
+    });
     // Anything that narrows access ends the user's remote sessions at once.
     let remoteRevoked = 0;
     if (target.disabled || target.remoteAccess !== true || req.body?.totpReset === true || newPassword) remoteRevoked = remoteSessions.revokeUser(target.username);
@@ -3361,7 +3386,12 @@ async function remoteLogin({ username, password }) {
   return { username: candidate.username, role: candidate.role, remoteAccess: candidate.remoteAccess === true, totpEnabled: Boolean(candidate.totp) };
 }
 // totpOnly (Block 24d step-up): a recovery code never authorises an action.
-async function remoteSecondFactor(username, code, { totpOnly = false } = {}) {
+async function remoteSecondFactor(username, code, options = {}) {
+  // A used code is stored inside the account transaction lock (review of #121), so a rollback of another
+  // change can never bring it back.
+  return withUserChangeLock(() => consumeSecondFactor(username, code, options));
+}
+async function consumeSecondFactor(username, code, { totpOnly = false } = {}) {
   const user = findAuthUser(username);
   if (!user?.totp) return { ok: false };
   if (/^\s*\d{3}\s?\d{3}\s*$/.test(code)) {

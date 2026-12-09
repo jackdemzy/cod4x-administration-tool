@@ -246,6 +246,14 @@ test('Codex #120: repeated common words, a lower in-memory audit cap by an opera
   assert.equal(failed.json.code, 'USERS_SAVE_FAILED');
   assert.equal(await fs.readFile(usersFile, 'utf8'), usersBefore, 'users.json is back to the stored state');
   assert.equal((await call('/api/users', { token })).json.users.find(user => user.username === 'owner').remoteAccess, false);
+  // Codex #121: two overlapping changes of the first administrator that both fail leave nothing behind
+  // (a rollback used to land on the other request's unstored snapshot and keep its new password hash).
+  const [first, second] = await Promise.all([
+    call('/api/users/owner', { method: 'PATCH', body: { password: password() }, token }),
+    call('/api/users/owner', { method: 'PATCH', body: { remoteAccess: true }, token }),
+  ]);
+  assert.deepEqual([first.status, second.status], [500, 500], JSON.stringify([first.json, second.json]));
+  assert.equal(await fs.readFile(usersFile, 'utf8'), usersBefore, 'users.json still holds the stored accounts');
 });
 
 test('Codex #120: BaseGame refuses UNC and device paths on Windows before opening them', { skip: process.platform !== 'win32' ? 'Windows only' : false }, async () => {
