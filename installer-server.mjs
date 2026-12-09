@@ -143,7 +143,9 @@ function validateAuthPassword(password) {
   // Security/debug check 2026-12-08 (N-10): length alone let "password1234" and "123456789012" through.
   if (new Set(value.toLowerCase()).size < 5) return "Password: too simple, use at least 5 different characters.";
   const letters = value.toLowerCase().replace(/[^a-z]/g, "");
-  if (/^\d+$/.test(value) || WEAK_PASSWORD_WORDS.has(letters)) return "Password: too common, use a passphrase or a password manager.";
+  // Codex review of #120: a common word repeated ("passwordpassword") is no stronger than the word itself.
+  const repeatedWord = [...WEAK_PASSWORD_WORDS].some(word => letters.length >= word.length && letters.length % word.length === 0 && word.repeat(letters.length / word.length) === letters);
+  if (/^\d+$/.test(value) || repeatedWord) return "Password: too common, use a passphrase or a password manager.";
   return "";
 }
 const WEAK_PASSWORD_WORDS = new Set(["password", "passwort", "passw", "pass", "qwerty", "qwertz", "qwertyuiop", "asdf", "asdfgh", "asdfghjkl", "admin", "administrator", "root", "letmein", "welcome", "willkommen", "iloveyou", "secret", "geheim", "abc", "abcd", "abcdef", "abcdefgh", "abcdefghijkl", "cod", "codx", "cod4x", "codfourx", "control", "codxcontrol", "changeme", "default", "test", "user", "login", "master", "dragon", "monkey", "football", "fussball", "sunshine", "princess", "trustno"]);
@@ -373,17 +375,33 @@ function hasPermission(role, permission) {
 // quietAllowed: polled read routes (monitoring; since the 4.18.31 debug phase also the runtime page's status, preflight,
 // instance list and RCON state, which the UI asks every 2.5-5 s) audit denials only. Before, an open
 // Runtime page wrote about one audit entry per second and pushed real events out of the bounded log.
-const RBAC_DENIAL_WINDOW_MS = 60_000;
+const RBAC_DENIAL_WINDOW_MS = (value => (Number.isInteger(value) && value >= 1000 && value <= 60_000 ? value : 60_000))(Number(process.env.COD4X_RBAC_DENIAL_WINDOW_MS || 60_000)); // shorter only for tests
 const rbacDenials = new Map();
 // Returns how many denials the entry to write stands for, or 0 while this key is inside its window.
-function rbacDenialBrake(key) {
+function rbacDenialBrake(key, details = {}) {
   const now = monotonicMs();
   const entry = rbacDenials.get(key);
   if (entry && now - entry.since < RBAC_DENIAL_WINDOW_MS) { entry.suppressed++; return 0; }
-  if (!entry && rbacDenials.size >= 1000) for (const [name, value] of rbacDenials) if (now - value.since >= RBAC_DENIAL_WINDOW_MS) rbacDenials.delete(name);
+  if (!entry && rbacDenials.size >= 1000) flushRbacDenials(now);
   if (!entry && rbacDenials.size >= 1000) return 0; // bounded: a flood of new keys is not audited one by one
-  rbacDenials.set(key, { since: now, suppressed: 0 });
+  rbacDenials.set(key, { since: now, suppressed: 0, details });
   return 1 + (entry?.suppressed || 0);
+}
+// Codex review of #120: denials held back in a window that has closed are written when it closes, so a burst
+// that stops is not left standing as one entry.
+function flushRbacDenials(now = monotonicMs()) {
+  for (const [key, entry] of rbacDenials) {
+    if (now - entry.since < RBAC_DENIAL_WINDOW_MS) continue;
+    rbacDenials.delete(key);
+    if (entry.suppressed > 0) audit("warn", "rbac.permission.checked", { ...entry.details, allowed: false, repeated: entry.suppressed, held: true });
+  }
+}
+setInterval(() => flushRbacDenials(), RBAC_DENIAL_WINDOW_MS / 4).unref();
+// Every denied permission check goes through the brake (also the extra server.code checks below).
+function auditDenial({ username, role, permission, method = "GET" }) {
+  const read = ["GET", "HEAD", "OPTIONS"].includes(method);
+  const count = rbacDenialBrake(`${username}|${permission}|${read ? "read" : method}`, { username, role, permission });
+  if (count > 0) audit("warn", "rbac.permission.checked", { username, role, permission, allowed: false, ...(count > 1 ? { repeated: count } : {}) });
 }
 function requirePermission(permission, { quietAllowed = false } = {}) {
   return (req, res, next) => {
@@ -394,14 +412,8 @@ function requirePermission(permission, { quietAllowed = false } = {}) {
     // audit entry each and rotated real events out of the log. Allowed reads are not audited; a denied
     // check is written at most once per user, permission and minute, with the number it stands for.
     const read = ["GET", "HEAD", "OPTIONS"].includes(req.method);
-    const denialCount = allowed ? 0 : rbacDenialBrake(`${session.username}|${permission}|${read ? "read" : req.method}`);
-    if ((allowed && !quietAllowed && !read) || denialCount > 0) audit(allowed ? "info" : "warn", "rbac.permission.checked", {
-      username: session.username,
-      role: session.role,
-      permission,
-      allowed,
-      ...(denialCount > 1 ? { repeated: denialCount } : {}),
-    });
+    if (!allowed) auditDenial({ username: session.username, role: session.role, permission, method: req.method });
+    else if (!quietAllowed && !read) audit("info", "rbac.permission.checked", { username: session.username, role: session.role, permission, allowed });
     if (!allowed) return res.status(403).json({ ok: false, error: "Permission denied", permission, role: session.role });
     req.auth = session;
     next();
@@ -413,7 +425,7 @@ function requirePermission(permission, { quietAllowed = false } = {}) {
 function requireCodeWhen(bringsCode) {
   return (req, res, next) => {
     if (!bringsCode(req.body || {}) || hasPermission(req.auth?.role, "server.code")) return next();
-    audit("warn", "rbac.permission.checked", { username: req.auth?.username, role: req.auth?.role, permission: "server.code", allowed: false });
+    auditDenial({ username: req.auth?.username, role: req.auth?.role, permission: "server.code", method: req.method });
     res.status(403).json({ ok: false, error: "Permission denied", permission: "server.code", role: req.auth?.role });
   };
 }
@@ -774,6 +786,8 @@ function normalizeRuntimeExecutablePath(value, platform = process.platform === "
   const raw=String(value??"").trim();
   const core=serverCoreDefinition(platform);
   if(!raw||raw.includes("\0")) throw new Error("Dedicated server core path is required");
+  // Codex review of #120 (N-11): no UNC or device path for the core either; it would be opened before any check.
+  if(process.platform==="win32"&&/^[\\/]{2}/.test(raw)) throw new Error("Network (UNC) and device paths are not supported.");
   const normalized=path.normalize(raw);
   if(!path.isAbsolute(normalized)) throw new Error("The dedicated server core must be given as an absolute path");
   if((platform === "linux" ? path.basename(normalized) : path.basename(normalized).toLowerCase())!==core.executable) {
@@ -1302,6 +1316,17 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     target.updatedAt = new Date().toISOString();
     // Stored first: when the write fails, nothing below has happened and memory is back to the stored state.
     await saveAuthUsersOrRestore(snapshot);
+    // Codex review of #120: the first administrator also lives in auth-user.json. Both files are written before
+    // anything else happens; when the second write fails, users.json and memory go back to the stored state.
+    if (authUser?.username.toLowerCase() === target.username.toLowerCase()) {
+      try { await saveAuthUser(target); }
+      catch (error) {
+        for (const [key, before] of snapshot) { if (before) authUsers.set(key, before); else authUsers.delete(key); }
+        await saveAuthUsers().catch(() => {});
+        audit("error", "auth.users_save_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32), file: "auth-user" });
+        throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
+      }
+    }
     // Anything that narrows access ends the user's remote sessions at once.
     let remoteRevoked = 0;
     if (target.disabled || target.remoteAccess !== true || req.body?.totpReset === true || newPassword) remoteRevoked = remoteSessions.revokeUser(target.username);
@@ -1309,7 +1334,6 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     if (target.disabled || target.remoteAccess !== true) await alertNotifier.removeUser(target.username).catch(() => 0);
     else if (roleChanged) remoteSessions.setRole(target.username, target.role);
     if (newPassword || target.disabled) for (const [token, session] of authSessions) if (session.username.toLowerCase() === target.username.toLowerCase()) authSessions.delete(token);
-    if (authUser?.username.toLowerCase() === target.username.toLowerCase()) await saveAuthUser(target);
     for (const session of authSessions.values()) if (session.username.toLowerCase() === target.username.toLowerCase()) session.role = target.role;
     audit("info", "user.updated", { actor: req.auth.username, username: target.username, role: target.role, disabled: target.disabled, remoteAccess: target.remoteAccess === true, remoteActions: target.remoteActions === true, totpReset: req.body?.totpReset === true, remoteSessionsRevoked: remoteRevoked });
     res.json({ ok: true, user: sanitizeUserMetadata(target) });
@@ -1499,7 +1523,8 @@ app.post("/api/policy/save", requirePermission("config.manage"), async (req, res
     const input = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw, audit: { ...policyState.audit, ...(raw.audit && typeof raw.audit === "object" ? raw.audit : {}) } } : raw;
     const proposed = validatePolicy(input);
     if (proposed.ok && !hasPermission(req.auth.role, "user.manage")
-        && (proposed.policy.audit.maxBytes < policyState.audit.maxBytes || proposed.policy.audit.maxRotated < policyState.audit.maxRotated)) {
+        && (proposed.policy.audit.maxBytes < policyState.audit.maxBytes || proposed.policy.audit.maxRotated < policyState.audit.maxRotated
+          || proposed.policy.audit.maxEvents < policyState.audit.maxEvents)) { // in-memory ring too (Codex review of #120)
       audit("warn", "policy.save.rejected", { error: "AUDIT_RETENTION_LOWER_REQUIRES_ADMIN", username: req.auth.username });
       return res.status(403).json({ ok: false, code: "AUDIT_RETENTION_LOWER_REQUIRES_ADMIN", error: "Only an administrator may lower the audit retention." });
     }
@@ -2184,7 +2209,7 @@ app.get("/api/runtime/search",requirePermission("diagnostics.read"),async(_req,r
 // like saving them does.
 // The page always sends its fields; a value equal to the stored one is no choice of its own.
 const preflightChoosesPath=query=>choosesOtherPath(query.path,defaultRuntime.state.target||"./server")||choosesOtherPath(query.executablePath,defaultRuntime.state.executablePath)||choosesOtherPath(query.baseGamePath,defaultRuntime.state.baseGamePath);
-app.get("/api/runtime/preflight",requirePermission("diagnostics.read",{quietAllowed:true}),async(req,res)=>{if(preflightChoosesPath(req.query)&&!hasPermission(req.auth?.role,"server.code")){audit("warn","rbac.permission.checked",{username:req.auth?.username,role:req.auth?.role,permission:"server.code",allowed:false});return res.status(403).json({ok:false,error:"Permission denied",permission:"server.code",role:req.auth?.role});}try{const requested=normalizeRuntimePath(req.query.path||defaultRuntime.state.target||"./server"),platform=normalizeServerPlatform(req.query.platform||defaultRuntime.state.platform||"windows"),cod4x=normalizeCod4xVersion(req.query.cod4x||defaultRuntime.state.cod4x||DEFAULT_COD4X_VERSION),requestedExecutable=String(req.query.executablePath||defaultRuntime.state.executablePath||"").trim(),baseGame=await inspectBaseGame(selectRuntimeBaseGamePath(req.query.baseGamePath,defaultRuntime.state)),resolved=await resolveServerTarget(requested);
+app.get("/api/runtime/preflight",requirePermission("diagnostics.read",{quietAllowed:true}),async(req,res)=>{if(preflightChoosesPath(req.query)&&!hasPermission(req.auth?.role,"server.code")){auditDenial({username:req.auth?.username,role:req.auth?.role,permission:"server.code",method:req.method});return res.status(403).json({ok:false,error:"Permission denied",permission:"server.code",role:req.auth?.role});}try{const requested=normalizeRuntimePath(req.query.path||defaultRuntime.state.target||"./server"),platform=normalizeServerPlatform(req.query.platform||defaultRuntime.state.platform||"windows"),cod4x=normalizeCod4xVersion(req.query.cod4x||defaultRuntime.state.cod4x||DEFAULT_COD4X_VERSION),requestedExecutable=String(req.query.executablePath||defaultRuntime.state.executablePath||"").trim(),baseGame=await inspectBaseGame(selectRuntimeBaseGamePath(req.query.baseGamePath,defaultRuntime.state)),resolved=await resolveServerTarget(requested);
   // A missing or unusable core is a state the page polls for, not a failed request: answering 400 here
   // logged a browser console error every 2.5 s while no core was installed. Bad input (platform, path) stays 400.
   let executablePath=null,core;

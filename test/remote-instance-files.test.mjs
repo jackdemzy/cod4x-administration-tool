@@ -127,6 +127,19 @@ test('a main/ swapped for a link while the config is read or written is caught a
   assert.deepEqual(await fs.readFile(`${instance.home}/main-real/server.cfg`), original, 'the real config is unchanged');
 });
 
+// Codex review of #120: a connection lost while main/ is checked is reported as such, not as a bad config.
+test('a transport failure while main/ is checked stays a transport failure', { skip }, async t => {
+  const f = await createRemoteFixture(t);
+  await f.install('public-01');
+  const real = f.control.session;
+  f.control.session = Object.create(real);
+  f.control.session.exec = async (command, options) => {
+    if (/ stat .*\/main'$/.test(command)) throw Object.assign(new Error('REMOTE_CONNECT_FAILED'), { code: 'REMOTE_CONNECT_FAILED' });
+    return real.exec(command, options);
+  };
+  await rejects(f.manager.readConfig('public-01'), 'REMOTE_CONNECT_FAILED');
+});
+
 test('writeConfig replaces the config atomically, keeps the old one as a backup and leaves no temporary file', { skip }, async t => {
   const f = await createRemoteFixture(t);
   const instance = await f.install('public-01');
