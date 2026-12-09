@@ -69,6 +69,7 @@ function harness({ queryFails = false, imagePath = 'C:\\core\\cod4x18_dedrun.exe
   });
   // The production helper retries a busy rename on Windows; here it is the mocked fs.rename itself.
   context.renameWithRetry = (from, to) => context.fs.rename(from, to);
+  context.startVerifyTimeoutMs = 3_000; // createRuntimeManager option (2026-12-08), normally 25 s
   vm.runInContext(source.slice(start, end), context);
   vm.runInContext(`runtimeState.status='RUNNING';runtimeState.pid=456;runtimeState.executablePath='C:\\\\core\\\\cod4x18_dedrun.exe';`, context);
   if (lifecycle) vm.runInContext('runtimeState.status="STOPPED";runtimeState.pid=null;', context);
