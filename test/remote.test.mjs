@@ -127,16 +127,19 @@ async function gateway(t, overrides = {}) {
 }
 
 // Security/debug check 2026-12-08 (N-6): behind the public proxy the answer without a code does not depend on
-// the password, and every such attempt counts towards the brake.
+// the password, which is not even checked; such a step is not counted (the remote page always sends it first).
 test('gateway login behind the public proxy: no password oracle before the second factor', async t => {
-  const { post, secret } = await gateway(t, { policy: () => ({ proxy: true }) });
+  let checked = 0;
+  const { post, secret } = await gateway(t, { policy: () => ({ proxy: true }), login: async ({ username, password }) => { checked++; return password === 'correct-horse-battery' && username === 'watcher' ? { username, role: 'monitor', remoteAccess: true, totpEnabled: true } : null; } });
   const answer = async body => { const response = await post('/remote/api/login', body, { 'X-Forwarded-For': '203.0.113.50' }); return [response.status, (await response.json()).code]; };
   assert.deepEqual(await answer({ username: 'watcher', password: 'correct-horse-battery' }), [401, 'REMOTE_TOTP_REQUIRED']);
   assert.deepEqual(await answer({ username: 'watcher', password: 'wrong-password-1' }), [401, 'REMOTE_TOTP_REQUIRED']);
   assert.deepEqual(await answer({ username: 'nobody', password: 'wrong-password-1' }), [401, 'REMOTE_TOTP_REQUIRED']);
-  assert.deepEqual(await answer({ username: 'watcher', password: 'correct-horse-battery', code: totp(secret) }), [200, undefined], 'a login with code clears the count');
-  for (let i = 0; i < 5; i++) assert.deepEqual(await answer({ username: 'watcher', password: 'wrong-password-1' }), [401, 'REMOTE_TOTP_REQUIRED']);
-  assert.deepEqual(await answer({ username: 'watcher', password: 'correct-horse-battery' }), [429, 'REMOTE_LOGIN_LOCKED'], 'attempts without a code are braked');
+  assert.equal(checked, 0, 'no password is checked without a code');
+  for (let i = 0; i < 6; i++) await answer({ username: 'watcher', password: 'correct-horse-battery' });
+  assert.deepEqual(await answer({ username: 'watcher', password: 'correct-horse-battery', code: totp(secret) }), [200, undefined], 'steps without a code never lock the user out');
+  for (let i = 0; i < 5; i++) assert.deepEqual(await answer({ username: 'watcher', password: 'wrong-password-1', code: '000000' }), [401, 'REMOTE_LOGIN_INVALID']);
+  assert.deepEqual(await answer({ username: 'watcher', password: 'correct-horse-battery', code: totp(secret) }), [429, 'REMOTE_LOGIN_LOCKED'], 'attempts with a code are braked');
 });
 
 test('gateway login: password, remote access, second factor and cookie flags', async t => {

@@ -82,7 +82,7 @@ export function RemoteLogin({ onLogin, initialError = null, de = false, setLang 
     try { const data = await call('/remote/api/login', { method: 'POST', body: needCode ? form : { username: form.username, password: form.password } }); onLogin(data); }
     catch (failure) {
       if (failure.code === 'REMOTE_TOTP_REQUIRED') { setNeedCode(true); setError({ code: failure.code }); }
-      else { setError({ code: failure.code }); if (failure.code === 'REMOTE_TOTP_INVALID') setForm(value => ({ ...value, code: '' })); }
+      else { setError({ code: failure.code }); if (failure.code === 'REMOTE_TOTP_INVALID' || failure.code === 'REMOTE_LOGIN_INVALID') setForm(value => ({ ...value, code: '' })); }
     } finally { setBusy(false); }
   }
   return <form onSubmit={submit} style={{ display: 'grid', gap: 12, maxWidth: 380, margin: '0 auto' }}>

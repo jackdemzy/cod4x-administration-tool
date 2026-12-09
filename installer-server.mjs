@@ -216,17 +216,25 @@ function withAuthUsersLock(fn) {
 const saveAuthUsers = () => withAuthUsersLock(writeAuthUsersFile);
 // Security/debug check 2026-12-08 (N-7): a change that cannot be stored must not stay in effect in
 // memory (a reported failed change used to apply until the next restart, and vanish after it).
-const snapshotAuthUsers = () => new Map([...authUsers].map(([key, value]) => [key, structuredClone(value)]));
+// Only the accounts a request changes are put back (review of #120: replacing the whole map also took back
+// changes of other requests waiting to be saved); an account changed again since is left to that request.
+const snapshotAuthUsers = (...names) => new Map(names.map(name => String(name).toLowerCase()).map(key => [key, authUsers.has(key) ? structuredClone(authUsers.get(key)) : null]));
 async function saveAuthUsersOrRestore(snapshot) {
+  const written = new Map([...snapshot.keys()].map(key => [key, JSON.stringify(authUsers.get(key) ?? null)]));
   try { await saveAuthUsers(); }
   catch (error) {
-    authUsers.clear();
-    for (const [key, value] of snapshot) authUsers.set(key, value);
+    for (const [key, before] of snapshot) {
+      if (JSON.stringify(authUsers.get(key) ?? null) !== written.get(key)) continue;
+      if (before) authUsers.set(key, before); else authUsers.delete(key);
+    }
     audit("error", "auth.users_save_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32) });
     throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
   }
 }
-const usersSaveFailure = (res, error) => res.status(500).json({ ok: false, code: error.code === "USERS_SAVE_FAILED" ? "USERS_SAVE_FAILED" : "INTERNAL_ERROR", error: error.code === "USERS_SAVE_FAILED" ? error.message : "Internal error." });
+const usersSaveFailure = (res, error) => {
+  if (error.code !== "USERS_SAVE_FAILED") audit("error", "auth.users_change_failed", { code: String(error.code || "INTERNAL_ERROR").slice(0, 32), error: String(error.message || "").slice(0, 200) });
+  return res.status(500).json({ ok: false, code: error.code === "USERS_SAVE_FAILED" ? "USERS_SAVE_FAILED" : "INTERNAL_ERROR", error: error.code === "USERS_SAVE_FAILED" ? error.message : "Internal error; see the audit log." });
+};
 async function writeAuthUsersFile() {
   const dir = path.dirname(AUTH_USERS_FILE);
   await fs.mkdir(dir, { recursive: true });
@@ -470,12 +478,6 @@ const throttleClient = req => (DESKTOP_CLIENT_TOKEN && desktopSecretMatches(req.
 // guarded; the remote page (/remote) is meant to be reached by name through its proxy.
 const ALLOWED_HOSTS = new Set(String(process.env.COD4X_ALLOWED_HOSTS || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean));
 app.use((req, res, next) => {
-  if (req.path.startsWith("/api") && rebindingHostRefused({ host: req.headers.host, peer: loginClient(req.socket.remoteAddress), headers: req.headers, allowedHosts: ALLOWED_HOSTS })) {
-    return res.status(403).json({ ok: false, code: "HOST_REFUSED", error: "Request for a foreign host name refused." });
-  }
-  next();
-});
-app.use((req, res, next) => {
   const decision = localOriginDecision({
     origin: req.headers.origin,
     desktopHeader: req.headers[DESKTOP_CLIENT_HEADER],
@@ -528,6 +530,13 @@ app.use("/api", rateLimit({
     res.status(429).json({ ok: false, code: "RATE_LIMITED", error: "Too many requests. Please wait a moment." });
   },
 }));
+// N-9 (see ALLOWED_HOSTS above): behind the admin API's rate limiter like every other guard.
+app.use("/api", (req, res, next) => {
+  if (rebindingHostRefused({ host: req.headers.host, peer: loginClient(req.socket.remoteAddress), headers: req.headers, allowedHosts: ALLOWED_HOSTS })) {
+    return res.status(403).json({ ok: false, code: "HOST_REFUSED", error: "Request for a foreign host name refused." });
+  }
+  next();
+});
 const jsonBody = express.json({ limit: "64kb" }), b3PluginJsonBody = express.json({ limit: "2mb" });
 app.use((req, res, next) => (isB3PluginTextRequest(req) ? b3PluginJsonBody : jsonBody)(req, res, next));
 // Plugin bodies can hold tokens: a malformed or oversized body gets a fixed
@@ -1171,7 +1180,7 @@ app.post("/api/auth/totp/confirm", requireAuth, async (req, res) => {
   const step = verifyTotp(pending.secret, req.body?.code);
   if (step === null) { audit("warn", "auth.totp.confirm_failed", { username: user.username }); return res.status(400).json({ ok: false, code: "TOTP_INVALID", error: "Invalid code. Check the clock on the phone and the computer." }); }
   const codes = generateRecoveryCodes();
-  const snapshot = snapshotAuthUsers();
+  const snapshot = snapshotAuthUsers(user.username);
   user.totp = { secret: pending.secret, lastStep: step, enabledAt: new Date().toISOString() };
   user.recovery = codes.map(hashRecoveryCode);
   user.updatedAt = new Date().toISOString();
@@ -1199,7 +1208,7 @@ app.post("/api/auth/totp/disable", requireAuth, async (req, res) => {
     return res.status(401).json({ ok: false, code: "PASSWORD_INVALID", error: "Invalid password." });
   }
   if (loginThrottle.succeed(throttleKey)) await saveThrottles();
-  const snapshot = snapshotAuthUsers();
+  const snapshot = snapshotAuthUsers(user.username);
   user.totp = null; user.recovery = []; user.updatedAt = new Date().toISOString();
   try { await saveAuthUsersOrRestore(snapshot); } catch (error) { return usersSaveFailure(res, error); }
   const revoked = remoteSessions.revokeUser(user.username);
@@ -1259,7 +1268,7 @@ app.post("/api/users", requirePermission("user.manage"), async (req, res) => {
     if (authUsers.size >= 100) return res.status(409).json({ ok: false, error: "At most 100 users allowed." });
     const now = new Date().toISOString();
     const user = { version: 1, username, role, passwordHash: hashAuthPassword(password), disabled: false, createdAt: now, updatedAt: now };
-    const snapshot = snapshotAuthUsers();
+    const snapshot = snapshotAuthUsers(username);
     authUsers.set(username.toLowerCase(), user);
     await saveAuthUsersOrRestore(snapshot);
     audit("info", "user.created", { actor: req.auth.username, username, role });
@@ -1282,7 +1291,7 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     // Everything is checked before anything changes (N-7: a refused password used to leave the new role in memory).
     const newPassword = typeof req.body?.password === "string" && req.body.password.length ? req.body.password : null;
     if (newPassword) { const passwordError = validateAuthPassword(newPassword); if (passwordError) return res.status(400).json({ ok: false, error: passwordError }); }
-    const snapshot = snapshotAuthUsers();
+    const snapshot = snapshotAuthUsers(target.username);
     const roleChanged = target.role !== nextRole;
     target.role = nextRole;
     if (req.body?.disabled !== undefined) target.disabled = Boolean(req.body.disabled);
@@ -1484,13 +1493,17 @@ app.post("/api/policy/save", requirePermission("config.manage"), async (req, res
   try {
     // Security/debug check 2026-12-08 (N-1): shrinking the audit retention could wipe the audit trail;
     // only an account with user.manage (the administrator) may lower it.
-    const proposed = validatePolicy(req.body?.policy || req.body || {});
+    // Review of #120: audit fields a request leaves out keep their current values (they used to fall back to
+    // the defaults, which an operator's save of other settings would then count as lowering).
+    const raw = req.body?.policy || req.body || {};
+    const input = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw, audit: { ...policyState.audit, ...(raw.audit && typeof raw.audit === "object" ? raw.audit : {}) } } : raw;
+    const proposed = validatePolicy(input);
     if (proposed.ok && !hasPermission(req.auth.role, "user.manage")
         && (proposed.policy.audit.maxBytes < policyState.audit.maxBytes || proposed.policy.audit.maxRotated < policyState.audit.maxRotated)) {
       audit("warn", "policy.save.rejected", { error: "AUDIT_RETENTION_LOWER_REQUIRES_ADMIN", username: req.auth.username });
       return res.status(403).json({ ok: false, code: "AUDIT_RETENTION_LOWER_REQUIRES_ADMIN", error: "Only an administrator may lower the audit retention." });
     }
-    const next = await savePolicy(req.body?.policy || req.body || {});
+    const next = await savePolicy(input);
     audit("info", "policy.saved", {
       auditMaxBytes: next.audit.maxBytes,
       auditMaxRotated: next.audit.maxRotated,

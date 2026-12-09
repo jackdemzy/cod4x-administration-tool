@@ -99,6 +99,34 @@ test('a main/ that was replaced by a link is never followed for the config or th
   assert.equal((await f.manager.logs('public-01')).console, '');
 });
 
+// Review of #120: main/ swapped for a link between the check and the access is caught by the check after it.
+test('a main/ swapped for a link while the config is read or written is caught afterwards', { skip }, async t => {
+  const f = await createRemoteFixture(t);
+  const instance = await f.install('public-01');
+  const original = await fs.readFile(`${instance.home}/main/server.cfg`);
+  const outside = f.loopback.path('outside-main');
+  await fs.mkdir(outside);
+  await fs.writeFile(`${outside}/server.cfg`, original, { mode: 0o600 });
+  const real = f.control.session;
+  let mainChecks = 0, swapAfter = Infinity;
+  const swap = async () => { await fs.rename(`${instance.home}/main`, `${instance.home}/main-real`); await fs.symlink(outside, `${instance.home}/main`); };
+  const restore = async () => { await fs.rm(`${instance.home}/main`); await fs.rename(`${instance.home}/main-real`, `${instance.home}/main`); };
+  f.control.session = Object.create(real);
+  f.control.session.exec = async (command, options) => {
+    const result = await real.exec(command, options);
+    if (/ stat .*\/main'$/.test(command) && ++mainChecks === swapAfter) await swap();
+    return result;
+  };
+  swapAfter = 1; // right after the first look at main/: the read is refused
+  await rejects(f.manager.readConfig('public-01'), 'INSTANCE_CONFIG_INVALID');
+  await restore();
+  mainChecks = 0; swapAfter = 4; // after the check of the write itself: the new file is never put in place
+  const text = config(instance, 'set x "1"\n');
+  await rejects(f.manager.writeConfig('public-01', { text, expectedSha256: sha256(original) }), 'REMOTE_HOME_INVALID');
+  assert.deepEqual(await fs.readFile(`${outside}/server.cfg`), original, 'the file behind the link is unchanged');
+  assert.deepEqual(await fs.readFile(`${instance.home}/main-real/server.cfg`), original, 'the real config is unchanged');
+});
+
 test('writeConfig replaces the config atomically, keeps the old one as a backup and leaves no temporary file', { skip }, async t => {
   const f = await createRemoteFixture(t);
   const instance = await f.install('public-01');

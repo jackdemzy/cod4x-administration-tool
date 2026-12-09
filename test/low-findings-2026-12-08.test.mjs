@@ -54,6 +54,14 @@ test('N-1: a flood of denied reads writes one audit entry per minute; an operato
   const higher = { ...current, audit: { ...current.audit, maxRotated: Math.min(30, current.audit.maxRotated + 1) } };
   assert.equal((await call('/api/policy/save', { body: { policy: higher }, token: operator })).status, 200, 'raising it stays allowed');
   assert.equal((await call('/api/policy/save', { body: { policy: lower }, token })).status, 200, 'the administrator may lower it');
+  // review of #120: a save that leaves the audit block out keeps the stored retention
+  const raised = { ...current, audit: { ...current.audit, maxBytes: 50 * 1024 * 1024, maxRotated: 20 } };
+  assert.equal((await call('/api/policy/save', { body: { policy: raised }, token })).status, 200);
+  const { audit: _omitted, ...withoutAudit } = current;
+  const partial = await call('/api/policy/save', { body: { policy: withoutAudit }, token: operator });
+  assert.equal(partial.status, 200, JSON.stringify(partial.json));
+  const stored = (await call('/api/policy', { token })).json.policy.audit;
+  assert.deepEqual([stored.maxBytes, stored.maxRotated], [50 * 1024 * 1024, 20]);
 });
 
 test('N-2: the B3 path check is linear for long lines of blanks', () => {
@@ -99,6 +107,9 @@ test('N-9: rebindingHostRefused admits IP literals, localhost, allowed names and
   assert.equal(refused('control.lan', { allowedHosts: new Set(['control.lan']) }), false);
   assert.equal(refused('evil.example', { headers: { forwarded: 'for=1.2.3.4' } }), false);
   assert.equal(rebindingHostRefused({ host: 'evil.example', peer: 'remote' }), false);
+  // review of #120: the machine's own name (127.0.1.1 on Debian), *.localhost and a trailing dot
+  for (const host of ['cod4box:8787', 'COD4BOX', 'cod4box.lan', 'app.localhost', 'localhost.']) assert.equal(refused(host, { hostname: 'cod4box.lan' }), false, host);
+  assert.equal(refused('evil.example', { hostname: 'cod4box.lan' }), true);
 });
 
 test('N-4 and N-5: a local process cannot lock the desktop login; disabling TOTP is braked', { timeout: 90000 }, async t => {
@@ -133,6 +144,22 @@ test('N-7: a refused user change leaves role and sessions as they were', { timeo
   const listed = (await call('/api/users', { token })).json.users.find(user => user.username === 'helper');
   assert.equal(listed.role, 'viewer', 'the role of a refused change is not applied in memory');
   assert.equal((await call('/api/users', { token: helper })).status, 403, 'the session keeps its old role');
+});
+
+test('N-7: a user change that cannot be stored is taken back and reported', { timeout: 60000, skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'needs POSIX permissions as a non-root user' : false }, async t => {
+  const { call, root } = await backend(t);
+  const { token } = await admin(call);
+  const config = path.join(root, 'data', 'config');
+  await fs.chmod(config, 0o500);
+  t.after(() => fs.chmod(config, 0o700).catch(() => {}));
+  const failed = await call('/api/users', { body: { username: 'ghost', password: password(), role: 'viewer' }, token });
+  assert.equal(failed.status, 500);
+  assert.equal(failed.json.code, 'USERS_SAVE_FAILED');
+  await fs.chmod(config, 0o700);
+  assert.equal((await call('/api/users', { token })).json.users.some(user => user.username === 'ghost'), false, 'the unsaved user is not kept in memory');
+  const events = (await call('/api/audit?limit=200', { token })).json.events;
+  assert.ok(events.some(entry => entry.event === 'auth.users_save_failed'));
+  assert.equal((await call('/api/users', { body: { username: 'ghost', password: password(), role: 'viewer' }, token })).status, 201, 'a later save works');
 });
 
 test('N-11: UNC and device paths are network paths on Windows only', () => {
