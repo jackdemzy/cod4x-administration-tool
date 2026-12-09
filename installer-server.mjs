@@ -221,14 +221,23 @@ const saveAuthUsers = () => withAuthUsersLock(writeAuthUsersFile);
 // Only the accounts a request changes are put back (review of #120: replacing the whole map also took back
 // changes of other requests waiting to be saved); an account changed again since is left to that request.
 const snapshotAuthUsers = (...names) => new Map(names.map(name => String(name).toLowerCase()).map(key => [key, authUsers.has(key) ? structuredClone(authUsers.get(key)) : null]));
+// What a request left in memory for the accounts of its snapshot, to tell later changes of other requests apart.
+const authUsersWritten = snapshot => new Map([...snapshot.keys()].map(key => [key, JSON.stringify(authUsers.get(key) ?? null)]));
+// Puts back the snapshot, but only for accounts still exactly as this request left them; returns whether any changed.
+function restoreAuthUsersIfUnchanged(snapshot, written) {
+  let restored = false;
+  for (const [key, before] of snapshot) {
+    if (JSON.stringify(authUsers.get(key) ?? null) !== written.get(key)) continue;
+    if (before) authUsers.set(key, before); else authUsers.delete(key);
+    restored = true;
+  }
+  return restored;
+}
 async function saveAuthUsersOrRestore(snapshot) {
-  const written = new Map([...snapshot.keys()].map(key => [key, JSON.stringify(authUsers.get(key) ?? null)]));
+  const written = authUsersWritten(snapshot);
   try { await saveAuthUsers(); }
   catch (error) {
-    for (const [key, before] of snapshot) {
-      if (JSON.stringify(authUsers.get(key) ?? null) !== written.get(key)) continue;
-      if (before) authUsers.set(key, before); else authUsers.delete(key);
-    }
+    restoreAuthUsersIfUnchanged(snapshot, written);
     audit("error", "auth.users_save_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32) });
     throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
   }
@@ -1319,10 +1328,11 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     // Codex review of #120: the first administrator also lives in auth-user.json. Both files are written before
     // anything else happens; when the second write fails, users.json and memory go back to the stored state.
     if (authUser?.username.toLowerCase() === target.username.toLowerCase()) {
+      const written = authUsersWritten(snapshot);
       try { await saveAuthUser(target); }
       catch (error) {
-        for (const [key, before] of snapshot) { if (before) authUsers.set(key, before); else authUsers.delete(key); }
-        await saveAuthUsers().catch(() => {});
+        // Review of #121: an account another request changed meanwhile stays as that request left it.
+        if (restoreAuthUsersIfUnchanged(snapshot, written)) await saveAuthUsers().catch(() => {});
         audit("error", "auth.users_save_failed", { code: String(error.code || "WRITE_FAILED").slice(0, 32), file: "auth-user" });
         throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
       }
