@@ -1,0 +1,306 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import AdmZip from 'adm-zip';
+import { ServerInstanceStore } from '../lib/server-instance-store.mjs';
+import { ServerInstanceManager } from '../lib/server-instance-manager.mjs';
+import { RestorePointStore } from '../lib/restore-points.mjs';
+import { pointBringsCode } from '../lib/instance-restore-points.mjs';
+import { installIw4m, rollbackIw4m, runIw4mDbBootstrap, sweepIw4mDbBackups } from '../lib/iw4m-install.mjs';
+import { IW4M_DB_BOOTSTRAP_RELEASE, IW4M_CONSTANTS } from '../lib/iw4m-release.mjs';
+
+const release = (tag, needsDbBootstrap = false) => ({ tag, url: `https://github.com/RaidMax/IW4M-Admin/releases/download/${tag}/IW4MAdmin-${tag}.zip`, sha256: 'a'.repeat(64), needsDbBootstrap });
+
+async function fixture(t, { maxBytes, maxAutomatic } = {}) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-install-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const basePath = path.join(root, 'game'), executablePath = path.join(root, 'core', 'cod4x18_dedrun');
+  await fs.mkdir(path.join(basePath, 'main'), { recursive: true });
+  await fs.mkdir(path.join(basePath, 'zone'), { recursive: true });
+  await fs.mkdir(path.dirname(executablePath));
+  await fs.writeFile(path.join(basePath, 'main', 'pak0.iwd'), 'fixture');
+  await fs.writeFile(path.join(basePath, 'zone', 'common.ff'), 'fixture');
+  await fs.writeFile(executablePath, 'core');
+  const store = new ServerInstanceStore({ root: path.join(root, 'servers'), registryFile: path.join(root, 'instances.json'), checkPort: async () => {} });
+  await store.load();
+  await store.create({ id: 'alpha', name: 'Alpha', platform: 'linux', serverCore: { executablePath, version: '21.3' }, basePath, port: 28960 });
+  const points = new RestorePointStore({ root: path.join(root, 'points'), ...(maxBytes ? { maxBytes } : {}), ...(maxAutomatic ? { maxAutomatic } : {}) });
+  const runtime = { busy: false, state: { status: 'STOPPED' }, async loadRuntimeState() {}, async reconcileRuntimeState() {}, async persistRuntimeState() {} };
+  const manager = new ServerInstanceManager({ store, runtimeFactory: () => runtime, restorePoints: points });
+  const guard = (id, action, options) => manager.guardFor(id, action, options);
+  const zips = new Map();
+  const downloads = [];
+  // Fake downloadPinned: writes the registered zip for the url into the work directory.
+  const download = async ({ url, directory }) => {
+    downloads.push(url);
+    if (!zips.has(url)) throw Object.assign(new Error('IW4M_DOWNLOAD_FAILED'), { code: 'IW4M_DOWNLOAD_FAILED' });
+    const file = path.join(directory, path.basename(new URL(url).pathname));
+    await fs.writeFile(file, zips.get(url));
+    return file;
+  };
+  const zip = (url, files) => {
+    const archive = new AdmZip();
+    for (const [name, content] of Object.entries(files)) archive.addFile(name, Buffer.from(content));
+    zips.set(url, archive.toBuffer());
+  };
+  const instance = () => store.get('alpha');
+  const app = (...parts) => path.join(instance().homePath, 'iw4madmin', 'app', ...parts);
+  const install = (rel, extra = {}) => installIw4m({ instance: instance(), release: rel, guard, store, pointStore: points, download, bootstrap: async () => { throw new Error('bootstrap not expected'); }, ...extra });
+  return { root, store, points, manager, guard, zip, download, downloads, instance, app, install };
+}
+const base = { 'Lib/IW4MAdmin.dll': 'dll-1', 'Lib/Old.dll': 'old', 'Configuration/DefaultSettings.json': '{}', 'Plugins/ScriptPlugins/a.js': 'a' };
+async function installed(t, options) {
+  const context = await fixture(t, options);
+  context.zip(release('v1').url, base);
+  await context.install(release('v1'));
+  await fs.mkdir(context.app('Database'), { recursive: true });
+  await fs.writeFile(context.app('Database', 'Database.db'), 'db-v1');
+  await fs.mkdir(context.app('Log'), { recursive: true });
+  await fs.writeFile(context.app('Log', 'x.log'), 'log');
+  await fs.writeFile(context.app('Configuration', 'IW4MAdminSettings.json'), '{"mine":true}');
+  await fs.writeFile(context.app('Plugins', 'MyPlugin.dll'), 'admin');
+  return context;
+}
+const read = file => fs.readFile(file, 'utf8');
+const exists = file => fs.lstat(file).then(() => true, () => false);
+
+test('fresh install extracts into app, records the tag and makes an iw4m.change point without a database ref', async t => {
+  const { zip, install, app, store, points } = await fixture(t);
+  zip(release('v1').url, base);
+  const result = await install(release('v1'));
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v1');
+  const list = await points.list('local:alpha');
+  assert.equal(list.length, 1);
+  assert.equal(list[0].action, 'iw4m.change');
+  assert.equal(list[0].pointId, result.pointId);
+  assert.deepEqual(list[0].parts, ['iw4mfiles', 'record']);
+  assert.deepEqual(await points.list('default-runtime'), []);
+  const manifest = JSON.parse(await read(path.join(store.get('alpha').homePath, 'iw4madmin', 'release-manifest.json')));
+  assert.equal(manifest.tag, 'v1');
+  assert.ok(manifest.files.includes('Lib/IW4MAdmin.dll'));
+});
+
+test('fresh install with needsDbBootstrap runs the bootstrap release and copies its database', async t => {
+  const { zip, install, app, downloads } = await fixture(t);
+  zip(release('v1', true).url, base);
+  zip(IW4M_DB_BOOTSTRAP_RELEASE.url, { 'Lib/IW4MAdmin.dll': 'bootstrap' });
+  let ran = null;
+  await install(release('v1', true), {
+    bootstrap: async ({ appDir }) => {
+      ran = await read(path.join(appDir, 'Lib', 'IW4MAdmin.dll'));
+      await fs.mkdir(path.join(appDir, 'Database'), { recursive: true });
+      await fs.writeFile(path.join(appDir, 'Database', 'Database.db'), 'migrated');
+      return path.join(appDir, 'Database');
+    }
+  });
+  assert.equal(ran, 'bootstrap');
+  assert.deepEqual(downloads, [release('v1', true).url, IW4M_DB_BOOTSTRAP_RELEASE.url]);
+  assert.equal(await read(app('Database', 'Database.db')), 'migrated');
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('bootstrap failure leaves app untouched and removes the scratch folder', async t => {
+  const { zip, install, instance, store } = await fixture(t);
+  zip(release('v1', true).url, base);
+  zip(IW4M_DB_BOOTSTRAP_RELEASE.url, { 'Lib/IW4MAdmin.dll': 'bootstrap' });
+  await assert.rejects(install(release('v1', true), { bootstrap: async () => { throw Object.assign(new Error('x'), { code: 'IW4M_DB_BOOTSTRAP_FAILED' }); } }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
+  const root = path.join(instance().homePath, 'iw4madmin');
+  assert.deepEqual((await fs.readdir(root)).filter(name => name !== 'db-backups'), []);
+  assert.equal(store.get('alpha').iw4mInstalledTag, null);
+});
+
+test('a bootstrap download with the wrong hash fails with IW4M_INTEGRITY_FAILED before app exists', async t => {
+  const { zip, install, app, download } = await fixture(t);
+  zip(release('v1', true).url, base);
+  const checked = async options => {
+    if (options.url === IW4M_DB_BOOTSTRAP_RELEASE.url) {
+      assert.equal(options.sha256, IW4M_DB_BOOTSTRAP_RELEASE.sha256);
+      throw Object.assign(new Error('IW4M_INTEGRITY_FAILED'), { code: 'IW4M_INTEGRITY_FAILED' });
+    }
+    return download(options);
+  };
+  await assert.rejects(install(release('v1', true), { download: checked }), { code: 'IW4M_INTEGRITY_FAILED' });
+  assert.equal(await exists(app()), false);
+});
+
+test('runIw4mDbBootstrap waits for the marker, stops the child and returns the scratch database', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-boot-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const killed = [];
+  const spawn = (command, args, options) => {
+    assert.deepEqual(args, ['Lib/IW4MAdmin.dll', IW4M_CONSTANTS.noConfirmFlag]);
+    assert.equal(options.shell, false);
+    assert.equal(options.stdio[0], 'ignore');
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, signalCode: null });
+    child.kill = signal => { killed.push(signal); child.signalCode = signal; setImmediate(() => child.emit('exit', null, signal)); };
+    setImmediate(async () => {
+      await fs.mkdir(path.join(dir, 'Database'), { recursive: true });
+      await fs.writeFile(path.join(dir, 'Database', 'Database.db'), 'migrated');
+      child.stdout.write('Starting...\nMigrations are ');
+      child.stdout.write('complete!\n');
+    });
+    return child;
+  };
+  const database = await runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'games_mp.log'), spawn });
+  assert.equal(database, path.join(dir, 'Database'));
+  assert.deepEqual(killed, ['SIGKILL']);
+  const settings = JSON.parse(await read(path.join(dir, 'Configuration', 'IW4MAdminSettings.json')));
+  assert.equal(settings.Servers[0].Port, 28960);
+});
+
+test('runIw4mDbBootstrap without the marker in time is IW4M_DB_BOOTSTRAP_FAILED', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-boot-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const spawn = () => {
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, signalCode: null });
+    child.kill = signal => { child.signalCode = signal; setImmediate(() => child.emit('exit', null, signal)); };
+    setImmediate(() => child.stdout.write('Applying migration...\n'));
+    return child;
+  };
+  await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn, timeoutMs: 50 }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
+});
+
+test('update keeps settings, database, logs and admin plugins, removes dropped files; rollback brings them back', async t => {
+  const { zip, install, app, store, points, instance, downloads } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2', 'Configuration/DefaultSettings.json': '{"v":2}', 'Configuration/IW4MAdminSettings.json': '{"shipped":true}', 'Plugins/ScriptPlugins/a.js': 'a2' });
+  downloads.length = 0;
+  const result = await install(release('v2'), { bootstrap: async () => { throw new Error('never on update'); } });
+  assert.deepEqual(downloads, [release('v2').url]);
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-2');
+  assert.equal(await exists(app('Lib', 'Old.dll')), false);
+  assert.equal(await read(app('Database', 'Database.db')), 'db-v1');
+  assert.equal(await read(app('Log', 'x.log')), 'log');
+  assert.equal(await read(app('Configuration', 'IW4MAdminSettings.json')), '{"mine":true}');
+  assert.equal(await read(app('Plugins', 'MyPlugin.dll')), 'admin');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v2');
+  const point = await points.read('local:alpha', result.pointId);
+  assert.deepEqual(point.manifest.parts, ['iw4mdb', 'iw4mfiles', 'record']);
+  assert.match(point.manifest.refs.iw4mdb.dir, /^iw4madmin\/db-backups\/.+-v1$/);
+  assert.equal(point.manifest.files.some(entry => entry.name.includes('/Database/') || entry.name.endsWith('IW4MAdminSettings.json')), false);
+  assert.equal(pointBringsCode(point.manifest, ['iw4mfiles']), true);
+
+  await fs.writeFile(app('Database', 'Database.db'), 'db-after-update');
+  await fs.writeFile(app('Database', 'Database.db-wal'), 'wal-after-update');
+  await rollbackIw4m({ instance: instance(), pointId: result.pointId, store, pointStore: points });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  assert.equal(await read(app('Lib', 'Old.dll')), 'old');
+  assert.equal(await read(app('Database', 'Database.db')), 'db-v1');
+  assert.equal(await exists(app('Database', 'Database.db-wal')), false);
+  assert.equal(await read(app('Log', 'x.log')), 'log');
+  assert.equal(await read(app('Configuration', 'IW4MAdminSettings.json')), '{"mine":true}');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v1');
+});
+
+test('a big database never goes into the point; three updates keep three backups and the oldest rollback wins', async t => {
+  const { zip, install, app, store, points, instance } = await installed(t, { maxBytes: 1024 ** 2 });
+  const results = [];
+  for (const [index, tag] of ['v2', 'v3', 'v4'].entries()) {
+    await fs.writeFile(app('Database', 'Database.db'), Buffer.alloc(2 * 1024 ** 2, index + 1));
+    zip(release(tag).url, { 'Lib/IW4MAdmin.dll': `dll-${tag}` });
+    results.push(await install(release(tag), { now: () => new Date(Date.UTC(2026, 11, 9, 10, index)) }));
+  }
+  assert.equal((await fs.readdir(path.join(instance().homePath, 'iw4madmin', 'db-backups'))).length, 3);
+  await rollbackIw4m({ instance: instance(), pointId: results[0].pointId, store, pointStore: points });
+  assert.deepEqual(await fs.readFile(app('Database', 'Database.db')), Buffer.alloc(2 * 1024 ** 2, 1));
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('the sweep deletes exactly the backup of a pruned point', async t => {
+  const { zip, install, points, instance } = await installed(t, { maxAutomatic: 2 });
+  const dirs = [];
+  for (const [index, tag] of ['v2', 'v3', 'v4'].entries()) {
+    zip(release(tag).url, { 'Lib/IW4MAdmin.dll': `dll-${tag}` });
+    const { pointId } = await install(release(tag), { now: () => new Date(Date.UTC(2026, 11, 9, 11, index)) });
+    dirs.push((await points.read('local:alpha', pointId)).manifest.refs.iw4mdb?.dir);
+  }
+  const backups = path.join(instance().homePath, 'iw4madmin', 'db-backups');
+  const left = (await fs.readdir(backups)).map(name => `iw4madmin/db-backups/${name}`).sort();
+  const alive = [];
+  for (const point of await points.list('local:alpha')) {
+    const dir = (await points.read('local:alpha', point.pointId)).manifest.refs.iw4mdb?.dir;
+    if (dir) alive.push(dir);
+  }
+  assert.deepEqual(left, alive.sort());
+  assert.ok(left.length < 3);
+  assert.ok(left.includes(dirs[2]));
+  assert.deepEqual(await sweepIw4mDbBackups({ instance: instance(), store: points }), []);
+});
+
+test('a backup deleted by hand makes the rollback fail with IW4M_DB_BACKUP_MISSING and leaves app unchanged', async t => {
+  const { zip, install, app, store, points, instance } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  const { pointId } = await install(release('v2'));
+  const dir = (await points.read('local:alpha', pointId)).manifest.refs.iw4mdb.dir;
+  await fs.rm(path.join(instance().homePath, ...dir.split('/')), { recursive: true });
+  await assert.rejects(rollbackIw4m({ instance: instance(), pointId, store, pointStore: points }), { code: 'IW4M_DB_BACKUP_MISSING' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-2');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v2');
+});
+
+test('a capture failure deletes the fresh database backup', async t => {
+  const { zip, install, instance, app } = await installed(t, { maxBytes: 64 });
+  await fs.writeFile(app('Lib', 'Big.dll'), Buffer.alloc(4096, 7));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), error => ['RESTORE_POINT_TOO_LARGE', 'RESTORE_POINT_FAILED'].includes(error.code));
+  assert.deepEqual(await fs.readdir(path.join(instance().homePath, 'iw4madmin', 'db-backups')), []);
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('less free space than twice the database is IW4M_BACKUP_SPACE before anything changes', async t => {
+  const { zip, install, app, store } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2'), { statfs: async () => ({ bavail: 1, bsize: 4 }) }), { code: 'IW4M_BACKUP_SPACE' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v1');
+});
+
+test('a change that fails half-way is rolled back to the byte-identical app', async t => {
+  const { zip, app, store, points, instance, guard, download } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2', 'Lib/Old.dll': 'old-2' });
+  const failing = (id, action, options) => guard(id, action, { ...options, change: async () => { await options.change(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); } });
+  await assert.rejects(installIw4m({ instance: instance(), release: release('v2'), guard: failing, store, pointStore: points, download }), { code: 'BOOM', rolledBack: true });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  assert.equal(await read(app('Lib', 'Old.dll')), 'old');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v1');
+  // The point that names the backup still exists, so the backup stays.
+  assert.equal((await fs.readdir(path.join(instance().homePath, 'iw4madmin', 'db-backups'))).length, 1);
+});
+
+test('running is IW4M_RUNNING for install and rollback', async t => {
+  const { install, instance, store, points } = await fixture(t);
+  await assert.rejects(install(release('v1'), { running: true }), { code: 'IW4M_RUNNING' });
+  await assert.rejects(rollbackIw4m({ instance: instance(), pointId: 'x', store, pointStore: points, running: true }), { code: 'IW4M_RUNNING' });
+});
+
+test('a download error leaves app untouched', async t => {
+  const { install, app, store } = await installed(t);
+  await assert.rejects(install(release('v9')), { code: 'IW4M_DOWNLOAD_FAILED' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v1');
+  assert.deepEqual((await fs.readdir(path.join(store.get('alpha').homePath, 'iw4madmin'))).filter(name => name.startsWith('.work-')), []);
+});
+
+test('a zip entry ../evil is refused', async t => {
+  const { install, app, instance, zip } = await fixture(t);
+  zip(release('v1').url, { 'Lib/IW4MAdmin.dll': 'dll' });
+  const archive = new AdmZip();
+  archive.addFile('Lib/IW4MAdmin.dll', Buffer.from('dll'));
+  archive.addFile('placeholder', Buffer.from('evil'));
+  const entry = archive.getEntry('placeholder');
+  entry.entryName = '../evil';
+  const download = async ({ directory }) => { const file = path.join(directory, 'x.zip'); await fs.writeFile(file, archive.toBuffer()); return file; };
+  await assert.rejects(install(release('v1'), { download }), /Unsafe path rejected/);
+  assert.equal(await exists(app()), false);
+  assert.equal(await exists(path.join(instance().homePath, 'iw4madmin', 'evil')), false);
+});
+
+test('pointBringsCode counts a differing iw4mInstalledTag in the record as code', () => {
+  const manifest = { parts: ['record'], files: [], data: { record: { serverCore: null, plugins: [], iw4mInstalledTag: 'v1' } } };
+  assert.equal(pointBringsCode(manifest, ['record'], { serverCore: null, plugins: [], iw4mInstalledTag: 'v2' }), true);
+  assert.equal(pointBringsCode(manifest, ['record'], { serverCore: null, plugins: [], iw4mInstalledTag: 'v1' }), false);
+});
