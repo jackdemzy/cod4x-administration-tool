@@ -87,3 +87,34 @@ test('plugins: summary, filter and search', { skip }, async () => {
   assert.match(none, /Kein Plugin passt zu Filter und Suche/);
   assert.match(none, /6 Plugins · 2 aktiv · 3 brauchen Aufmerksamkeit/);
 });
+
+// Codex review of #125: a read-only role gets a note instead of a permission error, and the
+// B3 status of a newly selected instance does not keep the error of the previous one.
+test('B3 page in a browser: read-only note, and a fresh status per instance', { skip }, async t => {
+  const { launchBrowser } = await import('./support/ui-browser.mjs');
+  const browser = await launchBrowser();
+  if (!browser) return t.skip('no Chromium available (set COD4X_TEST_CHROMIUM)');
+  t.after(() => browser.close());
+  const bundle = await build({
+    stdin: { contents: `import React, { useState } from 'react'; import { createRoot } from 'react-dom/client'; import { flushSync } from 'react-dom';
+      import { B3DependencyPanel } from './lib/b3-dependency-panel.jsx'; import { B3Overview } from './lib/b3-workspace.jsx';
+      const reply = (ok, body) => ({ ok, status: ok ? 200 : 500, json: async () => body });
+      window.calls = [];
+      const viewer = async route => { window.calls.push(route); return route === '/api/rbac/me' ? reply(true, { permissions: ['diagnostics.read'] }) : reply(false, { code: 'FORBIDDEN' }); };
+      const status = async route => { window.calls.push(route); if (route.includes('/b3/environment') || route === '/api/rbac/me') return reply(true, { permissions: [] }); return route.includes('/broken/') ? reply(false, { code: 'B3_STATUS_FAILED' }) : reply(true, { b3: { runtime: { status: 'STOPPED', running: false }, health: { status: 'DOWN' } } }); };
+      function Switcher() { const [id, setId] = useState('broken'); window.pick = setId; return React.createElement(B3Overview, { instance: { id, name: id }, request: status, de: false, onSection: () => {} }); }
+      createRoot(document.getElementById('a')).render(React.createElement(B3DependencyPanel, { request: viewer, de: false, embedded: true }));
+      createRoot(document.getElementById('b')).render(React.createElement(Switcher));`, resolveDir: source, loader: 'jsx' },
+    bundle: true, format: 'iife', write: false, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' },
+  });
+  const page = await browser.newPage();
+  await page.setContent('<div id="a"></div><div id="b"></div>');
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  await page.getByText('Only a role with the configuration permission').waitFor({ timeout: 10000 });
+  assert.equal(await page.locator('#a [role=alert]').count(), 0, 'no permission error for a read-only role');
+  assert.ok(!(await page.evaluate(() => window.calls)).includes('/api/b3/environment'), 'settings not requested');
+  await page.getByText('B3_STATUS_FAILED').waitFor({ timeout: 10000 });
+  await page.evaluate(() => window.pick('public-01'));
+  await page.locator('#b').getByText('STOPPED').waitFor({ timeout: 10000 });
+  assert.equal(await page.getByText('B3_STATUS_FAILED').count(), 0, 'the old error is gone');
+});

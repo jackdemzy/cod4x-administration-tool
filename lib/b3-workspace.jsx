@@ -40,6 +40,8 @@ function B3Status({ instance, request, de }) {
   const [b3, setB3] = useState(null), [error, setError] = useState('');
   useEffect(() => {
     let live = true;
+    // A new instance starts clean: no error or state of the previous one stays on screen.
+    setB3(null); setError('');
     (async () => {
       try {
         const response = await request(`/api/instances/${encodeURIComponent(instance.id)}/b3`);
