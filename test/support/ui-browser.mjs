@@ -75,6 +75,20 @@ export async function startBackend() {
   throw new Error(`backend did not start: ${diagnostics}`);
 }
 
+// Playwright's request context keeps idle sockets to the backend open longer than Node's HTTP
+// keep-alive timeout (5 s). Under CI load a request can be written onto a socket the backend is
+// closing at that moment, which fails with ECONNRESET ("socket hang up") before the backend saw it.
+// Idempotent requests are sent again on a fresh socket; anything else fails as before.
+async function fetchWithReconnect(route, options, method) {
+  const idempotent = ['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase());
+  for (let attempt = 1; ; attempt++) {
+    try { return await route.fetch(options); }
+    catch (error) {
+      if (!idempotent || attempt >= 3 || !/ECONNRESET|socket hang up/i.test(String(error?.message || error))) throw error;
+    }
+  }
+}
+
 // Opens the page signed in as a fresh administrator; onSignInPage(page) runs on the sign-in form first. Collects console errors and CSP reports.
 export async function openApp(browser, { indexHtml, backend, lang = 'en', onSignInPage = null, viewport = { width: 1400, height: 900 } }) {
   const context = await browser.newContext({ viewport });
@@ -86,7 +100,7 @@ export async function openApp(browser, { indexHtml, backend, lang = 'en', onSign
     // translates both ways so the backend's real origin check runs unchanged.
     const headers = { ...request.headers(), 'x-cod4x-desktop': backend.token };
     if (headers.origin === 'file://') headers.origin = 'null';
-    const response = await route.fetch({ url: target, headers });
+    const response = await fetchWithReconnect(route, { url: target, headers }, request.method());
     const responseHeaders = response.headers();
     if (responseHeaders['access-control-allow-origin'] === 'null') responseHeaders['access-control-allow-origin'] = 'file://';
     await route.fulfill({ response, headers: responseHeaders });
