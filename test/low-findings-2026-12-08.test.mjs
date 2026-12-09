@@ -164,6 +164,26 @@ test('Codex #122: a queued change without a role keeps a role set meanwhile', { 
   assert.equal(listed.remoteAccess, true);
 });
 
+test('Codex #122: a queued TOTP disable is refused once the password changed while it waited', { timeout: 60000 }, async t => {
+  const { call } = await backend(t);
+  const { token, secret } = await admin(call);
+  const { totp } = await import('../lib/totp.mjs');
+  const setup = await call('/api/auth/totp/setup', { body: {}, token });
+  assert.equal((await call('/api/auth/totp/confirm', { body: { code: totp(setup.json.secret, Date.now() - 30e3) }, token })).status, 200);
+  assert.equal((await call('/api/users', { body: { username: 'filler', password: password(), role: 'viewer' }, token })).status, 201);
+  const fillers = Array.from({ length: 6 }, (_, index) => call('/api/users/filler', { method: 'PATCH', body: { remoteActions: index % 2 === 0 }, token }));
+  const desktop = { 'X-COD4X-Desktop': DESKTOP_TOKEN };
+  const [changed, disable] = await Promise.all([
+    call('/api/users/owner', { method: 'PATCH', body: { password: password() }, token, headers: desktop }),
+    call('/api/auth/totp/disable', { body: { password: secret }, token, headers: desktop }),
+  ]);
+  await Promise.all(fillers);
+  assert.equal(changed.status, 200, JSON.stringify(changed.json));
+  // The disable waited behind the password change, so the old password no longer authorises it.
+  assert.equal(disable.status, 401, JSON.stringify(disable.json));
+  assert.equal(disable.json.code, 'PASSWORD_INVALID');
+});
+
 test('N-7: a user change that cannot be stored is taken back and reported', { timeout: 60000, skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'needs POSIX permissions as a non-root user' : false }, async t => {
   const { call, root } = await backend(t);
   const { token } = await admin(call);

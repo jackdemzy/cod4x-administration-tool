@@ -1245,7 +1245,8 @@ app.post("/api/auth/totp/disable", requireAuth, async (req, res) => {
     res.setHeader("Retry-After", String(Math.ceil(lock.retryAfterMs / 1000)));
     return res.status(429).json({ ok: false, code: "LOGIN_LOCKED", retryAfterMs: lock.retryAfterMs, error: `Too many failed attempts. Try again in ${Math.ceil(lock.retryAfterMs / 60000)} min.` });
   }
-  if (!verifyAuthPassword(String(req.body?.password || ""), user.passwordHash)) {
+  const verifiedHash = user.passwordHash;
+  if (!verifyAuthPassword(String(req.body?.password || ""), verifiedHash)) {
     loginThrottle.fail(throttleKey);
     await saveThrottles();
     audit("warn", "auth.totp.disable_failed", { username: user.username });
@@ -1256,11 +1257,19 @@ app.post("/api/auth/totp/disable", requireAuth, async (req, res) => {
     await withUserChangeLock(async () => {
       const account = authUsers.get(user.username.toLowerCase()); // the account as it is now (review of #122)
       if (!account) throw Object.assign(new Error("User not found."), { code: "USER_NOT_FOUND" });
+      // The password was checked before the wait (review of #122): a password changed meanwhile no longer
+      // authorises this, and a second factor already gone needs nothing.
+      if (account.passwordHash !== verifiedHash) throw Object.assign(new Error("Invalid password."), { code: "PASSWORD_INVALID" });
+      if (!account.totp) throw Object.assign(new Error("No second factor is set up."), { code: "TOTP_NOT_ENABLED" });
       const snapshot = snapshotAuthUsers(account.username);
       account.totp = null; account.recovery = []; account.updatedAt = new Date().toISOString();
       await saveAuthUsersOrRestore(snapshot);
     });
-  } catch (error) { return usersSaveFailure(res, error); }
+  } catch (error) {
+    if (error.code === "PASSWORD_INVALID") return res.status(401).json({ ok: false, code: "PASSWORD_INVALID", error: error.message });
+    if (error.code === "TOTP_NOT_ENABLED") return res.status(409).json({ ok: false, code: "TOTP_NOT_ENABLED", error: error.message });
+    return usersSaveFailure(res, error);
+  }
   const revoked = remoteSessions.revokeUser(user.username);
   audit("warn", "auth.totp.disabled", { username: user.username, remoteSessionsRevoked: revoked });
   res.json({ ok: true, remoteSessionsRevoked: revoked });
