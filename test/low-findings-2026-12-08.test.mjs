@@ -146,6 +146,44 @@ test('N-7: a refused user change leaves role and sessions as they were', { timeo
   assert.equal((await call('/api/users', { token: helper })).status, 403, 'the session keeps its old role');
 });
 
+test('Codex #122: a queued change without a role keeps a role set meanwhile', { timeout: 60000 }, async t => {
+  const { call } = await backend(t);
+  const { token } = await admin(call);
+  assert.equal((await call('/api/users', { body: { username: 'helper2', password: password(), role: 'viewer' }, token })).status, 201);
+  assert.equal((await call('/api/users', { body: { username: 'filler', password: password(), role: 'viewer' }, token })).status, 201);
+  // Changes of another account hold the lock while the two changes of helper2 arrive and wait for it.
+  const fillers = Array.from({ length: 6 }, (_, index) => call('/api/users/filler', { method: 'PATCH', body: { remoteActions: index % 2 === 0 }, token }));
+  const results = await Promise.all([
+    ...fillers,
+    call('/api/users/helper2', { method: 'PATCH', body: { role: 'operator' }, token }),
+    call('/api/users/helper2', { method: 'PATCH', body: { remoteAccess: true }, token }),
+  ]);
+  assert.ok(results.every(result => result.status === 200), JSON.stringify(results.map(result => result.status)));
+  const listed = (await call('/api/users', { token })).json.users.find(user => user.username === 'helper2');
+  assert.equal(listed.role, 'operator', 'the role change is kept');
+  assert.equal(listed.remoteAccess, true);
+});
+
+test('Codex #122: a queued TOTP disable is refused once the password changed while it waited', { timeout: 60000 }, async t => {
+  const { call } = await backend(t);
+  const { token, secret } = await admin(call);
+  const { totp } = await import('../lib/totp.mjs');
+  const setup = await call('/api/auth/totp/setup', { body: {}, token });
+  assert.equal((await call('/api/auth/totp/confirm', { body: { code: totp(setup.json.secret, Date.now() - 30e3) }, token })).status, 200);
+  assert.equal((await call('/api/users', { body: { username: 'filler', password: password(), role: 'viewer' }, token })).status, 201);
+  const fillers = Array.from({ length: 6 }, (_, index) => call('/api/users/filler', { method: 'PATCH', body: { remoteActions: index % 2 === 0 }, token }));
+  const desktop = { 'X-COD4X-Desktop': DESKTOP_TOKEN };
+  const [changed, disable] = await Promise.all([
+    call('/api/users/owner', { method: 'PATCH', body: { password: password() }, token, headers: desktop }),
+    call('/api/auth/totp/disable', { body: { password: secret }, token, headers: desktop }),
+  ]);
+  await Promise.all(fillers);
+  assert.equal(changed.status, 200, JSON.stringify(changed.json));
+  // The disable waited behind the password change, so the old password no longer authorises it.
+  assert.equal(disable.status, 401, JSON.stringify(disable.json));
+  assert.equal(disable.json.code, 'PASSWORD_INVALID');
+});
+
 test('N-7: a user change that cannot be stored is taken back and reported', { timeout: 60000, skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'needs POSIX permissions as a non-root user' : false }, async t => {
   const { call, root } = await backend(t);
   const { token } = await admin(call);
@@ -246,6 +284,14 @@ test('Codex #120: repeated common words, a lower in-memory audit cap by an opera
   assert.equal(failed.json.code, 'USERS_SAVE_FAILED');
   assert.equal(await fs.readFile(usersFile, 'utf8'), usersBefore, 'users.json is back to the stored state');
   assert.equal((await call('/api/users', { token })).json.users.find(user => user.username === 'owner').remoteAccess, false);
+  // Codex #121: two overlapping changes of the first administrator that both fail leave nothing behind
+  // (a rollback used to land on the other request's unstored snapshot and keep its new password hash).
+  const [first, second] = await Promise.all([
+    call('/api/users/owner', { method: 'PATCH', body: { password: password() }, token }),
+    call('/api/users/owner', { method: 'PATCH', body: { remoteAccess: true }, token }),
+  ]);
+  assert.deepEqual([first.status, second.status], [500, 500], JSON.stringify([first.json, second.json]));
+  assert.equal(await fs.readFile(usersFile, 'utf8'), usersBefore, 'users.json still holds the stored accounts');
 });
 
 test('Codex #120: BaseGame refuses UNC and device paths on Windows before opening them', { skip: process.platform !== 'win32' ? 'Windows only' : false }, async () => {
