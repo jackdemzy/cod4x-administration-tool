@@ -27,6 +27,8 @@ Gate: **On a local CoD4x 21.2 instance, CONTROL installs IW4MAdmin 2026.11.23.2,
 
 ## Source facts (checked on 2026-12-09, not assumed)
 
+**Spike part 1 changed one assumption (2026-12-09):** the pinned 2026.11.23.2 cannot create a fresh database (upstream #421). Rafiki chose the upstream workaround: on a fresh install CONTROL creates the database once with the pinned bootstrap release 2026.2.4.1, then installs 2026.11.23.2; the step disappears with the next fixed release. Details and the other spike answers: `docs/IW4MADMIN-SPIKE.md`; constants: the plan's Global Constraints.
+
 | Fact | Evidence |
 |---|---|
 | Latest stable release `2026.11.23.2` (2026-11-23), asset `IW4MAdmin-2026.11.23.2.zip`, 36 056 382 bytes, SHA-256 `145d1b37ff17ab79303cb2abb61486d943620d3cef0a23988a0600ab7657b2bc` | GitHub release page (asset digest) **and** own download + `sha256sum` |

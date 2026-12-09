@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Spike",
+    "port": 28960,
+    "map": "Crash",
+    "gameType": "Team Deathmatch",
+    "clientCount": 0,
+    "maxClients": 18,
+    "privateClientSlots": 0,
+    "chatHistory": [],
+    "players": [],
+    "reports": null,
+    "clientHistory": {
+      "serverId": 0,
+      "clientCounts": []
+    },
+    "id": "127.0.0.1:28960",
+    "online": true,
+    "connectProtocolUrl": "cod4://203.0.113.10:28960",
+    "ipAddress": "127.0.0.1",
+    "externalIPAddress": "203.0.113.10",
+    "isPasswordProtected": false,
+    "resolvedExternalIPAddress": null,
+    "endpoint": "127.0.0.1:28960",
+    "game": 1,
+    "rconRoundTripMs": null,
+    "gameLogPipelineMs": null
+  }
+]
