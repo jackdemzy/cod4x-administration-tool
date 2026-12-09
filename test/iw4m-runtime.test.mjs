@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { appendFileSync } from 'node:fs';
+import { Iw4mRuntime, redactIw4mOutput, iw4mLaunchArguments } from '../lib/iw4m-runtime.mjs';
+import { iw4mPaths } from '../lib/iw4m-config.mjs';
+import { IW4M_CONSTANTS } from '../lib/iw4m-release.mjs';
+import { createFakeB3Processes } from './support/fake-b3-process.mjs';
+
+// Lifecycle against a process-table double and a scripted health probe. The real .NET run is the spike
+// (docs/IW4MADMIN-SPIKE.md) and the native check of PR D.
+async function fixture(t, { platform = 'linux', healthAfter = 3, ...options } = {}) {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-runtime-'));
+  t.after(() => fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const fake = createFakeB3Processes();
+  const paths = iw4mPaths({ homePath: home });
+  await fs.mkdir(paths.app, { recursive: true });
+  const events = [];
+  const probe = { calls: 0, healthAfter };
+  const health = async () => { probe.calls += 1; return probe.healthAfter !== null && probe.calls >= probe.healthAfter; };
+  // Windows identity is the command line (CIM); the double derives it from argv.
+  const inspect = async pid => { const identity = await fake.inspect(pid); return platform === 'linux' || !identity.alive ? identity : { ...identity, commandLine: identity.argv.join(' ') }; };
+  const execCalls = [];
+  const execFileAsync = async (file, args) => { execCalls.push([file, ...args]); fake.kill(Number(args[1]), 'SIGKILL'); return { stdout: '' }; };
+  const make = () => new Iw4mRuntime({ instanceId: 'iw4m-test', platform, stateFile: paths.state, paths, spawn: fake.spawn, inspect, kill: fake.kill,
+    execFileAsync, health, getuid: () => 1000, env: { PATH: '/usr/bin', HOME: home, SECRET: 'poisoned' }, onEvent: event => events.push(event), startTimeoutMs: 300, stopTimeoutMs: 200, pollMs: 5, ...options });
+  const runtime = make(); await runtime.load();
+  return { home, fake, paths, events, probe, make, runtime, execCalls, launch: { dotnetPath: '/usr/lib/dotnet/dotnet' } };
+}
+
+test('start spawns dotnet Lib/IW4MAdmin.dll --no-confirm in app, without shell or foreign env, and waits for health', async t => {
+  const { runtime, fake, launch, paths, probe, events } = await fixture(t);
+  const state = await runtime.start(launch);
+  assert.equal(state.status, 'RUNNING');
+  assert.equal(probe.calls, 3);
+  const [call] = fake.spawned;
+  assert.deepEqual(call.args, ['Lib/IW4MAdmin.dll', IW4M_CONSTANTS.noConfirmFlag]);
+  assert.deepEqual(iw4mLaunchArguments(), call.args);
+  assert.deepEqual([call.file, call.options.cwd, call.options.shell, call.options.detached, call.options.stdio[0]], [launch.dotnetPath, paths.app, false, true, 'ignore']);
+  assert.equal(call.options.env.DOTNET_CLI_TELEMETRY_OPTOUT, '1');
+  assert.equal(Object.values(call.options.env).includes('poisoned'), false);
+  assert.equal('SECRET' in call.options.env, false);
+  assert.ok(events.some(event => event.event === 'iw4m.started'));
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_RUNNING' });
+  assert.equal((await runtime.stop()).status, 'STOPPED');
+});
+
+test('health never true is IW4M_START_TIMEOUT and the child is killed', async t => {
+  const { runtime, fake, launch } = await fixture(t, { healthAfter: null });
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_START_TIMEOUT' });
+  assert.equal((await fake.inspect(fake.spawned[0].pid)).alive, false);
+  assert.equal(runtime.state.status, 'FAILED');
+  assert.equal(runtime.running, false);
+});
+
+test('an early exit is IW4M_START_FAILED', async t => {
+  const { runtime, fake, launch } = await fixture(t, { healthAfter: null });
+  fake.behaviour.exitDuringStartup = 1;
+  await assert.rejects(runtime.start(launch), error => error.code === 'IW4M_START_FAILED' && error.exitCode === 1);
+  assert.equal(runtime.state.lastError, 'IW4M_START_FAILED');
+});
+
+test('an early exit after the RCON retry message is IW4M_SERVER_UNREACHABLE without output in the error', async t => {
+  const { runtime, fake, launch, paths } = await fixture(t, { healthAfter: null });
+  // The child writes to its stdout file (Linux) right before it exits.
+  const original = fake.spawn;
+  runtime.spawn = (file, args, options) => {
+    appendFileSync(paths.stdout, 'IW4MAdmin.Application.Misc.NetworkException: NetworkException: Reached maximum retry attempts to send RCon data to server\n');
+    return original(file, args, options);
+  };
+  fake.behaviour.exitDuringStartup = 1;
+  const start = runtime.start(launch);
+  await assert.rejects(start, error => error.code === 'IW4M_SERVER_UNREACHABLE' && error.message === 'IW4M_SERVER_UNREACHABLE' && !JSON.stringify(error).includes('RCon data'));
+  assert.equal(runtime.state.lastError, 'IW4M_SERVER_UNREACHABLE');
+});
+
+test('an identity mismatch after health is IW4M_IDENTITY_MISMATCH', async t => {
+  const { runtime, fake, launch, probe } = await fixture(t, { healthAfter: null });
+  const start = runtime.start(launch);
+  while (!fake.spawned.length) await new Promise(resolve => setTimeout(resolve, 2));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  fake.reuse(fake.spawned[0].pid);
+  probe.healthAfter = 0;
+  await assert.rejects(start, { code: 'IW4M_IDENTITY_MISMATCH' });
+});
+
+test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
+  const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
+  assert.equal(fake.spawned.length, 0);
+});
+
+test('reconcile after a backend restart keeps a matching process and marks a foreign PID LOST', async t => {
+  const { runtime, make, fake, launch } = await fixture(t);
+  const state = await runtime.start(launch);
+  runtime.release();
+  const second = make(); await second.load();
+  assert.equal(second.state.status, 'RUNNING');
+  assert.equal(second.running, true);
+  fake.reuse(state.pid);
+  const third = make(); await third.load();
+  assert.equal(third.state.status, 'LOST');
+  assert.equal(third.state.lastError, 'IW4M_PROCESS_LOST');
+});
+
+test('Windows stop kills the tree with taskkill /T /F at once', async t => {
+  const { runtime, launch, execCalls } = await fixture(t, { platform: 'win32' });
+  const state = await runtime.start(launch);
+  assert.equal((await runtime.stop()).status, 'STOPPED');
+  assert.deepEqual(execCalls, [['taskkill.exe', '/PID', String(state.pid), '/T', '/F']]);
+});
+
+test('Linux stop is SIGTERM first, SIGKILL after the timeout, never for a reused PID', async t => {
+  const { runtime, fake, launch } = await fixture(t);
+  fake.behaviour.ignoreTerm = true;
+  let state = await runtime.start(launch);
+  const kills = [];
+  const original = runtime.kill; runtime.kill = (pid, signal) => { kills.push(signal); return original(pid, signal); };
+  assert.equal((await runtime.stop()).status, 'STOPPED');
+  assert.deepEqual(kills, ['SIGTERM', 'SIGKILL']);
+  fake.behaviour.ignoreTerm = false;
+  state = await runtime.start(launch);
+  fake.reuse(state.pid);
+  kills.length = 0;
+  await assert.rejects(runtime.stop(), { code: 'IW4M_IDENTITY_MISMATCH' });
+  assert.deepEqual(kills, []);
+});
+
+test('redactIw4mOutput hides rcon_password, JSON and key=value secrets and bare secret literals', () => {
+  const text = [
+    'rcon_password abc',
+    '{ "Password": "s3cret", "Port": 28960 }',
+    'SslCertificatePassword=pfxpw',
+    'ConnectionString: Data Source=x;Password=y',
+    'sending to server with key Zq9!',
+    'password: hunter2'
+  ].join('\n');
+  const result = redactIw4mOutput(text, { secrets: ['Zq9!', 'xy'] });
+  for (const secret of ['abc', 's3cret', 'pfxpw', 'Data Source=x', 'Password=y', 'Zq9!', 'hunter2']) assert.equal(result.includes(secret), false, secret);
+  assert.match(result, /"Port": 28960/);
+  assert.match(result, /"Password": "\[redacted\]"/);
+  assert.equal(redactIw4mOutput('a xy b', { secrets: ['xy'] }), 'a [redacted] b');
+});
+
+test('persisted state and the logs view are redacted, including the instance RCON password', async t => {
+  const { runtime, launch, paths } = await fixture(t, { platform: 'win32' });
+  await runtime.start({ ...launch, secrets: ['RconPw42'] });
+  const child = runtime;
+  await fs.mkdir(paths.logDir, { recursive: true });
+  await fs.writeFile(path.join(paths.logDir, 'IW4MAdmin-2026-12-09.log'), 'Connecting with RconPw42\n"Password": "s3cret"\nConnectionString=Data Source=db;Password=pw\n');
+  await runtime.stop();
+  const stored = await fs.readFile(paths.state, 'utf8');
+  assert.equal(stored.includes('should-not-leak'), false);
+  const logs = await child.logs();
+  assert.equal(logs.logFile, 'IW4MAdmin-2026-12-09.log');
+  for (const secret of ['RconPw42', 's3cret', 'Data Source=db', 'pw\n']) assert.equal(logs.iw4mLog.includes(secret), false, secret);
+  assert.equal(logs.output.includes('should-not-leak'), false);
+});
