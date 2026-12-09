@@ -31,9 +31,9 @@ test('ssh is accepted only for ssh_ subjects, and only ssh is accepted for them'
   await set(SUBJECT, 'ssh', secret(key()));
   assert.equal((await service.instanceStatus(SUBJECT)).ssh.configured, true);
   await rejects(set('server-a', 'ssh', secret(key())), 'CREDENTIAL_INVALID');
-  for (const kind of ['rcon', 'master', 'join', 'b3db', 'b3auth']) await rejects(set(SUBJECT, kind, 'Some-Value-123!'), 'CREDENTIAL_INVALID');
+  for (const kind of ['rcon', 'master', 'join', 'b3db', 'b3auth', 'iw4m']) await rejects(set(SUBJECT, kind, 'Some-Value-123!'), 'CREDENTIAL_INVALID');
   // a normal instance keeps exactly its old status shape
-  assert.deepEqual(Object.keys(await service.instanceStatus('server-a')).sort(), ['b3auth', 'b3db', 'digest', 'initialized', 'join', 'locked', 'master', 'rcon', 'sha256']);
+  assert.deepEqual(Object.keys(await service.instanceStatus('server-a')).sort(), ['b3auth', 'b3db', 'digest', 'initialized', 'iw4m', 'join', 'locked', 'master', 'rcon', 'sha256']);
   assert.deepEqual(Object.keys(await service.instanceStatus(SUBJECT)).sort(), ['digest', 'initialized', 'locked', 'sha256', 'ssh']);
 });
 

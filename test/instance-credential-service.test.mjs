@@ -257,3 +257,38 @@ test('the onLock hook runs on every lock', async () => {
     assert.throws(() => new InstanceCredentialService({ dataRoot: root, resolveInstance: () => {}, onLock: 'x' }), { code: 'CREDENTIAL_INVALID' });
   } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
+
+test('Block 25: the iw4m account is set, reported without its password, handed to the runtime and removed', () => fixture(async service => {
+  await service.initialize(passphrase); await service.unlock(passphrase);
+  let status = await service.instanceStatus('server-a');
+  assert.deepEqual([status.iw4m.set, status.iw4m.clientId, status.iw4m.state], [false, null, 'NOT_CONFIGURED']);
+  assert.deepEqual(await service.setIw4mAccount('server-a', { account: { clientId: 5, password: 'Iw4m-Owner-pass!' }, expectedSha256: (await service.status()).sha256 }), { set: true, clientId: 5 });
+  status = await service.instanceStatus('server-a');
+  assert.deepEqual([status.iw4m.set, status.iw4m.clientId, status.iw4m.configured], [true, 5, true]);
+  assert.ok(!JSON.stringify(status).includes('Iw4m-Owner-pass!'));
+  let supplied;
+  await service.withRuntimeCredentials('server-a', async credentials => { supplied = credentials.iw4m; assert.deepEqual(JSON.parse(credentials.iw4m.toString()), { clientId: 5, password: 'Iw4m-Owner-pass!' }); });
+  assert.ok(supplied.every(value => value === 0), 'the account buffer is wiped after the scope');
+  await service.withRuntimeCredentials('server-b', async credentials => assert.equal(credentials.iw4m, null));
+  assert.deepEqual(await service.setIw4mAccount('server-a', { account: null, expectedSha256: (await service.status()).sha256 }), { set: false, clientId: null });
+  assert.equal((await service.instanceStatus('server-a')).iw4m.set, false);
+  service.lock();
+  assert.equal((await service.instanceStatus('server-a')).iw4m.set, null);
+}));
+
+test('Block 25: invalid iw4m accounts, the generic path and a locked vault are refused', () => fixture(async service => {
+  await service.initialize(passphrase); await service.unlock(passphrase);
+  const expectedSha256 = (await service.status()).sha256;
+  for (const account of [{ clientId: 0, password: 'goodpass1' }, { clientId: -1, password: 'goodpass1' }, { clientId: 1.5, password: 'goodpass1' }, { clientId: '5', password: 'goodpass1' },
+    { clientId: 5, password: 'short' }, { clientId: 5, password: 'has space1' }, { clientId: 5, password: 'x'.repeat(129) }, { clientId: 5, password: 'goodpass1', extra: 1 }, { clientId: 5 }, []]) {
+    await assert.rejects(service.setIw4mAccount('server-a', { account, expectedSha256 }), error => {
+      assert.equal(error.code, 'CREDENTIAL_INVALID');
+      assert.ok(!error.message.includes('goodpass1'));
+      return true;
+    }, JSON.stringify(account));
+  }
+  await assert.rejects(service.setIw4mAccount('server-a', { account: { clientId: 5, password: 'goodpass1' } }), { code: 'CREDENTIAL_INVALID' });
+  await assert.rejects(service.set('server-a', 'iw4m', { value: '{"clientId":5,"password":"goodpass1"}', expectedSha256 }), { code: 'CREDENTIAL_INVALID' });
+  service.lock();
+  await assert.rejects(service.setIw4mAccount('server-a', { account: { clientId: 5, password: 'goodpass1' }, expectedSha256 }), { code: 'VAULT_LOCKED' });
+}));
