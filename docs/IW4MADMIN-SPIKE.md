@@ -20,7 +20,7 @@ Fatal error during initialization
 - Upstream workaround (maintainer in #421): initialise with `2026.2.4.1-prerelease`, then update. Reproduced here:
   - `IW4MAdmin-2026.2.4.1.zip` (34671067 bytes, SHA-256 `5c00c45297e3ee80cbc3d042561253a4673319ff3c5e641ab89aae6a1977fe1e`, also `net10.0`): `Migrations are complete!`, 70 migrations, newest `20260203030722_AddTwoFactorBackupCodes`.
   - That database copied into a 2026.11.23.2 install: `Migrations are complete!`, then `Now monitoring Spike`.
-- Consequence: the plan's "fresh install extracts into `app/` and runs" does not hold for the pinned release. Decision for Rafiki before Task 5 (see the thread).
+- Consequence: the plan's "fresh install extracts into `app/` and runs" does not hold for the pinned release. **Decision (Rafiki, 2026-12-09): use the 2026.2.4.1 bootstrap on fresh installs** (plan, Global Constraints "Database bootstrap"; Task 5).
 
 ## Answers from Part 1
 
@@ -53,7 +53,7 @@ More facts from Part 1:
 
 ## Part 2 checklist (native, with Rafiki)
 
-1. Windows: pinned zip, SHA-256 check, a 2026.2.4.1 database bootstrap (or whatever Rafiki decides), settings from the fixture with the instance's port, RCON password and `games_mp.log`; `dotnet Lib\IW4MAdmin.dll --no-confirm`.
+1. Windows: pinned zip, SHA-256 check, the 2026.2.4.1 database bootstrap (Rafiki's decision), settings from the fixture with the instance's port, RCON password and `games_mp.log`; `dotnet Lib\IW4MAdmin.dll --no-confirm`.
 2. Real `status` with two bots: names, GUIDs, IPs parsed? (`/api/server` → `players`).
 3. In game `!owner`, `!setpassword <pw>`; `login.json` (0600) + `curl -c jar -X POST …/api/client/<id>/login -d @login.json`; then with `-b jar`: `/api/server`, `/api/client/search`, `/api/admin/bans`, `/api/penalty`; ban one bot, unban only that bot with `{"reason":"spike test"}`; save `/openapi/v1.json`.
 4. RSS after 5 minutes on Windows; the same start in WSL `COD4X-Test`.
