@@ -77,6 +77,22 @@ test('evaluateIw4mDependencies: game log, port and B3', () => {
   assert.equal(codeOf(evaluateIw4mDependencies({ ...base, runtimes, b3Enabled: true }), 'b3'), 'IW4M_B3_CONFLICT');
 });
 
+test('evaluateIw4mDependencies fails closed when a probe is missing', () => {
+  const runtimes = parseDotnetRuntimes(LINUX);
+  for (const missing of ['portFree', 'b3Enabled', 'gameLogSync', 'gameLog', 'port']) {
+    const input = { ...base, runtimes };
+    delete input[missing];
+    assert.equal(evaluateIw4mDependencies(input).ready, false, `${missing} omitted`);
+    assert.equal(evaluateIw4mDependencies({ ...input, [missing]: undefined }).ready, false, `${missing} undefined`);
+  }
+  assert.equal(codeOf(evaluateIw4mDependencies({ ...base, runtimes, portFree: undefined }), 'port'), 'IW4M_PORT_IN_USE');
+  assert.equal(codeOf(evaluateIw4mDependencies({ ...base, runtimes, b3Enabled: undefined }), 'b3'), 'IW4M_B3_CONFLICT');
+  assert.equal(codeOf(evaluateIw4mDependencies({ ...base, runtimes, gameLogSync: undefined }), 'game-log'), 'IW4M_GAME_LOG_NOT_CONFIGURED');
+  assert.equal(codeOf(evaluateIw4mDependencies({ ...base, runtimes, gameLogSync: '4' }), 'game-log'), 'IW4M_GAME_LOG_NOT_CONFIGURED');
+  for (const sync of ['1', '2', '3', 2]) assert.equal(codeOf(evaluateIw4mDependencies({ ...base, runtimes, gameLogSync: sync }), 'game-log'), undefined, `g_logsync ${sync}`);
+  assert.equal(evaluateIw4mDependencies().ready, false);
+});
+
 test('release pin and bootstrap release', () => {
   assert.equal(IW4M_DEFAULT_RELEASE.sha256, '145d1b37ff17ab79303cb2abb61486d943620d3cef0a23988a0600ab7657b2bc');
   assert.equal(IW4M_DEFAULT_RELEASE.bytes, 36056382);
