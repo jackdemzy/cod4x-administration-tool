@@ -14,7 +14,7 @@ import { createLinuxRuntimeAdapter, assertLinuxInstanceOwnership } from '../lib/
 const exec = promisify(execFile);
 const linuxOnly = { skip: process.platform !== 'linux' || process.getuid?.() === 0 };
 
-async function fixture(port, inspectHook) {
+async function fixture(port, inspectHook, { lostKills = 0 } = {}) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-start-abort-'));
   const executable = path.join(directory, 'cod4x18_dedrun');
   const homePath = path.join(directory, 'instance');
@@ -23,7 +23,9 @@ async function fixture(port, inspectHook) {
   await exec('gcc', [path.join(directory, 'fixture.c'), '-o', executable]);
   const real = createLinuxRuntimeAdapter();
   const adapter = { ...real, inspectProcess: async pid => (await inspectHook(pid)) ?? real.inspectProcess(pid) };
-  const dependencies = { path, fs, crypto, process, spawn, execFileAsync: exec, linuxRuntimeAdapter: adapter, assertLinuxInstanceOwnership,
+  // lostKills: the first kills of a child do nothing (a kill that fails or is not delivered in time).
+  const spawnChild = (...args) => { const child = spawn(...args); const kill = child.kill.bind(child); let lost = lostKills; child.kill = signal => (lost-- > 0 ? false : kill(signal)); return child; };
+  const dependencies = { path, fs, crypto, process, spawn: spawnChild, execFileAsync: exec, linuxRuntimeAdapter: adapter, assertLinuxInstanceOwnership,
     dataPath: (...parts) => path.join(directory, ...parts),
     SERVER_CORE_DEFINITIONS: { linux: { executable: 'cod4x18_dedrun' }, windows: { executable: 'cod4x18_dedrun.exe' } },
     serverCoreDefinition: platform => ({ executable: platform === 'linux' ? 'cod4x18_dedrun' : 'cod4x18_dedrun.exe' }),
@@ -89,6 +91,28 @@ test('a failed ownership check after spawn ends the own child and leaves FAILED,
     await f.runtime.startRuntime(f.launch);
     assert.equal(f.runtime.state.status, 'RUNNING');
     await f.runtime.stopRuntime();
+    assert.equal(await f.alive(), '');
+  } finally { await f.cleanup(); }
+});
+
+// Codex review of #119: when the child does not end after the aborted start, its PID stays in the state (no new
+// start, never inactive after a restart) and a stop ends it through the handle.
+test('a child that survives the abort keeps blocking starts until a stop ends it through its handle', linuxOnly, async () => {
+  let broken = true;
+  const f = await fixture(49244, () => broken ? { alive: null, error: 'persistent /proc read failure', errorCode: 'EIO' } : null, { lostKills: 1 });
+  try {
+    await assert.rejects(f.runtime.startRuntime(f.launch), { code: 'RUNTIME_PROCESS_INSPECTION_FAILED' });
+    assert.equal(f.runtime.state.status, 'FAILED');
+    assert.ok(f.runtime.state.pid > 0, 'the live child keeps its PID in the state');
+    assert.match(f.runtime.state.lastError, /did not end/);
+    assert.ok(JSON.parse(await fs.readFile(f.stateFile, 'utf8')).pid > 0, 'also on disk');
+    assert.notEqual(await f.alive(), '');
+    await assert.rejects(f.runtime.startRuntime(f.launch), { code: 'RUNTIME_PROCESS_INSPECTION_FAILED' }, 'refused while the process cannot be inspected');
+    broken = false;
+    await assert.rejects(f.runtime.startRuntime(f.launch), /already running or requires recovery|identity/i, 'and refused once it can');
+    await f.runtime.stopRuntime();
+    assert.equal(f.runtime.state.status, 'STOPPED');
+    assert.equal(f.runtime.state.pid, null);
     assert.equal(await f.alive(), '');
   } finally { await f.cleanup(); }
 });
