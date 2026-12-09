@@ -31,6 +31,10 @@ test('B3 page: instance selector, all sub-items and the setup path', { skip }, a
   assert.match(en, /How to set up B3/);
   assert.match(en, /B3 process · Public 01/);
   assert.match(en, /Remote Linux/);
+  // "Open B3" on an instance card preselects that instance.
+  const clan = render('B3Workspace', { de: false, request, initialInstances: [instance, { id: 'clan', name: 'Clan', port: 28961 }], initialInstanceId: 'clan' });
+  assert.match(clan, /<option value="clan" selected="">/);
+  assert.match(clan, /B3 process · Clan/);
   const de = render('B3Workspace', { de: true, request, initialInstances: [instance] });
   assert.match(de, /So richtest du B3 ein/);
   assert.match(de, /CoD4x-Verbindung/);

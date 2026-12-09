@@ -75,8 +75,8 @@ export function B3Overview({ instance, request, de, onSection }) {
   </>;
 }
 
-export function B3Workspace({ request, de, onOpenTab = () => {}, initialInstances = null, initialSection = 'overview' }) {
-  const [instances, setInstances] = useState(initialInstances), [selected, setSelected] = useState(initialInstances?.[0]?.id || '');
+export function B3Workspace({ request, de, onOpenTab = () => {}, initialInstances = null, initialSection = 'overview', initialInstanceId = '' }) {
+  const [instances, setInstances] = useState(initialInstances), [selected, setSelected] = useState(initialInstanceId || initialInstances?.[0]?.id || '');
   const [section, setSection] = useState(initialSection), [error, setError] = useState('');
   const generation = useRef(0);
   async function load() {
