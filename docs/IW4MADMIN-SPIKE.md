@@ -3,7 +3,7 @@
 Release under test: IW4MAdmin `2026.11.23.2` (pinned). This report has two parts:
 
 - **Part 1, cloud run (2026-12-09, done):** Linux x64 container, no CoD4x server, a small UDP stand-in that answers RCON (Appendix A). Answers what does not need a real game.
-- **Part 2, native run (pending):** Rafiki's PC and WSL `COD4X-Test` with a real CoD4x 21.2 instance: parser against real `status`, in-game `!owner`/`!setpassword`, API login, ban/unban, Windows start, RSS after 5 minutes.
+- **Part 2, native run (2026-12-09, done):** Rafiki's PC (Windows 11 Pro) and WSL `COD4X-Test` (Ubuntu 24.04.5) against a real CoD4x server with two Bot Warfare bots: parser, in-game `!owner`/`!setpassword`, API login, ban/unban, RSS, stop, WSL start. All steps passed with 2026.11.23.2.
 
 ## Blocking finding: a fresh install of 2026.11.23.2 cannot create its database
 
@@ -40,23 +40,45 @@ More facts from Part 1:
 - **Outbound calls:** IW4MAdmin printed `IW4MAdmin is up to date` (update check) and `/api/server` showed the host's public IP as `externalIPAddress` (redacted in the fixture). Both happen with the default `MasterUrl`, which CONTROL leaves alone (Rafiki's choice).
 - **In-game announcement:** after connecting it sends `say ^5IW4MADMIN ^7is now ^2ONLINE`.
 
-## Constants (Part 1 values; Part 2 confirms or replaces them)
+## Part 2: native run (Windows and WSL)
+
+Setup: scratch folders `C:\IW4M-Spike` and `/root/iw4m-spike`. Test server `cod4x18_dedrun.exe +set dedicated 1 +set net_port 28960 +set fs_basepath "<game folder>" +set fs_homepath "C:\COD4X-Test\core" +set fs_game "mods/mp_bots" +exec iw4m-spike.cfg +map_rotate`, cfg with `g_log games_mp.log`, `g_logsync 2`, a random RCON password, `bots_main_firstIsHost 0`, `bots_manage_fill 2`, `bots_manage_fill_mode 1`. Bots: [Bot Warfare](https://github.com/ineedbots/iw3_bot_warfare) v2.2.0 (`iw3bw220.zip`, SHA-256 `7b4a65add11b63dd53cad57a51f32efeb48141e314506543909e813f290796ba`). Server version reported by `version`: `CoD4 X - win_mingw-x86-custom build 1154 May  1 2022`.
+
+Results:
+
+| Topic | Result |
+|---|---|
+| .NET on Windows | Before: only up to 9.0.23. The official `aspnetcore-runtime-10.0.16-win-x64.exe` installs `Microsoft.AspNetCore.App 10.0.16` **without** `Microsoft.NETCore.App 10`; `dotnet-runtime-10.0.16-win-x64.exe` was needed as well. `evaluateIw4mDependencies` must check both rows and the message must name both packages (or the Hosting Bundle). On Linux `dotnet-install.sh --runtime aspnetcore` brings both. |
+| Downloads | Both pinned zips matched size and SHA-256 on Windows. |
+| Bootstrap | 2026.2.4.1 → `Migrations are complete!` after about 10 s (70 migrations); `PRAGMA wal_checkpoint(TRUNCATE)`; `Database.db` (512000 bytes) copied into the 2026.11.23.2 install → `Migrations are complete!`, `Now monitoring IW4M Spike`. Same on WSL with a fresh copy. 2026.2.4.1 rewrites its own settings (sets `Id`, drops `LatencyEmaAlpha`/`LatencyProbeIntervalMs`), so the bootstrap must use a throw-away copy of the settings. The bootstrap run also connects to the game server and records the clients it sees. |
+| Prompts | Unlike the cloud run, Windows and WSL printed `Enable server-side anti-cheat (IW4 only)? [y/n]: Enable profanity deterring? [y/n]:` even with the complete settings file; with stdin redirected empty both were answered by default and the start went on. CONTROL must spawn with stdin ignored/empty and must not treat these lines as errors. |
+| Game log path | `games_mp.log` lives in `<fs_homepath>/<fs_game>/` (here `C:\COD4X-Test\core\mods\mp_bots\games_mp.log`), not in `main/`, when `fs_game` is set. IW4MAdmin logged `Generated game log path is …` with the same path. |
+| Parser | `CoD4 X - win_mingw-x86 build 1056 Dec 12 2020` worked with the real build 1154: status, join, say, kill and InitGame events were read. Bots show as `playerid 0`, `address bot`; IW4MAdmin gives each bot name its own GUID (`IgnoreBots: false`). Bot Warfare renames bots on every map change, so each change adds new clients. |
+| API without login | `/api/server`, `/api/information/stats`, `/api/client/search` → 200. Players' `networkId` is `0` and `ipAddress` `null` without login (with login: real values). Names are visible. `clientCount` does not count bots. |
+| `!owner` silence | The first five `!owner` got no answer: IW4MAdmin's command back-off (`Application/IW4MServer.cs`, `Utilities.GetExponentialBackoffDelay`) blocks players below `Trusted` for `5 s + 2^(n−1) s` (max 2.1 min) after each command attempt; blocked attempts count too; the player is told only on attempt 1 and every 5th. After 3 minutes without a command one `!owner` worked (`Updating 4 from "User" to "Owner"`), then `!setpassword`. CONTROL's help text: "after joining, type `!owner` once; if nothing happens, wait 3 minutes without any `!` command and try once more". |
+| Login | `POST /api/client/4/login` with `{"password":…}` from a file → 200, empty body, cookie `.AspNetCore.Cookies` (HttpOnly, path `/`). With the cookie `/api/server`, `/api/client/search`, `/api/admin/bans`, `/api/penalty`, `/openapi/v1.json` → 200. Tested with level Owner (6); lower levels not tested; `!setpassword` itself needs at least Moderator. Permission values: Banned −1, User 0, Flagged 1, Trusted 2, Moderator 3, Administrator 4, SeniorAdmin 5, Owner 6, Creator 7, Console 8. |
+| Bans | `!ban both spike test` banned the bot (client 10). **`GET /api/admin/bans` without a filter returned `totalResultCount: 0` while the ban was active** (also with `Count=25`); with `ClientId=10` or `ClientName=both` it appeared. `GET /api/penalty` listed it at once (`penaltyType 5`, `Ban`). CONTROL lists bans from `/api/penalty` and uses `/api/admin/bans?ClientId=` for details. |
+| Unban | `POST /api/penalty/unban/10` with `{"reason":"spike test"}` → 200 `{"message":"Client unbanned successfully"}`; `/api/penalty` then shows an `Unban` entry (`penaltyType 6`) and the ban as expired. Only this test ban was lifted. |
+| OpenAPI | `/openapi/v1.json` after login: 200, 148380 bytes, OpenAPI 3.1.1, `IW4MAdmin \| v1` 1.0.0. Paths are written with capitals (`/api/Server`), lower-case calls work. Path list: fixture `native-openapi-paths-2026.11.23.2.json`. |
+| RSS / stop (Windows) | Working set 439.5 MB after 5 min (2 bots + 1 player), 506.8 MB after 37 min. A hidden process has no Ctrl+C on Windows; `Stop-Process` (hard kill) ended it in 142 ms, port 1624 free. |
+| WSL | No .NET before; installed only to `/root/iw4m-spike/dotnet10`. In NAT mode the Windows server is reachable from WSL at the host address (`172.25.160.1:28960`), not at `127.0.0.1`. Start, API 200, RSS 463 MB after 29 s, SIGTERM exit in 105 ms. CONTROL runs IW4MAdmin in the same environment as its instance, so `127.0.0.1` stays right there. |
+
+Fixtures (redacted: public IP `203.0.113.10`, the admin player's name and GUID replaced, `native-server-authenticated.json` shortened to one chat line and three history points): `native-server-anonymous.json`, `native-server-authenticated.json`, `native-client-search-anonymous.json`, `native-admin-bans-unfiltered.json`, `native-admin-bans-by-client.json`, `native-penalty-ban-active.json`, `native-penalty-after-unban.json`, `native-unban-response.json`, `native-openapi-paths-2026.11.23.2.json`.
+
+Changes left on Rafiki's PC: ASP.NET Core Runtime and .NET Runtime 10.0.16 (system-wide, his choice), Bot Warfare in `C:\COD4X-Test\core` (366 new files, none overwritten), the scratch folders. The spike cfg was deleted; files the spike server created were moved to `C:\IW4M-Spike\removed-from-COD4X-Test`.
+
+## Constants (confirmed by Part 2)
 
 | Constant | Value |
 |---|---|
-| `noConfirmFlag` | `--no-confirm` |
+| `noConfirmFlag` | `--no-confirm`, spawn with stdin empty |
 | `rconParser` | `CoD4 X - win_mingw-x86 build 1056 Dec 12 2020` |
 | `eventParser` | `CoD4 X - win_mingw-x86 build 1056 Dec 12 2020` |
-| `healthPath` | `/api/server` |
-| `mandatoryKeys` | full default document (fixture); owned keys as in the plan |
-| `minimumLevelForApi` | Part 2 |
-
-## Part 2 checklist (native, with Rafiki)
-
-1. Windows: pinned zip, SHA-256 check, the 2026.2.4.1 database bootstrap (Rafiki's decision), settings from the fixture with the instance's port, RCON password and `games_mp.log`; `dotnet Lib\IW4MAdmin.dll --no-confirm`.
-2. Real `status` with two bots: names, GUIDs, IPs parsed? (`/api/server` → `players`).
-3. In game `!owner`, `!setpassword <pw>`; `login.json` (0600) + `curl -c jar -X POST …/api/client/<id>/login -d @login.json`; then with `-b jar`: `/api/server`, `/api/client/search`, `/api/admin/bans`, `/api/penalty`; ban one bot, unban only that bot with `{"reason":"spike test"}`; save `/openapi/v1.json`.
-4. RSS after 5 minutes on Windows; the same start in WSL `COD4X-Test`.
+| `healthPath` | `/api/server` (200 without login, `online: true`) |
+| `mandatoryKeys` | full default document (fixture `settings-after-run.json`); owned keys as in the plan |
+| `minimumLevelForApi` | Owner (6) tested; lower levels untested, so CONTROL requires Owner |
+| `gameLogPath` | `<fs_homepath>/<fs_game or main>/<g_log>` |
+| `banListPath` | `/api/penalty` (`/api/admin/bans` only with a client filter) |
 
 ## Appendix A: RCON stand-in used in Part 1
 

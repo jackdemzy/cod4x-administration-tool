@@ -1,0 +1,29 @@
+[
+  {
+    "offenderName": "both^7",
+    "offenderLevel": -1,
+    "offenderId": 10,
+    "offenderNetworkId": 0,
+    "offenderIPAddress": null,
+    "punisherName": "admin-player",
+    "punisherId": 4,
+    "punisherNetworkId": 0,
+    "punisherIPAddress": null,
+    "punisherLevel": 6,
+    "punisherLevelText": "Owner",
+    "offense": "spike test",
+    "automatedOffense": null,
+    "penaltyType": 5,
+    "penaltyTypeText": "Ban",
+    "timePunished": "2026-12-09T21:43:30.3657234",
+    "timePunishedString": "a minute ago",
+    "timeRemaining": "a minute ago",
+    "expired": false,
+    "expires": null,
+    "sensitive": false,
+    "isEvade": false,
+    "additionalPenaltyInformation": "",
+    "show": true,
+    "id": 1
+  }
+]

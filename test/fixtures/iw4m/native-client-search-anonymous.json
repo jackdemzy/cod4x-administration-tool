@@ -1,0 +1,38 @@
+{
+  "totalResultCount": 2,
+  "retrievedResultCount": 2,
+  "results": [
+    {
+      "clientId": 3,
+      "aliasId": 3,
+      "linkId": 3,
+      "currentClientName": "botb^7",
+      "matchedClientName": "botb^7",
+      "currentClientIp": null,
+      "matchedClientIp": null,
+      "clientCountryCode": null,
+      "clientCountryDisplayName": null,
+      "clientLevel": "User",
+      "clientLevelValue": 0,
+      "lastConnection": "2026-12-09T21:07:31.4531182",
+      "firstConnection": "2026-12-09T21:07:31.4531181",
+      "game": 1
+    },
+    {
+      "clientId": 2,
+      "aliasId": 2,
+      "linkId": 2,
+      "currentClientName": "bota^7",
+      "matchedClientName": "bota^7",
+      "currentClientIp": null,
+      "matchedClientIp": null,
+      "clientCountryCode": null,
+      "clientCountryDisplayName": null,
+      "clientLevel": "User",
+      "clientLevelValue": 0,
+      "lastConnection": "2026-12-09T21:07:31.4411998",
+      "firstConnection": "2026-12-09T21:07:31.4411998",
+      "game": 1
+    }
+  ]
+}

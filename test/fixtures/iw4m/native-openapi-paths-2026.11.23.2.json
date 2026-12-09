@@ -1,0 +1,114 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "IW4MAdmin | v1",
+    "version": "1.0.0"
+  },
+  "bytes": 148380,
+  "paths": {
+    "/api/Admin/audit": [
+      "GET"
+    ],
+    "/api/Admin/bans": [
+      "GET"
+    ],
+    "/api/Admin/alerts": [
+      "GET"
+    ],
+    "/api/Admin/alerts/{id}/dismiss": [
+      "POST"
+    ],
+    "/api/Admin/alerts/dismiss/all": [
+      "POST"
+    ],
+    "/api/Admin/reports": [
+      "GET"
+    ],
+    "/api/Client/search": [
+      "GET"
+    ],
+    "/api/Client/privileged": [
+      "GET"
+    ],
+    "/api/Client/{clientId}": [
+      "GET"
+    ],
+    "/api/Client/{clientId}/profile": [
+      "GET"
+    ],
+    "/api/Client/{clientId}/meta": [
+      "GET"
+    ],
+    "/api/Client/{clientId}/login": [
+      "POST"
+    ],
+    "/api/Client/logout": [
+      "POST"
+    ],
+    "/api/Configuration/files": [
+      "GET"
+    ],
+    "/api/Configuration/files/{fileName}": [
+      "POST"
+    ],
+    "/api/Console/execute": [
+      "POST"
+    ],
+    "/api/Information/about": [
+      "GET"
+    ],
+    "/api/Information/help": [
+      "GET"
+    ],
+    "/api/Information/stats": [
+      "GET"
+    ],
+    "/api/Interaction/{interactionName}": [
+      "GET"
+    ],
+    "/api/Navigation": [
+      "GET"
+    ],
+    "/api/Penalty": [
+      "GET"
+    ],
+    "/api/Penalty/unban/{targetId}": [
+      "POST"
+    ],
+    "/api/Server": [
+      "GET",
+      "POST"
+    ],
+    "/api/Server/{id}": [
+      "GET",
+      "DELETE"
+    ],
+    "/api/Server/{id}/scoreboard": [
+      "GET"
+    ],
+    "/api/Server/{id}/history": [
+      "GET"
+    ],
+    "/api/Server/parsers": [
+      "GET"
+    ],
+    "/api/stats/{clientId}/advanced": [
+      "GET"
+    ],
+    "/api/stats/top": [
+      "GET"
+    ],
+    "/api/stats/{clientId}": [
+      "GET"
+    ],
+    "/api/stats/message/context": [
+      "GET"
+    ],
+    "/api/stats/message/search": [
+      "GET"
+    ],
+    "/api/stats/penalty/{penaltyId}/context": [
+      "GET"
+    ]
+  }
+}
