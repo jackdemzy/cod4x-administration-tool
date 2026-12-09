@@ -128,7 +128,7 @@ Like `B3Runtime`: state file `<home>/logs/iw4m-runtime-state.json`, states `STOP
 
 `installIw4m({ instance, release })`: requires the instance's IW4MAdmin to be stopped; downloads through `downloadPinned`; extracts through `lib/archive-install.mjs` (size limits, safe paths) into `app/`, keeping `Configuration/`, `Database/` and `Log/` of an existing install (IW4MAdmin's own update keeps them too). The installed tag is recorded on the instance.
 
-Restore points (Codex review of #124): IW4MAdmin points belong to the instance, not to the CoD4x runtime. `installArtifacts` gets optional `subject` and `action` parameters (defaults stay `default-runtime`/`core.change`, so the core install is unchanged); IW4MAdmin uses the instance subject `local:<instanceId>` and the new action `iw4m.change`. The new part `iw4mfiles` covers `iw4madmin/app/` without `Log/`, so `Database/` and `Configuration/` come back too when an update migrated the database. Its file cap is 2048 (the 2026.11.23.2 zip has 429 entries; the generic 512 cap would be too tight once plugins and the database are added). Rollback goes through the instance restore points (`restoreInstanceParts`) and their per-subject pruning, never through the runtime restore route. `iw4mfiles` holds binaries, so `pointBringsCode` counts it as code (like `core`/`plugins`) and `iw4mInstalledTag` joins the code record fields: restoring such a point through the generic instance restore route needs `server.code`.
+Restore points (Codex review of #124): IW4MAdmin points belong to the instance, not to the CoD4x runtime. The install runs through the instance restore-point flow (`ServerInstanceManager.guardFor(id, 'iw4m.change', { change })`, which captures with `collectInstanceParts` and rolls back with `restoreInstanceParts`), not through `installArtifacts` (that one captures the runtime's `files` part and stays unchanged for the core). Subject `local:<instanceId>`, new action `iw4m.change`; the change itself stages the zip with `stageArchive` and copies it into `app/`. The new part `iw4mfiles` covers `iw4madmin/app/` without `Log/`, so `Database/` and `Configuration/` come back too when an update migrated the database. Its file cap is 2048 (the 2026.11.23.2 zip has 429 entries; the generic 512 cap would be too tight once plugins and the database are added). Rollback goes through the instance restore points (`restoreInstanceParts`) and their per-subject pruning, never through the runtime restore route. `iw4mfiles` holds binaries, so `pointBringsCode` counts it as code (like `core`/`plugins`) and `iw4mInstalledTag` joins the code record fields: restoring such a point through the generic instance restore route needs `server.code`.
 
 ### `lib/iw4m-api.mjs` (player data client)
 
@@ -179,7 +179,7 @@ Content of the sub-items:
 
 ### Master heartbeat
 
-Always on (Decision). CONTROL leaves `MasterUrl` to IW4MAdmin and writes no override. The overview shows one line: "IW4MAdmin reports this server's name, map and player count to the IW4MAdmin master list (master.iw4.zip)."
+Always on (Decision). CONTROL leaves `MasterUrl` to IW4MAdmin and writes no override. The overview shows one line with the effective destination read from the settings file: "IW4MAdmin reports this server's name, map and player count to <host>." where `<host>` is the host of `MasterUrl` if the file sets one, otherwise `master.iw4.zip` (IW4MAdmin's default).
 
 ## Failure cases
 
