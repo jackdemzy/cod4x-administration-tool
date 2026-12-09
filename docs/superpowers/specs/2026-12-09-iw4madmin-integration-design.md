@@ -101,14 +101,14 @@ New modules follow the B3 split (pure logic, service, routes, panel). Names use 
 
 ### `lib/iw4m-release.mjs` (pure data)
 
-`IW4M_RELEASES = [{ tag: '2026.11.23.2', url, sha256: '145d1b…7b2bc', bytes: 36056382, dotnet: '10.0' }]`, `IW4M_DEFAULT_RELEASE`. Updates of IW4MAdmin arrive with CONTROL releases that add a new pinned entry; CONTROL never follows IW4MAdmin's own `UpdateIW4MAdmin` script.
+`IW4M_RELEASES = [{ tag: '2026.11.23.2', url, sha256: '145d1b…7b2bc', bytes: 36056382, dotnetMajor: 10 }]`, `IW4M_DEFAULT_RELEASE`. Updates of IW4MAdmin arrive with CONTROL releases that add a new pinned entry; CONTROL never follows IW4MAdmin's own `UpdateIW4MAdmin` script.
 
 ### `lib/iw4m-dependencies.mjs`
 
 - `parseDotnetRuntimes(stdout)` reads `dotnet --list-runtimes` lines (`Microsoft.AspNetCore.App 10.0.2 [path]`).
 - `evaluateIw4mDependencies({ runtimes, dotnetError, release, gameLog, port })` returns rows like B3's matrix: `.NET runtime` (NETCore.App and AspNetCore.App with the release's major version), `game log` (`g_log` set, `g_logsync 1` or `2`), `webfront port` (free on 0.0.0.0, not used by another instance), `B3` (not enabled on this instance).
 - `probeDotnet()` runs `dotnet --list-runtimes` with `execFile`, no shell, 15 s timeout.
-- The dotnet executable is found on `PATH`; an absolute override path is stored like B3's interpreter path, with the same "not writable by others" check.
+- The dotnet executable is found on `PATH` unless an override is set. The override is a host-wide setting like B3's interpreter path: `Iw4mEnvironment` stores `{ dotnetPath }` (absolute path or null) in `iw4m-environment.json` (mode 0600), saved through `PUT /api/iw4m/environment` with `server.code` (it names an executable), checked with the same "not writable by others" rule as `assertB3PathsPrivate`, and shown in the Settings sub-item.
 
 ### `lib/iw4m-config.mjs`
 
@@ -126,7 +126,9 @@ Like `B3Runtime`: state file `<home>/logs/iw4m-runtime-state.json`, states `STOP
 
 ### `lib/iw4m-install.mjs`
 
-`installIw4m({ instance, release })`: requires the instance's IW4MAdmin to be stopped; downloads through `downloadPinned`; extracts through `lib/archive-install.mjs` (size limits, safe paths) into `app/` through a restore point, keeping `Configuration/`, `Database/` and `Log/` of an existing install (IW4MAdmin's own update keeps them too). Rollback = restore the point. The installed tag is recorded on the instance.
+`installIw4m({ instance, release })`: requires the instance's IW4MAdmin to be stopped; downloads through `downloadPinned`; extracts through `lib/archive-install.mjs` (size limits, safe paths) into `app/`, keeping `Configuration/`, `Database/` and `Log/` of an existing install (IW4MAdmin's own update keeps them too). The installed tag is recorded on the instance.
+
+Restore points (Codex review of #124): IW4MAdmin points belong to the instance, not to the CoD4x runtime. `installArtifacts` gets optional `subject` and `action` parameters (defaults stay `default-runtime`/`core.change`, so the core install is unchanged); IW4MAdmin uses the instance subject `local:<instanceId>` and the new action `iw4m.change`. The new part `iw4mfiles` covers `iw4madmin/app/` without `Log/`, so `Database/` and `Configuration/` come back too when an update migrated the database. Its file cap is 2048 (the 2026.11.23.2 zip has 429 entries; the generic 512 cap would be too tight once plugins and the database are added). Rollback goes through the instance restore points (`restoreInstanceParts`) and their per-subject pruning, never through the runtime restore route.
 
 ### `lib/iw4m-api.mjs` (player data client)
 
@@ -150,6 +152,7 @@ Audit events never contain passwords, IPs, GUIDs, names or reasons: `iw4m.instal
 | `GET …/iw4m/logs` | `diagnostics.read` (redacted) |
 | `GET …/iw4m/config` | `config.manage` (redacted) |
 | `PUT …/iw4m/settings`, `PUT …/iw4m/account` | `config.manage` |
+| `GET /api/iw4m/environment` / `PUT /api/iw4m/environment` (dotnet override) | `config.manage` / `server.code` |
 | `POST …/iw4m/install`, `…/update`, `…/rollback` | `server.code` (code from the internet) |
 | `POST …/iw4m/start`, `…/stop`, `…/restart` | `server.manage` |
 | `GET …/iw4m/players`, `…/players/:clientId`, `…/privileged`, `…/bans`, `…/penalties` | `diagnostics.read` (masked without `config.manage`) |
@@ -168,7 +171,7 @@ Rafiki asked on 2026-12-09 for B3 to get its own main tab like Runtime or Securi
 Content of the sub-items:
 
 - **Overview:** dependency rows with links (.NET download page), installed tag and pinned tag, Install/Update/Rollback, Start/Stop/Restart, state and last error, "Open webfront" link, log tail.
-- **Exposure notice** (always visible while the webfront is enabled): "The webfront listens on all addresses (port 1624). Logins are sent without HTTPS unless you enable IW4MAdmin's SSL settings or put it behind a reverse proxy. Open the port in your firewall only if players should see it."
+- **Exposure notice** (always visible while the webfront is enabled), with the instance's configured port: "The webfront listens on all addresses (port <port>). Logins are sent without HTTPS unless you enable IW4MAdmin's SSL settings or put it behind a reverse proxy. Open the port in your firewall only if players should see it."
 - **Settings:** port, IP whitelist, CONTROL account (client ID + password, write-only; help text: "Run `!owner` once in game, then `!setpassword <password>`; enter your client ID from the webfront profile").
 - **Players / Admins / Bans / Penalties** tabs with search and paging, like the B3 Administration section; "Lift ban" only with `server.manage`.
 - B3 and IW4MAdmin sections show each other's conflict message when one is enabled.

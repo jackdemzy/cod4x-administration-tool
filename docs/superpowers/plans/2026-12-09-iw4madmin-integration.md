@@ -22,6 +22,8 @@
 - **Settings file:** `<home>/iw4madmin/app/Configuration/IW4MAdminSettings.json`, merged (never replaced), atomic, mode 0600, written only inside the vault scope of a start, previous content restored on a failed start.
 - **CONTROL-owned keys:** `Webfront.Enabled = true`, `Webfront.BindUrl = "http://0.0.0.0:<port>"`, `Webfront.EnableConnectionWhitelist`, `Webfront.ConnectionWhitelist`, `DatabaseProvider = "sqlite"`, `Servers` (exactly one entry for the instance). `MasterUrl` is never written (heartbeat always on).
 - **Port:** default 1624; per instance unique; 1024–65535.
+- **.NET override:** host-wide `iw4m-environment.json` `{ version: 1, dotnetPath: <absolute path>|null, updatedAt }`, mode 0600; saved with `server.code`; path must pass the `assertB3PathsPrivate` rule (not writable by others).
+- **Restore points:** subject `local:<instanceId>`, action `iw4m.change`, part `iw4mfiles` = `iw4madmin/app/` without `Log/`, file cap 2048.
 - **Vault kind `iw4m`:** JSON `{ "clientId": <positive int>, "password": "<8-128 chars of \x21-\x7e>" }`.
 - **API client:** only `http://127.0.0.1:<port>`; body cap 1 MiB; 10 s timeout per request; one re-login on 401.
 - **Permissions:** reads `diagnostics.read` (masked without `config.manage`); config view, settings and account `config.manage`; install/update/rollback `server.code`; start/stop/restart and unban `server.manage`. No gateway route.
@@ -83,12 +85,14 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 **Interfaces:**
 - Produces: `IW4M_RELEASES` (frozen array, entry `{ tag, url, sha256, bytes, dotnetMajor: 10 }` with the Global Constraints values), `IW4M_DEFAULT_RELEASE`, `IW4M_CONSTANTS` (`rconParser`, `eventParser`, `healthPath`, `noConfirmFlag` from `docs/IW4MADMIN-SPIKE.md`).
 - Produces: `parseDotnetRuntimes(stdout) -> [{ name, version, major }]`; `probeDotnet(dotnetPath = 'dotnet', { execFileAsync, timeoutMs = 15000 }) -> runtimes`; `evaluateIw4mDependencies({ runtimes, dotnetError, release, gameLog, gameLogSync, port, portFree, portUsedBy, b3Enabled }) -> { ready: boolean, rows: [{ id, ok, code? }] }` with row ids `dotnet`, `aspnetcore`, `game-log`, `port`, `b3`.
+- Produces: `class Iw4mEnvironment { constructor(file, { execFileAsync }); read() -> { dotnetPath, updatedAt }; save({ dotnetPath }) -> same; check() -> { runtimes, dotnetError } }` (pattern of `B3Environment` in `lib/b3-dependencies.mjs`; `check` calls `probeDotnet(dotnetPath || 'dotnet')`).
 - Produces: `iw4mMessage(code, lang) -> string`.
 
 - [ ] **Step 1: Write the failing tests**
   - `parseDotnetRuntimes` on a Windows sample (`Microsoft.AspNetCore.App 10.0.2 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]`) and a Linux sample; preview `10.0.0-rc.2.25502.107` has `major` 10; garbage lines are ignored.
   - `evaluateIw4mDependencies`: no runtimes → `dotnet` row `IW4M_DOTNET_MISSING`; only `Microsoft.NETCore.App 10.0.2` → `aspnetcore` row `IW4M_DOTNET_INCOMPATIBLE`; `9.0.x` only → `IW4M_DOTNET_INCOMPATIBLE`; `gameLog` empty or `gameLogSync` `'0'` → `IW4M_GAME_LOG_NOT_CONFIGURED`; `portFree: false` or `portUsedBy: 'other-instance'` → `IW4M_PORT_IN_USE`; `b3Enabled: true` → `IW4M_B3_CONFLICT`; all good → `ready: true`.
   - `IW4M_DEFAULT_RELEASE.sha256` equals the pinned value; the URL is https on `github.com`.
+  - `Iw4mEnvironment`: saves and reloads an absolute `dotnetPath` with mode 0600; a relative path, a path with control characters or extra keys → `IW4M_SETTINGS_INVALID`; a group/world-writable directory → `B3_PATH_WRITABLE_BY_OTHERS` (shared rule); `check()` probes the override instead of `dotnet` on `PATH`.
   - Every code of the Global Constraints list has non-empty `en` and `de` messages.
 - [ ] **Step 2:** Run both files. Expected: FAIL.
 - [ ] **Step 3:** Implement. `probeDotnet` uses `execFile` without shell.
@@ -134,13 +138,14 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 
 **Files:**
 - Create: `lib/iw4m-install.mjs`
-- Test: `test/iw4m-install.test.mjs`, fixture zip built in the test from a few files (`Lib/IW4MAdmin.dll`, `Configuration/DefaultSettings.json`)
+- Modify: `lib/archive-install.mjs` (`installArtifacts` gets `subject = DEFAULT_RUNTIME_SUBJECT`, `action = 'core.change'` parameters), `lib/instance-restore-points.mjs` (`PARTS_BY_ACTION['iw4m.change'] = ['record', 'iw4mfiles']`, `RECORD_FIELDS_BY_ACTION['iw4m.change'] = ['iw4mInstalledTag']`, collector for `iw4mfiles` with cap 2048), `lib/restore-points.mjs` (`PARTS` gains `'iw4mfiles'`)
+- Test: `test/iw4m-install.test.mjs`, fixture zip built in the test from a few files (`Lib/IW4MAdmin.dll`, `Configuration/DefaultSettings.json`); existing `test/archive-install*.test.mjs` and restore-point tests unchanged
 
 **Interfaces:**
 - Consumes: `downloadPinned` (Task 1), `iw4mPaths` (Task 4), `installArtifacts`/`restoreFilesPoint`/`snapshotFiles` from `lib/archive-install.mjs`.
-- Produces: `installIw4m({ instance, release, store, actor, download = downloadPinned }) -> { tag, pointId }`; `rollbackIw4m({ instance, pointId, store, actor })`. Both throw `IW4M_RUNNING` when called with `running: true`. Update keeps `Configuration/IW4MAdminSettings.json`, `Database/` and `Log/` of the existing install.
+- Produces: `installIw4m({ instance, release, store, actor, download = downloadPinned }) -> { tag, pointId }` (calls `installArtifacts({ …, subject: 'local:' + instance.id, action: 'iw4m.change' })`); `rollbackIw4m({ instance, pointId, store, actor })` (through `restoreInstanceParts` with the `iw4m.change` parts). Both throw `IW4M_RUNNING` when called with `running: true`. Update keeps `Configuration/IW4MAdminSettings.json`, `Database/` and `Log/` of the existing install.
 
-- [ ] **Step 1: Write the failing tests:** fresh install extracts into `app/` and records the tag; update over an install with `Configuration/IW4MAdminSettings.json` and `Database/Database.db` keeps both byte-identical; rollback restores the previous `Lib/IW4MAdmin.dll`; a zip entry `../evil` is refused (existing archive limits); running → `IW4M_RUNNING`; download error leaves `app/` untouched.
+- [ ] **Step 1: Write the failing tests:** the point is listed under subject `local:<id>` with action `iw4m.change` and never under `default-runtime`; a core install without the new parameters still creates a `default-runtime`/`core.change` point; rollback after an update restores `Database/Database.db` to its pre-update bytes and leaves `Log/` alone; fresh install extracts into `app/` and records the tag; update over an install with `Configuration/IW4MAdminSettings.json` and `Database/Database.db` keeps both byte-identical; rollback restores the previous `Lib/IW4MAdmin.dll`; a zip entry `../evil` is refused (existing archive limits); running → `IW4M_RUNNING`; download error leaves `app/` untouched.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement through a restore point (Block 21 pattern).
 - [ ] **Step 4:** Run. Expected: PASS.
@@ -191,7 +196,7 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 - Consumes: everything from Tasks 2–7; `credentials.withRuntimeCredentials`, `recoveryCheck`, `exclusive` like `InstanceB3Service`.
 - Produces: `class InstanceIw4mService { constructor({ store, credentials, b3, runtimeFactory, apiFactory, install, probeDotnet, portCheck, recoveryCheck, onEvent }); status(id, { full }); dependencies(id, { fresh }); setSettings(id, input, actor); setAccount(id, input, actor); install(id, actor); update(id, actor); rollback(id, pointId, actor); start(id, actor); stop(id, actor); restart(id, actor); logs(id, { full }); config(id); query(id, name, params, { full }); unban(id, clientId, reason, actor); isEnabledOrRunning(id) }`.
 
-- [ ] **Step 1: Write the failing tests:** start with B3 enabled → `IW4M_B3_CONFLICT`, and B3 start with IW4MAdmin enabled → `B3_IW4M_CONFLICT`; start writes the settings file inside the vault scope and restores the previous file when the runtime start throws (and removes it when there was none); locked vault → `VAULT_LOCKED` and no file; port used by another instance's `iw4m.port` → `IW4M_PORT_IN_USE` before spawn; `setSettings`/`install` while running → `IW4M_RUNNING`; not installed → `IW4M_NOT_INSTALLED`; `unban` emits `iw4m.unbanned { instanceId, actor, clientId }` and no audit entry contains the password, the IP or the reason; `status` includes `exposure: { bindAll: true, port }` and `heartbeat: 'iw4madmin-default'`.
+- [ ] **Step 1: Write the failing tests:** start with B3 enabled → `IW4M_B3_CONFLICT`, and B3 start with IW4MAdmin enabled → `B3_IW4M_CONFLICT`; start writes the settings file inside the vault scope and restores the previous file when the runtime start throws (and removes it when there was none); locked vault → `VAULT_LOCKED` and no file; port used by another instance's `iw4m.port` → `IW4M_PORT_IN_USE` before spawn; `setSettings`/`install` while running → `IW4M_RUNNING`; not installed → `IW4M_NOT_INSTALLED`; `unban` emits `iw4m.unbanned { instanceId, actor, clientId }` and no audit entry contains the password, the IP or the reason; `status` includes `exposure: { bindAll: true, port }` with the instance's configured port (1700 in the test, not 1624) and `heartbeat: 'iw4madmin-default'`.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run, plus all `test/instance-b3-*.test.mjs`. Expected: PASS.
@@ -205,9 +210,9 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 
 **Interfaces:**
 - Consumes: `InstanceIw4mService` (Task 8).
-- Produces: the routes of the spec's API table, each through `instanceRoute`, error codes mapped to HTTP 400/403/409/423/502 like `b3Route`.
+- Produces: `GET/PUT /api/iw4m/environment` (`config.manage`/`server.code`) and the routes of the spec's API table, each through `instanceRoute`, error codes mapped to HTTP 400/403/409/423/502 like `b3Route`.
 
-- [ ] **Step 1: Write the failing tests:** each route rejects a role without its permission (403); `diagnostics.read` without `config.manage` gets masked players; `GET …/iw4m/config` never contains the RCON password; `POST …/install` needs `server.code`; the permission matrix lists the three install routes in `server-code`; no `/api/remote/…iw4m` route exists.
+- [ ] **Step 1: Write the failing tests:** each route rejects a role without its permission (403); `diagnostics.read` without `config.manage` gets masked players; `GET …/iw4m/config` never contains the RCON password; `POST …/install` and `PUT /api/iw4m/environment` need `server.code`; the permission matrix lists the three install routes in `server-code`; no `/api/remote/…iw4m` route exists.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run, plus `node --test test/permission*.test.mjs`. Expected: PASS.
@@ -224,7 +229,7 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 - Consumes: routes (Task 9), `iw4mMessage` (Task 2).
 - Produces: `Iw4mPanel({ de, request })` (main tab: instance selector + sub-tab row Overview, Settings, Players, Admins, Bans, Penalties, Logs) and `Iw4mStatusRow({ instance, de, request, onOpen })` for the instance view.
 
-- [ ] **Step 1: Write the failing tests:** the main menu lists "IW4MAdmin" and the tab renders the instance selector and the seven sub-items; switching the instance reloads the data of the selected one; renders dependency rows with the .NET link `https://dotnet.microsoft.com/download/dotnet/10.0`; shows the exposure notice text from the spec while the webfront is enabled; shows the heartbeat line "IW4MAdmin reports this server's name, map and player count to the IW4MAdmin master list (master.iw4.zip)."; "Lift ban" absent without `server.manage`; account password field is write-only (no value rendered after save); German strings come from `iw4mMessage(code, 'de')`.
+- [ ] **Step 1: Write the failing tests:** the main menu lists "IW4MAdmin" and the tab renders the instance selector and the seven sub-items; switching the instance reloads the data of the selected one; renders dependency rows with the .NET link `https://dotnet.microsoft.com/download/dotnet/10.0`; shows the exposure notice with the instance's configured port (an instance on 1700 says "port 1700", never 1624) while the webfront is enabled; the Settings sub-item shows and saves the .NET override path only for `server.code`; shows the heartbeat line "IW4MAdmin reports this server's name, map and player count to the IW4MAdmin master list (master.iw4.zip)."; "Lift ban" absent without `server.manage`; account password field is write-only (no value rendered after save); German strings come from `iw4mMessage(code, 'de')`.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement with the existing panel components and styles.
 - [ ] **Step 4:** Run, plus `npm run build`. Expected: PASS, build without warnings that are new.
