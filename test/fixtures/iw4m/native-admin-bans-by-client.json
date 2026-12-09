@@ -1,0 +1,31 @@
+{
+  "totalResultCount": 1,
+  "retrievedResultCount": 1,
+  "results": [
+    {
+      "clientName": "both",
+      "clientId": 10,
+      "ipAddress": null,
+      "networkId": -1764977027,
+      "game": 1,
+      "attachedPenalty": {
+        "offenderInfo": {
+          "clientName": "both",
+          "clientId": 10,
+          "ipAddress": null,
+          "networkId": -1764977027
+        },
+        "punisherInfo": {
+          "clientName": "admin-player",
+          "clientId": 4,
+          "ipAddress": null,
+          "networkId": null
+        },
+        "offense": "spike test",
+        "dateTime": "2026-12-09T21:43:30.3665588",
+        "timeStamp": 1796852610
+      },
+      "associatedPenalties": []
+    }
+  ]
+}
