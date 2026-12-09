@@ -1323,12 +1323,14 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     if (req.body?.totpReset === true) { target.totp = null; target.recovery = []; }
     if (newPassword) target.passwordHash = hashAuthPassword(newPassword);
     target.updatedAt = new Date().toISOString();
+    // What this request wrote, taken before any await (review of #121): a later PATCH of the same account
+    // must not be mistaken for this request's own change when auth-user.json fails below.
+    const written = authUsersWritten(snapshot);
     // Stored first: when the write fails, nothing below has happened and memory is back to the stored state.
     await saveAuthUsersOrRestore(snapshot);
     // Codex review of #120: the first administrator also lives in auth-user.json. Both files are written before
     // anything else happens; when the second write fails, users.json and memory go back to the stored state.
     if (authUser?.username.toLowerCase() === target.username.toLowerCase()) {
-      const written = authUsersWritten(snapshot);
       try { await saveAuthUser(target); }
       catch (error) {
         // Review of #121: an account another request changed meanwhile stays as that request left it.
