@@ -240,6 +240,29 @@ test('docker cannot be asked: the state is kept and nothing is acted on', { skip
   assert.equal((await f.manager.stop('public-01')).runtime.status, 'STOPPED');
 });
 
+test('a filesystem error at main/ only empties the console of logs; a transport failure fails them (review of #121)', { skip }, async t => {
+  const f = await createDockerFixture(t);
+  await f.install('public-01');
+  await f.manager.start('public-01');
+  const real = f.control.session;
+  let failure = 'EACCES';
+  f.control.session = Object.create(real);
+  f.control.session.exec = async (command, options) => {
+    if (/ stat .*\/main'$/.test(command)) {
+      if (failure === 'EACCES') return { code: 1, stdout: Buffer.alloc(0), stderr: Buffer.from("stat: cannot statx 'main': Permission denied\n") };
+      throw Object.assign(new Error(failure), { code: failure });
+    }
+    return real.exec(command, options);
+  };
+  const logs = await f.manager.logs('public-01');
+  assert.match(logs.stdout, /fs_homepath/, 'stdout is still returned');
+  assert.equal(logs.console, '');
+  failure = 'REMOTE_CONNECT_FAILED';
+  await rejects(f.manager.logs('public-01'), 'REMOTE_CONNECT_FAILED');
+  f.control.session = real;
+  assert.equal((await f.manager.stop('public-01')).runtime.status, 'STOPPED');
+});
+
 test('logs of the container are bounded, valid text with secrets blacked out', { skip }, async t => {
   const f = await createDockerFixture(t);
   await f.install('public-01');

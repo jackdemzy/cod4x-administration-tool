@@ -205,3 +205,54 @@ test('N-15: the RCON sweep refuses a main/ that is a link', () => {
   const command = removeRconFilesCommand('/srv/cod4x/public-01');
   assert.match(command, /^\[ -L '\/srv\/cod4x\/public-01\/main' \] && exit 3; \[ -d /);
 });
+
+// ---- Codex review of #120 (follow-up) -------------------------------------------------------------------
+test('Codex #120: held denials are written when the window closes; preflight path refusals are braked too', { timeout: 60000 }, async t => {
+  const { call } = await backend(t, { COD4X_RBAC_DENIAL_WINDOW_MS: '1000' });
+  const { token } = await admin(call);
+  const operatorSecret = password();
+  assert.equal((await call('/api/users', { body: { username: 'operator2', password: operatorSecret, role: 'operator' }, token })).status, 201);
+  const operator = (await loginAs(call, 'operator2', operatorSecret)).json.token;
+  for (let i = 0; i < 10; i++) assert.equal((await call('/api/runtime/preflight?path=./elsewhere', { token: operator })).status, 403);
+  await new Promise(resolve => setTimeout(resolve, 1800));
+  const denials = (await call('/api/audit?limit=5000', { token })).json.events
+    .filter(entry => entry.event === 'rbac.permission.checked' && entry.details?.username === 'operator2' && entry.details?.permission === 'server.code');
+  assert.equal(denials.length, 2, JSON.stringify(denials.map(entry => entry.details)));
+  assert.equal(denials.reduce((sum, entry) => sum + (entry.details.repeated || 1), 0), 10, 'every denial is accounted for');
+  assert.ok(denials.some(entry => entry.details.held === true && entry.details.repeated === 9));
+});
+
+test('Codex #120: repeated common words, a lower in-memory audit cap by an operator, and a failed auth-user save', { timeout: 60000 }, async t => {
+  const { call, root } = await backend(t);
+  for (const weak of ['passwordpassword', 'Password!Password!', 'adminadminadmin1']) assert.equal((await call('/api/auth/init', { body: { username: 'owner', password: weak } })).status, 400, weak);
+  const { token } = await admin(call);
+  const operatorSecret = password();
+  assert.equal((await call('/api/users', { body: { username: 'operator3', password: operatorSecret, role: 'operator' }, token })).status, 201);
+  const operator = (await loginAs(call, 'operator3', operatorSecret)).json.token;
+  const current = (await call('/api/policy', { token })).json.policy;
+  const fewer = { ...current, audit: { ...current.audit, maxEvents: 100 } };
+  const refused = await call('/api/policy/save', { body: { policy: fewer }, token: operator });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.json.code, 'AUDIT_RETENTION_LOWER_REQUIRES_ADMIN');
+
+  if (process.platform === 'win32' || process.getuid?.() === 0) return; // the failure below needs POSIX semantics
+  const authUserFile = path.join(root, 'data', 'config', 'auth-user.json');
+  const usersFile = path.join(root, 'data', 'config', 'users.json');
+  const usersBefore = await fs.readFile(usersFile, 'utf8');
+  await fs.rm(authUserFile, { force: true });
+  await fs.mkdir(path.join(authUserFile, 'blocker'), { recursive: true }); // a directory: its rename target fails
+  const failed = await call('/api/users/owner', { method: 'PATCH', body: { remoteAccess: true }, token });
+  assert.equal(failed.status, 500, JSON.stringify(failed.json));
+  assert.equal(failed.json.code, 'USERS_SAVE_FAILED');
+  assert.equal(await fs.readFile(usersFile, 'utf8'), usersBefore, 'users.json is back to the stored state');
+  assert.equal((await call('/api/users', { token })).json.users.find(user => user.username === 'owner').remoteAccess, false);
+});
+
+test('Codex #120: BaseGame refuses UNC and device paths on Windows before opening them', { skip: process.platform !== 'win32' ? 'Windows only' : false }, async () => {
+  const { inspectBaseGame } = await import('../lib/base-game-manager.mjs');
+  for (const value of ['\\\\attacker\\share\\cod4', '//attacker/share', '\\\\?\\UNC\\attacker\\share']) {
+    const result = await inspectBaseGame(value);
+    assert.equal(result.valid, false);
+    assert.equal(result.reasons[0].code, 'BASEGAME_NETWORK_PATH', value);
+  }
+});
