@@ -227,8 +227,12 @@ const authUsersWritten = snapshot => new Map([...snapshot.keys()].map(key => [ke
 function restoreAuthUsersIfUnchanged(snapshot, written) {
   let restored = false;
   for (const [key, before] of snapshot) {
-    if (JSON.stringify(authUsers.get(key) ?? null) !== written.get(key)) continue;
-    if (before) authUsers.set(key, before); else authUsers.delete(key);
+    const current = authUsers.get(key);
+    if (JSON.stringify(current ?? null) !== written.get(key)) continue;
+    // Put back in place (review of #122): a request waiting for the lock holds this very account object, and
+    // must change the stored account, not a detached copy.
+    if (before && current) { for (const field of Object.keys(current)) delete current[field]; Object.assign(current, before); }
+    else if (before) authUsers.set(key, before); else authUsers.delete(key);
     restored = true;
   }
   return restored;
@@ -252,6 +256,7 @@ function withUserChangeLock(fn) {
   return run;
 }
 const usersSaveFailure = (res, error) => {
+  if (error.code === "USER_NOT_FOUND") return res.status(404).json({ ok: false, code: "USER_NOT_FOUND", error: "User not found." });
   if (error.code !== "USERS_SAVE_FAILED") audit("error", "auth.users_change_failed", { code: String(error.code || "INTERNAL_ERROR").slice(0, 32), error: String(error.message || "").slice(0, 200) });
   return res.status(500).json({ ok: false, code: error.code === "USERS_SAVE_FAILED" ? "USERS_SAVE_FAILED" : "INTERNAL_ERROR", error: error.code === "USERS_SAVE_FAILED" ? error.message : "Internal error; see the audit log." });
 };
@@ -1214,7 +1219,10 @@ app.post("/api/auth/totp/confirm", requireAuth, async (req, res) => {
   const codes = generateRecoveryCodes();
   try {
     await withUserChangeLock(async () => {
-      const snapshot = snapshotAuthUsers(user.username);
+      const account = authUsers.get(key); // the account as it is now (review of #122)
+      if (!account) throw Object.assign(new Error("User not found."), { code: "USER_NOT_FOUND" });
+      const snapshot = snapshotAuthUsers(account.username);
+      const user = account;
       user.totp = { secret: pending.secret, lastStep: step, enabledAt: new Date().toISOString() };
       user.recovery = codes.map(hashRecoveryCode);
       user.updatedAt = new Date().toISOString();
@@ -1246,8 +1254,10 @@ app.post("/api/auth/totp/disable", requireAuth, async (req, res) => {
   if (loginThrottle.succeed(throttleKey)) await saveThrottles();
   try {
     await withUserChangeLock(async () => {
-      const snapshot = snapshotAuthUsers(user.username);
-      user.totp = null; user.recovery = []; user.updatedAt = new Date().toISOString();
+      const account = authUsers.get(user.username.toLowerCase()); // the account as it is now (review of #122)
+      if (!account) throw Object.assign(new Error("User not found."), { code: "USER_NOT_FOUND" });
+      const snapshot = snapshotAuthUsers(account.username);
+      account.totp = null; account.recovery = []; account.updatedAt = new Date().toISOString();
       await saveAuthUsersOrRestore(snapshot);
     });
   } catch (error) { return usersSaveFailure(res, error); }
@@ -1325,7 +1335,7 @@ app.post("/api/users", requirePermission("user.manage"), async (req, res) => {
 
 app.patch("/api/users/:username", requirePermission("user.manage"), async (req, res) => {
   try {
-    const target = findAuthUser(req.params.username);
+    let target = findAuthUser(req.params.username);
     if (!target) return res.status(404).json({ ok: false, error: "User not found." });
     const nextRole = req.body?.role === undefined ? target.role : normalizeRole(req.body.role);
     if (!nextRole) return res.status(400).json({ ok: false, error: "Invalid role." });
@@ -1340,7 +1350,10 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     let roleChanged = false;
     // One transaction per change (review of #121): no other account change can interleave between the
     // snapshot, the two writes and a rollback, so a rollback only ever takes back this request's change.
-    await withUserChangeLock(async () => {
+    const gone = await withUserChangeLock(async () => {
+      // The account as it is now (review of #122): a backup restore may have replaced or removed it meanwhile.
+      target = authUsers.get(target.username.toLowerCase());
+      if (!target) return true;
       const snapshot = snapshotAuthUsers(target.username);
       // A request without a role keeps the role the account has now (review of #122): a role another
       // request set while this one waited for the lock must not be undone by a stale default.
@@ -1366,7 +1379,9 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
           throw Object.assign(new Error("Could not save the user accounts; the change was not applied."), { code: "USERS_SAVE_FAILED" });
         }
       }
+      return false;
     });
+    if (gone) return res.status(404).json({ ok: false, error: "User not found." });
     // Anything that narrows access ends the user's remote sessions at once.
     let remoteRevoked = 0;
     if (target.disabled || target.remoteAccess !== true || req.body?.totpReset === true || newPassword) remoteRevoked = remoteSessions.revokeUser(target.username);
@@ -2609,7 +2624,9 @@ app.post("/api/backups/:id/restore", requirePermission("config.manage"), async (
       // Accounts first, inside the users.json queue: the accounts the permission check saw (file and
       // memory) must still be the current ones, or nothing is restored.
       const usersTemp = temps.find(item => item.target === AUTH_USERS_FILE);
-      if (usersTemp) sessionsEnded = await withAuthUsersLock(async () => {
+      // Also inside the account transaction lock (review of #122): the reload replaces the account objects,
+      // so no account change may be between its snapshot and its last write meanwhile.
+      if (usersTemp) sessionsEnded = await withUserChangeLock(() => withAuthUsersLock(async () => {
         const conflict = () => Object.assign(new Error("Restore blocked: the user accounts changed during the restore."), { code: "BACKUP_RESTORE_CONFLICT" });
         const fileNow = await fs.readFile(AUTH_USERS_FILE, "utf8").catch(err => { if (err.code === "ENOENT") return null; throw err; });
         if (fileNow !== currentUsers || authUsersText() !== loadedUsers) throw conflict();
@@ -2619,7 +2636,7 @@ app.post("/api/backups/:id/restore", requirePermission("config.manage"), async (
         // A change to a loaded account during the rename: keep it, write it back, restore nothing.
         if (authUsersText(loaded) !== loadedUsers) { await writeAuthUsersFile(); throw conflict(); }
         return applyRestoredUsers();
-      });
+      }));
       for (const item of temps) { if (item.done) continue; await renameWithRetry(item.tmp, item.target, { rename: (from, to) => fs.rename(from, to) }); item.done = true; await fs.chmod(item.target, 0o600).catch(() => {}); }
     } catch (e) {
       for (const item of temps) { if (item.done) continue; try { await fs.unlink(item.tmp); } catch {} }
