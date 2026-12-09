@@ -1342,8 +1342,11 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     // snapshot, the two writes and a rollback, so a rollback only ever takes back this request's change.
     await withUserChangeLock(async () => {
       const snapshot = snapshotAuthUsers(target.username);
-      roleChanged = target.role !== nextRole;
-      target.role = nextRole;
+      // A request without a role keeps the role the account has now (review of #122): a role another
+      // request set while this one waited for the lock must not be undone by a stale default.
+      const role = req.body?.role === undefined ? target.role : nextRole;
+      roleChanged = target.role !== role;
+      target.role = role;
       if (req.body?.disabled !== undefined) target.disabled = Boolean(req.body.disabled);
       if (req.body?.remoteAccess !== undefined) target.remoteAccess = req.body.remoteAccess;
       if (req.body?.remoteActions !== undefined) target.remoteActions = req.body.remoteActions;

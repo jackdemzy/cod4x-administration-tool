@@ -146,6 +146,24 @@ test('N-7: a refused user change leaves role and sessions as they were', { timeo
   assert.equal((await call('/api/users', { token: helper })).status, 403, 'the session keeps its old role');
 });
 
+test('Codex #122: a queued change without a role keeps a role set meanwhile', { timeout: 60000 }, async t => {
+  const { call } = await backend(t);
+  const { token } = await admin(call);
+  assert.equal((await call('/api/users', { body: { username: 'helper2', password: password(), role: 'viewer' }, token })).status, 201);
+  assert.equal((await call('/api/users', { body: { username: 'filler', password: password(), role: 'viewer' }, token })).status, 201);
+  // Changes of another account hold the lock while the two changes of helper2 arrive and wait for it.
+  const fillers = Array.from({ length: 6 }, (_, index) => call('/api/users/filler', { method: 'PATCH', body: { remoteActions: index % 2 === 0 }, token }));
+  const results = await Promise.all([
+    ...fillers,
+    call('/api/users/helper2', { method: 'PATCH', body: { role: 'operator' }, token }),
+    call('/api/users/helper2', { method: 'PATCH', body: { remoteAccess: true }, token }),
+  ]);
+  assert.ok(results.every(result => result.status === 200), JSON.stringify(results.map(result => result.status)));
+  const listed = (await call('/api/users', { token })).json.users.find(user => user.username === 'helper2');
+  assert.equal(listed.role, 'operator', 'the role change is kept');
+  assert.equal(listed.remoteAccess, true);
+});
+
 test('N-7: a user change that cannot be stored is taken back and reported', { timeout: 60000, skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'needs POSIX permissions as a non-root user' : false }, async t => {
   const { call, root } = await backend(t);
   const { token } = await admin(call);
