@@ -226,7 +226,7 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 - Test: `test/instance-iw4m.test.mjs` (pattern of `test/instance-b3-admin.test.mjs`)
 
 **Interfaces:**
-- Consumes: routes (Task 9), `iw4mMessage` (Task 2).
+- Consumes: routes (Task 9), `iw4mMessage` (Task 2). UI pattern of the B3 main tab from PR #125 (merge it first): `TABS` entry after `"runtime"`, lazy workspace page with the instance selector on top, sub-item bar as `role="tablist"`, panels remounted with `key={`${section}:${instance.id}`}`, `lib/b3-section.jsx` as section wrapper and the `.b3-page` form/table styles in `src/styles.css` (rename to a shared class name if both pages use it).
 - Produces: `Iw4mPanel({ de, request })` (main tab: instance selector + sub-tab row Overview, Settings, Players, Admins, Bans, Penalties, Logs) and `Iw4mStatusRow({ instance, de, request, onOpen })` for the instance view.
 
 - [ ] **Step 1: Write the failing tests:** the main menu lists "IW4MAdmin" and the tab renders the instance selector and the seven sub-items; switching the instance reloads the data of the selected one; renders dependency rows with the .NET link `https://dotnet.microsoft.com/download/dotnet/10.0`; shows the exposure notice with the instance's configured port (an instance on 1700 says "port 1700", never 1624) while the webfront is enabled; the Settings sub-item shows and saves the .NET override path only for `server.code`; shows the heartbeat line "IW4MAdmin reports this server's name, map and player count to the IW4MAdmin master list (master.iw4.zip)."; "Lift ban" absent without `server.manage`; account password field is write-only (no value rendered after save); German strings come from `iw4mMessage(code, 'de')`.
