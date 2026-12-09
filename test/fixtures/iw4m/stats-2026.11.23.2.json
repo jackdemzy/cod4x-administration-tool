@@ -1,0 +1,18 @@
+{
+  "totalConnectedClients": 0,
+  "totalClientSlots": 18,
+  "totalTrackedClients": 1,
+  "totalRecentClients": {
+    "value": 1,
+    "time": null,
+    "startAt": "2026-12-08T19:07:02.6701801Z",
+    "endAt": "2026-12-09T19:07:02.6701799Z"
+  },
+  "maxConcurrentClients": {
+    "value": null,
+    "time": null,
+    "startAt": "2026-12-08T19:07:02.6701791Z",
+    "endAt": "2026-12-09T19:07:02.6701784Z"
+  },
+  "uptime": "00:01:17.4962841"
+}
