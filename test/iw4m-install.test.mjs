@@ -501,3 +501,24 @@ test('a linked Database.db is refused before an update instead of skipping the b
   await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
 });
+
+test('a linked Database.db-shm is refused before an update', async t => {
+  const { zip, install, root, app } = await installed(t);
+  await fs.writeFile(path.join(root, 'outside.shm'), 'x');
+  await fs.symlink(path.join(root, 'outside.shm'), app('Database', 'Database.db-shm'));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
+});
+
+test('a linked .removed folder gets no directories when a rollback moves files aside', async t => {
+  const { guard, zip, install, root, instance, store, points } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2', 'Lib/New.dll': 'new', 'Configuration/DefaultSettings.json': '{}', 'Plugins/ScriptPlugins/a.js': 'a' });
+  const first = (await points.list('local:alpha')).find(point => point.action === 'iw4m.change').pointId;
+  await install(release('v2'));
+  const outside = path.join(root, 'outside-removed');
+  await fs.mkdir(outside);
+  await fs.rm(path.join(instance().homePath, 'iw4madmin', '.removed'), { recursive: true, force: true });
+  await fs.symlink(outside, path.join(instance().homePath, 'iw4madmin', '.removed'), 'dir');
+  await assert.rejects(rollbackIw4m({ instance: instance(), pointId: first, store, pointStore: points, guard }));
+  assert.deepEqual(await fs.readdir(outside), []);
+});
