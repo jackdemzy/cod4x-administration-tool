@@ -79,3 +79,16 @@ test('store: a webfront port is unique across instances and a clone does not inh
   assert.equal((await store.setIw4m('public-02', { enabled: true, port: 1624 })).iw4m.enabled, true);
   await assert.rejects(store.setIw4m('public-01', { enabled: true, port: 1624 }), { code: 'IW4M_PORT_IN_USE' });
 });
+
+test('store: restoring a record cannot bring back a webfront port another instance now listens on', async t => {
+  const { store, input } = await fixture(t);
+  await store.create(input);
+  await store.setIw4m('public-01', { enabled: true, port: 1624 });
+  const old = store.get('public-01');
+  await store.setIw4m('public-01', { enabled: true, port: 1625 });
+  await store.clone('public-01', { id: 'public-02', name: 'Public 02', port: 28961 });
+  await store.setIw4m('public-02', { enabled: true, port: 1624 });
+  await assert.rejects(store.checkRecord('public-01', old), { code: 'IW4M_PORT_IN_USE' });
+  await assert.rejects(store.replaceRecord('public-01', old), { code: 'IW4M_PORT_IN_USE' });
+  assert.equal(store.get('public-01').iw4m.port, 1625);
+});
