@@ -212,6 +212,26 @@ test('runIw4mDbBootstrap: dotnet missing is IW4M_DOTNET_MISSING; a child that ne
   await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn: stuck }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
 });
 
+test('runIw4mDbBootstrap finds the marker even when a stderr chunk falls inside it', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-boot-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const spawn = () => {
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, signalCode: null });
+    child.kill = signal => { child.signalCode = signal; setImmediate(() => child.emit('exit', null, signal)); };
+    setImmediate(async () => {
+      await fs.mkdir(path.join(dir, 'Database'), { recursive: true });
+      await fs.writeFile(path.join(dir, 'Database', 'Database.db'), 'migrated');
+      child.stdout.write('Migrations are com');
+      await new Promise(resolve => setImmediate(resolve));
+      child.stderr.write('warn\n');
+      await new Promise(resolve => setImmediate(resolve));
+      child.stdout.write('plete!\n');
+    });
+    return child;
+  };
+  assert.equal(await runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn, timeoutMs: 2000 }), path.join(dir, 'Database'));
+});
+
 test('update keeps settings, database, logs and admin plugins, removes dropped files; rollback brings them back', async t => {
   const { guard, zip, install, app, store, points, instance, downloads } = await installed(t);
   zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2', 'Configuration/DefaultSettings.json': '{"v":2}', 'Configuration/IW4MAdminSettings.json': '{"shipped":true}', 'Plugins/ScriptPlugins/a.js': 'a2' });
@@ -361,6 +381,30 @@ test('the database bootstrap is refused as root on Linux, like a normal start', 
   let spawned = false;
   await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn: () => { spawned = true; }, platform: 'linux', getuid: () => 1000, geteuid: () => 0 }), { code: 'IW4M_ROOT_BLOCKED' });
   assert.equal(spawned, false);
+});
+
+test('runtime files under Configuration stay out of points and survive a rollback', async t => {
+  const { zip, install, app, store, points, guard, instance } = await installed(t);
+  zip(release('v2').url, { ...base, 'Lib/IW4MAdmin.dll': 'dll-v2' });
+  const { pointId } = await install(release('v2'));
+  await fs.writeFile(app('Configuration', 'SomePluginSettings.json'), '{"token":"t"}');
+  await rollbackIw4m({ instance: instance(), pointId, store, pointStore: points, guard });
+  assert.equal(await read(app('Configuration', 'SomePluginSettings.json')), '{"token":"t"}');
+  for (const point of await points.list('local:alpha')) {
+    const names = (await points.manifest('local:alpha', point.pointId)).files.map(entry => entry.name);
+    assert.equal(names.some(name => name.endsWith('SomePluginSettings.json')), false);
+  }
+});
+
+test('the sweep reads only point manifests, never their files', async t => {
+  const { zip, install, points, instance } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
+  await install(release('v2'));
+  const backups = path.join(instance().homePath, 'iw4madmin', 'db-backups');
+  await fs.mkdir(backups, { recursive: true });
+  await fs.mkdir(path.join(backups, 'orphan-x'));
+  points.read = async () => { throw new Error('full read not expected'); };
+  assert.deepEqual(await sweepIw4mDbBackups({ instance: instance(), store: points }), ['orphan-x']);
 });
 
 test('the sweep deletes exactly the backup of a pruned point', async t => {

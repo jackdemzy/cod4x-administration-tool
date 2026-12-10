@@ -173,6 +173,19 @@ test('an over-long line without a break keeps the stored lines before it', async
   await runtime.stop();
 });
 
+test('a stderr chunk between two parts of a stdout line does not split its secret', async t => {
+  const { runtime, launch, fake } = await fixture(t);
+  await runtime.start({ ...launch, secrets: ['AbcDef123'] });
+  const child = fake.processes.get(fake.spawned[0].pid).child;
+  child.stdout.emit('data', Buffer.from('rcon pass Abc'));
+  child.stderr.emit('data', Buffer.from('warn\n'));
+  child.stdout.emit('data', Buffer.from('Def123\n'));
+  const output = await runtime.outputTail();
+  assert.equal(output.includes('Def123'), false);
+  assert.match(output, /rcon pass \[redacted\]/);
+  await runtime.stop();
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
