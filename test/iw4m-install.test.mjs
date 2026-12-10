@@ -172,6 +172,23 @@ test('runIw4mDbBootstrap without the marker in time is IW4M_DB_BOOTSTRAP_FAILED'
   await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn, timeoutMs: 50 }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
 });
 
+test('runIw4mDbBootstrap: a failed spawn fails at once, and the run gets the normal launch environment', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-boot-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  let env = null;
+  const spawn = (file, args, options) => {
+    env = options.env;
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, signalCode: null, kill: () => {} });
+    setImmediate(() => child.emit('error', Object.assign(new Error('ENOENT'), { code: 'ENOENT' })));
+    return child;
+  };
+  const started = Date.now();
+  await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn, env: { PATH: '/bin', TEMP: 'C:\\Temp', SECRET: 'x' } }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
+  assert.ok(Date.now() - started < 5_000);
+  assert.equal(env.TEMP, 'C:\\Temp');
+  assert.equal(env.SECRET, undefined);
+});
+
 test('update keeps settings, database, logs and admin plugins, removes dropped files; rollback brings them back', async t => {
   const { guard, zip, install, app, store, points, instance, downloads } = await installed(t);
   zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2', 'Configuration/DefaultSettings.json': '{"v":2}', 'Configuration/IW4MAdminSettings.json': '{"shipped":true}', 'Plugins/ScriptPlugins/a.js': 'a2' });
@@ -214,6 +231,36 @@ test('a big database never goes into the point; three updates keep three backups
   assert.equal((await fs.readdir(path.join(instance().homePath, 'iw4madmin', 'db-backups'))).length, 3);
   await rollbackIw4m({ instance: instance(), pointId: results[0].pointId, store, pointStore: points, guard });
   assert.deepEqual(await fs.readFile(app('Database', 'Database.db')), Buffer.alloc(2 * 1024 ** 2, 1));
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('a rollback to the oldest point keeps that point and its backup (prune spares the target)', async t => {
+  const { guard, zip, install, app, store, points, instance } = await installed(t, { maxAutomatic: 2 });
+  const results = [];
+  for (const [index, tag] of ['v2', 'v3'].entries()) {
+    await fs.writeFile(app('Database', 'Database.db'), `db-${index}`);
+    zip(release(tag).url, { 'Lib/IW4MAdmin.dll': `dll-${tag}` });
+    results.push(await install(release(tag), { now: () => new Date(Date.UTC(2026, 11, 9, 12, index)) }));
+  }
+  const target = results[0].pointId;
+  const dir = (await points.read('local:alpha', target)).manifest.refs.iw4mdb.dir;
+  await rollbackIw4m({ instance: instance(), pointId: target, store, pointStore: points, guard, now: () => new Date(Date.UTC(2026, 11, 9, 12, 5)) });
+  assert.ok((await points.list('local:alpha')).some(point => point.pointId === target));
+  assert.equal(await exists(path.join(instance().homePath, ...dir.split('/'))), true);
+});
+
+test('an admin file with an unusual name neither blocks an update nor is touched by it', async t => {
+  const { zip, install, app } = await installed(t);
+  await fs.writeFile(app('Plugins', 'My-Plugin!.js'), 'mine');
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
+  await install(release('v2'));
+  assert.equal(await read(app('Plugins', 'My-Plugin!.js')), 'mine');
+});
+
+test('an archive name outside the restore-point rule is refused before anything changes', async t => {
+  const { zip, install, app } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2', 'wwwroot/.well-known/x': 'x' });
+  await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
 });
 
@@ -342,6 +389,17 @@ test('generic manual points leave IW4MAdmin files, database and installed tag al
   assert.ok(generic.skipped.includes('iw4mfiles') && generic.skipped.includes('iw4mdb'));
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-2');
   assert.equal(store.get('alpha').iw4mInstalledTag, 'v2');
+});
+
+test('a generic restore of a point from before Block 25 keeps the IW4MAdmin settings', async t => {
+  const { store, manager, points } = await installed(t);
+  const manual = await manager.createRestorePoint('alpha');
+  await store.setIw4m('alpha', { enabled: true, port: 1700, whitelist: [] });
+  const read = points.read.bind(points);
+  points.read = async (...args) => { const point = await read(...args); if (args[1] === manual.pointId) delete point.manifest.data.record.iw4m; return point; };
+  await manager.restoreRestorePoint('alpha', manual.pointId, {}, { canCode: true });
+  assert.equal(store.get('alpha').iw4m.enabled, true);
+  assert.equal(store.get('alpha').iw4m.port, 1700);
 });
 
 test('a fresh install that needs the bootstrap without a game log is IW4M_GAME_LOG_NOT_CONFIGURED before any download', async t => {

@@ -6,7 +6,7 @@ export function createFakeB3Processes({ uid = 1000 } = {}) {
   const processes = new Map();
   let nextPid = 9100;
   const spawned = [];
-  const behaviour = { exitDuringStartup: null, ignoreTerm: false };
+  const behaviour = { exitDuringStartup: null, ignoreTerm: false, ignoreHandleKill: false };
   function finish(entry, code, signal) {
     if (!entry.alive) return;
     entry.alive = false;
@@ -18,7 +18,7 @@ export function createFakeB3Processes({ uid = 1000 } = {}) {
       const child = new EventEmitter();
       child.pid = ++nextPid; child.stdout = new EventEmitter(); child.stderr = new EventEmitter(); child.unref = () => {};
       const entry = { child, alive: true, argv: [file, ...args], uid, startTime: `start-${child.pid}`, ignoreTerm: behaviour.ignoreTerm };
-      child.kill = () => finish(entry, null, 'SIGTERM');
+      child.kill = (signal = 'SIGTERM') => { if (!behaviour.ignoreHandleKill) finish(entry, null, signal); };
       processes.set(child.pid, entry);
       spawned.push({ file, args, options, pid: child.pid });
       queueMicrotask(() => {

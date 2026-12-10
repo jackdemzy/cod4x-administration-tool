@@ -103,6 +103,24 @@ test('a start whose process start time cannot be captured fails closed and stops
   assert.equal(fake.processes.get(fake.spawned[0].pid).alive, false);
 });
 
+test('a child that does not exit after the failed start stays counted as running (no second start)', async t => {
+  const { runtime, launch, fake } = await fixture(t);
+  fake.behaviour.ignoreHandleKill = true;
+  runtime.inspect = async pid => ({ ...(await fake.inspect(pid)), startTime: null });
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_START_FAILED' });
+  assert.equal(runtime.running, true);
+  assert.equal(runtime.state.status, 'STOPPING');
+});
+
+test('progress output with carriage returns past the limit keeps its tail', async t => {
+  const { runtime, launch, fake } = await fixture(t);
+  await runtime.start(launch);
+  const child = fake.processes.get(fake.spawned[0].pid).child;
+  child.stdout.emit('data', Buffer.from('progress 1%\r'.repeat(4000) + 'done\r'));
+  assert.match(await runtime.outputTail(), /done/);
+  await runtime.stop();
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });

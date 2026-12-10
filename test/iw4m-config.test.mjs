@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { iw4mPaths, renderIw4mSettings, redactIw4mSettings, readIw4mSettings, writeIw4mSettings, restoreIw4mSettings } from '../lib/iw4m-config.mjs';
+import { iw4mPaths, renderIw4mSettings, redactIw4mSettings, readIw4mSettings, writeIw4mSettings, restoreIw4mSettings, iw4mInside } from '../lib/iw4m-config.mjs';
 import { IW4M_DEFAULT_SETTINGS } from '../lib/iw4m-default-settings.mjs';
 
 const fixture = JSON.parse(await fs.readFile(new URL('./fixtures/iw4m/settings-after-run.json', import.meta.url), 'utf8'));
@@ -122,4 +122,11 @@ test('settings are never written through a linked Configuration folder', async t
   await assert.rejects(restoreIw4mSettings(file, 'x', { home: path.join(directory, 'home') }), { code: 'INSTALL_ARCHIVE_INVALID' });
   await assert.rejects(writeIw4mSettings(file, { secret: 1 }), { code: 'IW4M_SETTINGS_INVALID' });
   assert.deepEqual(await fs.readdir(outside), []);
+});
+
+test('iw4mInside accepts names that only start with two dots and refuses a real parent step', async () => {
+  const root = path.join(os.tmpdir(), 'cod4x-iw4m-inside-does-not-exist');
+  assert.equal(await iw4mInside(root, '..version'), path.join(root, '..version'));
+  await assert.rejects(iw4mInside(root, '../x'), { code: 'INSTALL_ARCHIVE_INVALID' });
+  await assert.rejects(iw4mInside(root, '..'), { code: 'INSTALL_ARCHIVE_INVALID' });
 });
