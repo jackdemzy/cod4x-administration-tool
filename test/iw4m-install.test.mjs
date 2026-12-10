@@ -490,3 +490,14 @@ test('a linked Database folder is never copied into a backup', async t => {
   await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
 });
+
+test('a linked Database.db is refused before an update instead of skipping the backup', async t => {
+  const { zip, install, root, app } = await installed(t);
+  const outside = path.join(root, 'outside.db');
+  await fs.writeFile(outside, 'foreign');
+  await fs.rm(app('Database', 'Database.db'));
+  await fs.symlink(outside, app('Database', 'Database.db'));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
