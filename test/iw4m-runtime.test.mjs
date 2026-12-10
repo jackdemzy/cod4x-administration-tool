@@ -162,6 +162,15 @@ test('persisted state and the logs view are redacted, including the instance RCO
   assert.equal(logs.output.includes('should-not-leak'), false);
 });
 
+test('a linked Log folder is refused by the logs view', async t => {
+  const { runtime, home, paths } = await fixture(t);
+  const outside = path.join(home, 'outside-logs');
+  await fs.mkdir(outside);
+  await fs.writeFile(path.join(outside, 'secret.log'), 'outside');
+  await fs.symlink(outside, paths.logDir, 'dir');
+  await assert.rejects(runtime.logs(), { code: 'INSTALL_ARCHIVE_INVALID' });
+});
+
 test('output goes through pipes on Linux too: no raw output file on disk', async t => {
   const { runtime, fake, launch, paths } = await fixture(t);
   await fs.mkdir(path.dirname(paths.stdout), { recursive: true });

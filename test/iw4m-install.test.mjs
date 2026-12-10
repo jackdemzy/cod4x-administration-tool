@@ -522,3 +522,18 @@ test('a linked .removed folder gets no directories when a rollback moves files a
   await assert.rejects(rollbackIw4m({ instance: instance(), pointId: first, store, pointStore: points, guard }));
   assert.deepEqual(await fs.readdir(outside), []);
 });
+
+test('an update never writes through a hard-linked release file', async t => {
+  const { zip, install, root, app, store, instance, download } = await installed(t);
+  const outside = path.join(root, 'outside.dll');
+  await fs.writeFile(outside, 'keep-me');
+  await fs.rm(app('Lib', 'IW4MAdmin.dll'));
+  await fs.link(outside, app('Lib', 'IW4MAdmin.dll'));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  // With restore points the capture already refuses the hard link; without them the copy must not write through it.
+  await assert.rejects(install(release('v2')), { code: 'RESTORE_POINT_FAILED' });
+  assert.equal(await read(outside), 'keep-me');
+  await installIw4m({ instance: instance(), release: release('v2'), guard: (id, action, options) => options.change(), store, pointStore: null, download });
+  assert.equal(await read(outside), 'keep-me');
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-2');
+});
