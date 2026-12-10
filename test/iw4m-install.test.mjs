@@ -405,7 +405,7 @@ test('the sweep keeps every backup when a point cannot be read', async t => {
   assert.equal((await fs.readdir(backups)).length, 2);
 });
 
-test('the bootstrap settings use the instance webfront port', async t => {
+test('the bootstrap runs without a webfront, so no port can collide', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-boot-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const spawn = () => {
@@ -415,7 +415,7 @@ test('the bootstrap settings use the instance webfront port', async t => {
   };
   await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960, iw4m: { enabled: true, port: 1625, whitelist: [] } }, gameLogFile: path.join(dir, 'g.log'), spawn, timeoutMs: 50 }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
   const settings = JSON.parse(await read(path.join(dir, 'Configuration', 'IW4MAdminSettings.json')));
-  assert.equal(settings.Webfront.BindUrl, 'http://0.0.0.0:1625');
+  assert.equal(settings.Webfront.Enabled, false);
 });
 
 test('a rollback through a linked iw4madmin folder is refused before any directory is created', async t => {
@@ -441,6 +441,14 @@ test('an update over a damaged release manifest fails with IW4M_MANIFEST_INVALID
   await assert.rejects(install(release('v2')), { code: 'IW4M_MANIFEST_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
   assert.equal(await read(app('Lib', 'Old.dll')), 'old');
+});
+
+test('a manifest entry that is not a canonical path is IW4M_MANIFEST_INVALID and the database stays', async t => {
+  const { zip, install, app, instance } = await installed(t);
+  await fs.writeFile(path.join(instance().homePath, 'iw4madmin', 'release-manifest.json'), JSON.stringify({ tag: 'v1', files: ['Lib/IW4MAdmin.dll', './Database/Database.db'] }));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'IW4M_MANIFEST_INVALID' });
+  assert.equal(await read(app('Database', 'Database.db')), 'db-v1');
 });
 
 test('a rollback that fails half way puts today\'s release back through its own point', async t => {
