@@ -81,9 +81,12 @@ test('an identity mismatch after health is IW4M_IDENTITY_MISMATCH', async t => {
   const start = runtime.start(launch);
   while (!fake.spawned.length) await new Promise(resolve => setTimeout(resolve, 2));
   await new Promise(resolve => setTimeout(resolve, 20));
-  fake.reuse(fake.spawned[0].pid);
+  const child = fake.processes.get(fake.spawned[0].pid).child;
+  let signalled = false; child.kill = () => { signalled = true; };
+  fake.reuse(child.pid);
   probe.healthAfter = 0;
   await assert.rejects(start, { code: 'IW4M_IDENTITY_MISMATCH' });
+  assert.equal(signalled, false); // the PID may belong to another process now
 });
 
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {

@@ -78,19 +78,20 @@ test('fresh install extracts into app, records the tag and makes an iw4m.change 
   assert.equal(list.length, 1);
   assert.equal(list[0].action, 'iw4m.change');
   assert.equal(list[0].pointId, result.pointId);
-  assert.deepEqual(list[0].parts, ['iw4mfiles', 'record']);
+  assert.deepEqual(list[0].parts, ['iw4mdb', 'iw4mfiles', 'record']);
+  assert.equal((await points.read('local:alpha', result.pointId)).manifest.refs.iw4mdb, undefined);
   assert.deepEqual(await points.list('default-runtime'), []);
   const manifest = JSON.parse(await read(path.join(store.get('alpha').homePath, 'iw4madmin', 'release-manifest.json')));
   assert.equal(manifest.tag, 'v1');
   assert.ok(manifest.files.includes('Lib/IW4MAdmin.dll'));
 });
 
-test('fresh install with needsDbBootstrap runs the bootstrap release and copies its database', async t => {
-  const { zip, install, app, downloads } = await fixture(t);
+test('fresh install with needsDbBootstrap runs the bootstrap release and copies its database; rollback moves it aside', async t => {
+  const { zip, install, app, downloads, instance, store, points } = await fixture(t);
   zip(release('v1', true).url, base);
   zip(IW4M_DB_BOOTSTRAP_RELEASE.url, { 'Lib/IW4MAdmin.dll': 'bootstrap' });
   let ran = null;
-  await install(release('v1', true), {
+  const result = await install(release('v1', true), {
     bootstrap: async ({ appDir, gameLogFile }) => {
       assert.match(gameLogFile, /games_mp\.log$/);
       ran = await read(path.join(appDir, 'Lib', 'IW4MAdmin.dll'));
@@ -103,6 +104,11 @@ test('fresh install with needsDbBootstrap runs the bootstrap release and copies 
   assert.deepEqual(downloads, [release('v1', true).url, IW4M_DB_BOOTSTRAP_RELEASE.url]);
   assert.equal(await read(app('Database', 'Database.db')), 'migrated');
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  // Rolling back the first install leaves no database, so the next install bootstraps again.
+  await rollbackIw4m({ instance: instance(), pointId: result.pointId, store, pointStore: points });
+  assert.equal(await exists(app('Database', 'Database.db')), false);
+  assert.equal(await exists(app('Lib', 'IW4MAdmin.dll')), false);
+  assert.equal(store.get('alpha').iw4mInstalledTag, null);
 });
 
 test('bootstrap failure leaves app untouched and removes the scratch folder', async t => {
