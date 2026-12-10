@@ -49,7 +49,7 @@ async function fixture(t, { maxBytes, maxAutomatic } = {}) {
   };
   const instance = () => store.get('alpha');
   const app = (...parts) => path.join(instance().homePath, 'iw4madmin', 'app', ...parts);
-  const install = (rel, extra = {}) => installIw4m({ instance: instance(), release: rel, guard, store, pointStore: points, download, bootstrap: async () => { throw new Error('bootstrap not expected'); }, ...extra });
+  const install = (rel, extra = {}) => installIw4m({ instance: instance(), release: rel, guard, store, pointStore: points, download, gameLogFile: path.join(root, 'game', 'main', 'games_mp.log'), bootstrap: async () => { throw new Error('bootstrap not expected'); }, ...extra });
   return { root, store, points, manager, guard, zip, download, downloads, instance, app, install };
 }
 const base = { 'Lib/IW4MAdmin.dll': 'dll-1', 'Lib/Old.dll': 'old', 'Configuration/DefaultSettings.json': '{}', 'Plugins/ScriptPlugins/a.js': 'a' };
@@ -91,7 +91,8 @@ test('fresh install with needsDbBootstrap runs the bootstrap release and copies 
   zip(IW4M_DB_BOOTSTRAP_RELEASE.url, { 'Lib/IW4MAdmin.dll': 'bootstrap' });
   let ran = null;
   await install(release('v1', true), {
-    bootstrap: async ({ appDir }) => {
+    bootstrap: async ({ appDir, gameLogFile }) => {
+      assert.match(gameLogFile, /games_mp\.log$/);
       ran = await read(path.join(appDir, 'Lib', 'IW4MAdmin.dll'));
       await fs.mkdir(path.join(appDir, 'Database'), { recursive: true });
       await fs.writeFile(path.join(appDir, 'Database', 'Database.db'), 'migrated');
@@ -335,4 +336,23 @@ test('generic manual points leave IW4MAdmin files, database and installed tag al
   assert.ok(generic.skipped.includes('iw4mfiles') && generic.skipped.includes('iw4mdb'));
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-2');
   assert.equal(store.get('alpha').iw4mInstalledTag, 'v2');
+});
+
+test('a fresh install that needs the bootstrap without a game log is IW4M_GAME_LOG_NOT_CONFIGURED before any download', async t => {
+  const { zip, install, downloads, app } = await fixture(t);
+  zip(release('v1', true).url, base);
+  await assert.rejects(install(release('v1', true), { gameLogFile: null }), { code: 'IW4M_GAME_LOG_NOT_CONFIGURED' });
+  assert.deepEqual(downloads, []);
+  assert.equal(await exists(app()), false);
+});
+
+test('a rollback puts the release manifest of that release back', async t => {
+  const { zip, install, store, points, instance } = await installed(t);
+  const manifestFile = path.join(instance().homePath, 'iw4madmin', 'release-manifest.json');
+  const before = await read(manifestFile);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  const { pointId } = await install(release('v2'));
+  assert.equal(JSON.parse(await read(manifestFile)).tag, 'v2');
+  await rollbackIw4m({ instance: instance(), pointId, store, pointStore: points });
+  assert.equal(await read(manifestFile).then(text => JSON.stringify(JSON.parse(text))), JSON.stringify(JSON.parse(before)));
 });
