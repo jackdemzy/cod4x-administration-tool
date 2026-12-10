@@ -600,3 +600,13 @@ test('a rollback moves a linked Database.db-shm aside instead of leaving it for 
   assert.equal(await exists(app('Database', 'Database.db-shm')), false);
   assert.equal(await read(outside), 'x');
 });
+
+test('a linked Database.db-shm is refused when no database exists and no backup runs', async t => {
+  const { zip, install, root, app } = await installed(t);
+  await fs.rm(app('Database', 'Database.db'));
+  await fs.writeFile(path.join(root, 'outside.shm'), 'x');
+  await fs.symlink(path.join(root, 'outside.shm'), app('Database', 'Database.db-shm'));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
