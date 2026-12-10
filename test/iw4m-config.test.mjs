@@ -95,19 +95,19 @@ test('write is atomic with mode 0600, restore puts back the previous text or rem
   const file = path.join(directory, 'Configuration', 'IW4MAdminSettings.json');
   const first = await writeIw4mSettings(file, { a: 1 }, { home: directory });
   assert.equal(first.previous, null);
-  assert.deepEqual(await readIw4mSettings(file), { a: 1 });
+  assert.deepEqual(await readIw4mSettings(file, { home: directory }), { a: 1 });
   if (process.platform !== 'win32') assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
   const second = await writeIw4mSettings(file, { a: 2 }, { home: directory });
   assert.deepEqual(JSON.parse(second.previous), { a: 1 });
   await restoreIw4mSettings(file, second.previous, { home: directory });
-  assert.deepEqual(await readIw4mSettings(file), { a: 1 });
+  assert.deepEqual(await readIw4mSettings(file, { home: directory }), { a: 1 });
   await restoreIw4mSettings(file, null, { home: directory });
-  assert.equal(await readIw4mSettings(file), null);
+  assert.equal(await readIw4mSettings(file, { home: directory }), null);
   assert.deepEqual(await fs.readdir(path.dirname(file)), [], 'no temp files left');
   await fs.writeFile(file, '﻿{"b":true}');
-  assert.deepEqual(await readIw4mSettings(file), { b: true }, 'a BOM written by Windows tools is accepted');
+  assert.deepEqual(await readIw4mSettings(file, { home: directory }), { b: true }, 'a BOM written by Windows tools is accepted');
   await fs.writeFile(file, '{broken');
-  await assert.rejects(readIw4mSettings(file), { code: 'IW4M_SETTINGS_INVALID' });
+  await assert.rejects(readIw4mSettings(file, { home: directory }), { code: 'IW4M_SETTINGS_INVALID' });
 });
 
 test('settings are never written through a linked Configuration folder', async t => {
@@ -129,4 +129,17 @@ test('iw4mInside accepts names that only start with two dots and refuses a real 
   assert.equal(await iw4mInside(root, '..version'), path.join(root, '..version'));
   await assert.rejects(iw4mInside(root, '../x'), { code: 'INSTALL_ARCHIVE_INVALID' });
   await assert.rejects(iw4mInside(root, '..'), { code: 'INSTALL_ARCHIVE_INVALID' });
+});
+
+test('readIw4mSettings refuses a linked settings file and needs the home', async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-read-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const outside = path.join(directory, 'outside.json');
+  await fs.writeFile(outside, '{"foreign":true}');
+  const home = path.join(directory, 'home');
+  const file = path.join(home, 'Configuration', 'IW4MAdminSettings.json');
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.symlink(outside, file);
+  await assert.rejects(readIw4mSettings(file, { home }), { code: 'INSTALL_ARCHIVE_INVALID' });
+  await assert.rejects(readIw4mSettings(file), { code: 'IW4M_SETTINGS_INVALID' });
 });

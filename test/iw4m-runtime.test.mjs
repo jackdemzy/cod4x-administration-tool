@@ -196,6 +196,19 @@ test('the run is on disk while the health gate still waits', async t => {
   await assert.rejects(pending, { code: 'IW4M_START_TIMEOUT' });
 });
 
+test('a run found again as STARTING after a backend restart is adopted and becomes RUNNING on a ready probe', async t => {
+  const { runtime, launch, make, probe } = await fixture(t, { healthAfter: null, startTimeoutMs: 2000 });
+  const pending = runtime.start(launch).catch(() => {});
+  await new Promise(resolve => setTimeout(resolve, 60));
+  const restarted = make(); await restarted.load();
+  assert.equal(restarted.state.status, 'STARTING');
+  assert.equal(restarted.running, true);
+  probe.healthAfter = 0;
+  assert.equal((await restarted.health()).status, 'HEALTHY');
+  assert.equal(restarted.state.status, 'RUNNING');
+  await pending;
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
