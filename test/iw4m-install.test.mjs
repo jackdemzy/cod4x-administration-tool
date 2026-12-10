@@ -417,3 +417,16 @@ test('the bootstrap settings use the instance webfront port', async t => {
   const settings = JSON.parse(await read(path.join(dir, 'Configuration', 'IW4MAdminSettings.json')));
   assert.equal(settings.Webfront.BindUrl, 'http://0.0.0.0:1625');
 });
+
+test('a rollback through a linked iw4madmin folder is refused before any directory is created', async t => {
+  const { zip, install, root, instance, store, points } = await fixture(t);
+  zip(release('v1').url, base);
+  const { pointId } = await install(release('v1'));
+  const home = instance().homePath;
+  await fs.rename(path.join(home, 'iw4madmin'), path.join(root, 'moved'));
+  const outside = path.join(root, 'outside-root');
+  await fs.mkdir(outside);
+  await fs.symlink(outside, path.join(home, 'iw4madmin'), 'dir');
+  await assert.rejects(rollbackIw4m({ instance: instance(), pointId, store, pointStore: points }), { code: 'RESTORE_POINT_INVALID' });
+  assert.deepEqual(await fs.readdir(outside), []);
+});
