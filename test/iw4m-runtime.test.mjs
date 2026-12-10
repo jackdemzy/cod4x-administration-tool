@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { appendFileSync } from 'node:fs';
 import { Iw4mRuntime, redactIw4mOutput, iw4mLaunchArguments } from '../lib/iw4m-runtime.mjs';
 import { iw4mPaths } from '../lib/iw4m-config.mjs';
 import { IW4M_CONSTANTS } from '../lib/iw4m-release.mjs';
@@ -67,8 +66,9 @@ test('an early exit after the RCON retry message is IW4M_SERVER_UNREACHABLE with
   // The child writes to its stdout file (Linux) right before it exits.
   const original = fake.spawn;
   runtime.spawn = (file, args, options) => {
-    appendFileSync(paths.stdout, 'IW4MAdmin.Application.Misc.NetworkException: NetworkException: Reached maximum retry attempts to send RCon data to server\n');
-    return original(file, args, options);
+    const child = original(file, args, options);
+    setTimeout(() => child.stdout.emit('data', Buffer.from('IW4MAdmin.Application.Misc.NetworkException: NetworkException: Reached maximum retry attempts to send RCon data to server\n')), 1);
+    return child;
   };
   fake.behaviour.exitDuringStartup = 1;
   const start = runtime.start(launch);
@@ -157,4 +157,27 @@ test('persisted state and the logs view are redacted, including the instance RCO
   assert.equal(logs.logFile, 'IW4MAdmin-2026-12-09.log');
   for (const secret of ['RconPw42', 's3cret', 'Data Source=db', 'pw\n']) assert.equal(logs.iw4mLog.includes(secret), false, secret);
   assert.equal(logs.output.includes('should-not-leak'), false);
+});
+
+test('output goes through pipes on Linux too: no raw output file on disk', async t => {
+  const { runtime, fake, launch, paths } = await fixture(t);
+  await fs.mkdir(path.dirname(paths.stdout), { recursive: true });
+  await fs.writeFile(paths.stdout, 'old raw rcon_password x');
+  await runtime.start(launch);
+  assert.deepEqual(fake.spawned[0].options.stdio, ['ignore', 'pipe', 'pipe']);
+  await assert.rejects(fs.access(paths.stdout), { code: 'ENOENT' });
+  assert.equal((await runtime.outputTail()).includes('should-not-leak'), false);
+  await runtime.stop();
+});
+
+test('a failed inspection never counts as stopped', async t => {
+  const { runtime, launch } = await fixture(t);
+  await runtime.start(launch);
+  const inspect = runtime.inspect;
+  runtime.inspect = async () => ({ alive: null });
+  await assert.rejects(runtime.stop(), { code: 'IW4M_STOP_FAILED' });
+  assert.equal(runtime.running, true);
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_RUNNING' });
+  runtime.inspect = inspect;
+  assert.equal((await runtime.stop()).status, 'STOPPED');
 });

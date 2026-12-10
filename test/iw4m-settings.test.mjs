@@ -73,4 +73,9 @@ test('store: a webfront port is unique across instances and a clone does not inh
   assert.equal(clone.iw4mInstalledTag, null);
   await assert.rejects(store.setIw4m('public-02', { enabled: true, port: 1624 }), { code: 'IW4M_PORT_IN_USE' });
   assert.equal((await store.setIw4m('public-02', { enabled: true, port: 1625 })).iw4m.port, 1625);
+  // Disabled instances keep the default port without blocking anyone (Codex #129).
+  await store.setIw4m('public-02', { enabled: false, port: 1624 });
+  await store.setIw4m('public-01', { enabled: false, port: 1624 });
+  assert.equal((await store.setIw4m('public-02', { enabled: true, port: 1624 })).iw4m.enabled, true);
+  await assert.rejects(store.setIw4m('public-01', { enabled: true, port: 1624 }), { code: 'IW4M_PORT_IN_USE' });
 });

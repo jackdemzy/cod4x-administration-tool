@@ -304,3 +304,35 @@ test('pointBringsCode counts a differing iw4mInstalledTag in the record as code'
   assert.equal(pointBringsCode(manifest, ['record'], { serverCore: null, plugins: [], iw4mInstalledTag: 'v2' }), true);
   assert.equal(pointBringsCode(manifest, ['record'], { serverCore: null, plugins: [], iw4mInstalledTag: 'v1' }), false);
 });
+
+test('a repair of a missing Lib keeps the existing database and never bootstraps over it', async t => {
+  const { zip, install, app, store, points } = await installed(t);
+  await fs.rm(app('Lib'), { recursive: true });
+  zip(release('v1', true).url, base);
+  const { pointId } = await install(release('v1', true), { bootstrap: async () => { throw new Error('must not bootstrap over a database'); } });
+  assert.equal(await read(app('Database', 'Database.db')), 'db-v1');
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  assert.equal(await read(app('Configuration', 'IW4MAdminSettings.json')), '{"mine":true}');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v1');
+  assert.ok((await points.read('local:alpha', pointId)).manifest.refs.iw4mdb);
+});
+
+test('generic manual points leave IW4MAdmin files, database and installed tag alone', async t => {
+  const { zip, install, app, store, manager, points } = await installed(t);
+  const manual = await manager.createRestorePoint('alpha');
+  assert.equal(manual.parts.includes('iw4mfiles'), false);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  const update = await install(release('v2'));
+  await fs.writeFile(app('Database', 'Database.db'), 'db-v2');
+  const result = await manager.restoreRestorePoint('alpha', manual.pointId, {}, { canCode: true });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-2');
+  assert.equal(await read(app('Database', 'Database.db')), 'db-v2');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v2');
+  const safety = await points.read('local:alpha', result.safetyPointId);
+  assert.equal(safety.manifest.parts.includes('iw4mfiles'), false);
+  // An iw4m.change point through the generic restore: iw4m parts are skipped, the tag stays.
+  const generic = await manager.restoreRestorePoint('alpha', update.pointId, {}, { canCode: true });
+  assert.ok(generic.skipped.includes('iw4mfiles') && generic.skipped.includes('iw4mdb'));
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-2');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v2');
+});
