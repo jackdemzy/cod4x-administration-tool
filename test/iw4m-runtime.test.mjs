@@ -176,6 +176,17 @@ test('persisted state and the logs view are redacted, including the instance RCO
   assert.equal(logs.output.includes('should-not-leak'), false);
 });
 
+test('after a backend restart the on-disk log is served only with the secrets rehydrated', async t => {
+  const { make, paths } = await fixture(t);
+  await fs.mkdir(paths.logDir, { recursive: true });
+  await fs.writeFile(path.join(paths.logDir, 'IW4MAdmin-x.log'), 'Connecting with RconPw42\n');
+  const fresh = make(); await fresh.load();
+  assert.equal((await fresh.logs()).iw4mLog, '');
+  const rehydrated = make(); await rehydrated.load({ secrets: ['RconPw42'] });
+  const log = (await rehydrated.logs()).iw4mLog;
+  assert.match(log, /Connecting with \[redacted\]/);
+});
+
 test('a linked Log folder is refused by the logs view', async t => {
   const { runtime, home, paths } = await fixture(t);
   const outside = path.join(home, 'outside-logs');
@@ -250,6 +261,7 @@ test('a hard-linked log file is not served by the logs view', async t => {
   await fs.writeFile(outside, 'foreign secret line\n');
   await fs.mkdir(paths.logDir, { recursive: true });
   await fs.link(outside, path.join(paths.logDir, 'IW4MAdmin-x.log'));
+  runtime.setSecrets([]);
   assert.equal((await runtime.logs()).iw4mLog.includes('foreign'), false);
 });
 
