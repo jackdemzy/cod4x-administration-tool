@@ -24,7 +24,7 @@ async function fixture(t, { platform = 'linux', healthAfter = 3, ...options } = 
   const execCalls = [];
   const execFileAsync = async (file, args) => { execCalls.push([file, ...args]); fake.kill(Number(args[1]), 'SIGKILL'); return { stdout: '' }; };
   const make = () => new Iw4mRuntime({ instanceId: 'iw4m-test', platform, stateFile: paths.state, paths, spawn: fake.spawn, inspect, kill: fake.kill,
-    execFileAsync, health, getuid: () => 1000, env: { PATH: '/usr/bin', HOME: home, SECRET: 'poisoned' }, onEvent: event => events.push(event), startTimeoutMs: 300, stopTimeoutMs: 200, pollMs: 5, ...options });
+    execFileAsync, health, getuid: () => 1000, geteuid: () => 1000, env: { PATH: '/usr/bin', HOME: home, SECRET: 'poisoned' }, onEvent: event => events.push(event), startTimeoutMs: 300, stopTimeoutMs: 200, pollMs: 5, ...options });
   const runtime = make(); await runtime.load();
   return { home, fake, paths, events, probe, make, runtime, execCalls, launch: { dotnetPath: '/usr/lib/dotnet/dotnet' } };
 }
@@ -87,6 +87,20 @@ test('an identity mismatch after health is IW4M_IDENTITY_MISMATCH', async t => {
   probe.healthAfter = 0;
   await assert.rejects(start, { code: 'IW4M_IDENTITY_MISMATCH' });
   assert.equal(signalled, false); // the PID may belong to another process now
+});
+
+test('an effective root UID (sudo) on Linux is IW4M_ROOT_BLOCKED too', async t => {
+  const { runtime, launch, fake } = await fixture(t, { geteuid: () => 0 });
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
+  assert.equal(fake.spawned.length, 0);
+});
+
+test('a start whose process start time cannot be captured fails closed and stops its own child', async t => {
+  const { runtime, launch, fake } = await fixture(t);
+  runtime.inspect = async pid => ({ ...(await fake.inspect(pid)), startTime: null });
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_START_FAILED' });
+  assert.equal(runtime.running, false);
+  assert.equal(fake.processes.get(fake.spawned[0].pid).alive, false);
 });
 
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
