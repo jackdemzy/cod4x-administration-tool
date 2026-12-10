@@ -453,3 +453,14 @@ test('a rollback that fails half way puts today\'s release back through its own 
   assert.equal(await exists(app('Lib', 'Old.dll')), false);
   assert.equal(store.get('alpha').iw4mInstalledTag, 'v2');
 });
+
+test('a linked db-backups folder is never swept or written', async t => {
+  const { root, instance, points } = await installed(t);
+  const outside = path.join(root, 'outside-backups');
+  await fs.mkdir(path.join(outside, 'precious'), { recursive: true });
+  const backups = path.join(instance().homePath, 'iw4madmin', 'db-backups');
+  await fs.rm(backups, { recursive: true, force: true });
+  await fs.symlink(outside, backups, 'dir');
+  await assert.rejects(sweepIw4mDbBackups({ instance: instance(), store: points }), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.deepEqual(await fs.readdir(outside), ['precious']);
+});
