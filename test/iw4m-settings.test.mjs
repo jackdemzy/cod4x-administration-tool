@@ -92,3 +92,11 @@ test('store: restoring a record cannot bring back a webfront port another instan
   await assert.rejects(store.replaceRecord('public-01', old), { code: 'IW4M_PORT_IN_USE' });
   assert.equal(store.get('public-01').iw4m.port, 1625);
 });
+
+test('store: creating an instance cannot take an enabled webfront port another instance listens on', async t => {
+  const { store, input } = await fixture(t);
+  await store.create(input);
+  await store.setIw4m('public-01', { enabled: true, port: 1624 });
+  await assert.rejects(store.create({ ...input, id: 'public-02', name: 'Public 02', port: 28961, iw4m: { enabled: true, port: 1624 } }), { code: 'IW4M_PORT_IN_USE' });
+  assert.throws(() => store.get('public-02'), { code: 'INSTANCE_NOT_FOUND' });
+});

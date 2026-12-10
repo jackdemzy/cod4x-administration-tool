@@ -184,3 +184,9 @@ test('a failed inspection never counts as stopped', async t => {
   runtime.inspect = inspect;
   assert.equal((await runtime.stop()).status, 'STOPPED');
 });
+
+test('a health probe that never answers ends in IW4M_START_TIMEOUT, not a hang', async t => {
+  const { runtime, launch } = await fixture(t, { health: () => new Promise(() => {}) });
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_START_TIMEOUT' });
+  assert.notEqual(runtime.state.status, "STARTING");
+});
