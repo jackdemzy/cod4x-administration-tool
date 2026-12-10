@@ -430,3 +430,12 @@ test('a rollback through a linked iw4madmin folder is refused before any directo
   await assert.rejects(rollbackIw4m({ instance: instance(), pointId, store, pointStore: points }), { code: 'RESTORE_POINT_INVALID' });
   assert.deepEqual(await fs.readdir(outside), []);
 });
+
+test('an update over a damaged release manifest fails with IW4M_MANIFEST_INVALID and changes nothing', async t => {
+  const { zip, install, app, instance } = await installed(t);
+  await fs.writeFile(path.join(instance().homePath, 'iw4madmin', 'release-manifest.json'), '{"tag":"v1","fi');
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'IW4M_MANIFEST_INVALID' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  assert.equal(await read(app('Lib', 'Old.dll')), 'old');
+});
