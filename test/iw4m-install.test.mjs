@@ -9,7 +9,7 @@ import AdmZip from 'adm-zip';
 import { ServerInstanceStore } from '../lib/server-instance-store.mjs';
 import { ServerInstanceManager } from '../lib/server-instance-manager.mjs';
 import { RestorePointStore } from '../lib/restore-points.mjs';
-import { pointBringsCode, restoreInstanceParts } from '../lib/instance-restore-points.mjs';
+import { pointBringsCode, restoreInstanceParts, collectInstanceParts } from '../lib/instance-restore-points.mjs';
 import { installIw4m, rollbackIw4m, runIw4mDbBootstrap, sweepIw4mDbBackups } from '../lib/iw4m-install.mjs';
 import { IW4M_DB_BOOTSTRAP_RELEASE, IW4M_CONSTANTS } from '../lib/iw4m-release.mjs';
 
@@ -636,4 +636,29 @@ test('a database file in other casing is refused instead of dropping out of the 
   zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
   await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('a manifest entry "." is IW4M_MANIFEST_INVALID before anything is copied', async t => {
+  const { zip, install, app, instance } = await installed(t);
+  await fs.writeFile(path.join(instance().homePath, 'iw4madmin', 'release-manifest.json'), JSON.stringify({ tag: 'v1', files: ['.'] }));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'IW4M_MANIFEST_INVALID' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('the sweep keeps every backup when the list holds an unreadable point', async t => {
+  const { zip, install, points, instance } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await install(release('v2'));
+  const backups = path.join(instance().homePath, 'iw4madmin', 'db-backups');
+  await fs.mkdir(path.join(backups, 'orphan'));
+  const listed = { list: async subject => [...await points.list(subject), { pointId: 'broken', valid: false, parts: [] }], read: (...args) => points.read(...args) };
+  assert.deepEqual(await sweepIw4mDbBackups({ instance: instance(), store: listed }), []);
+  assert.equal((await fs.readdir(backups)).length, 2);
+});
+
+test('the capture refuses files beyond the store limit before reading them', async t => {
+  const { instance, app } = await installed(t);
+  await fs.writeFile(app('Plugins', 'Big.dll'), 'x'.repeat(4096));
+  await assert.rejects(collectInstanceParts(instance(), ['iw4mfiles'], { maxBytes: 1024 }), { code: 'RESTORE_POINT_TOO_LARGE' });
 });
