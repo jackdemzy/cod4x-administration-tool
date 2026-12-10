@@ -356,3 +356,16 @@ test('a rollback puts the release manifest of that release back', async t => {
   await rollbackIw4m({ instance: instance(), pointId, store, pointStore: points });
   assert.equal(await read(manifestFile).then(text => JSON.stringify(JSON.parse(text))), JSON.stringify(JSON.parse(before)));
 });
+
+test('a linked directory in the app tree is refused before anything is copied through it', async t => {
+  const { zip, install, app, root, guard, store, points, instance, download } = await installed(t);
+  const outside = path.join(root, 'outside');
+  await fs.mkdir(outside);
+  await fs.rename(app('Lib'), path.join(outside, 'Lib'));
+  await fs.symlink(path.join(outside, 'Lib'), app('Lib'), 'dir');
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  // Without a restore-point store (guardFor's fallback) the change runs directly.
+  const direct = (id, action, options) => options.change();
+  await assert.rejects(installIw4m({ instance: instance(), release: release('v2'), guard: direct, store, pointStore: null, download }), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.equal(await read(path.join(outside, 'Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
