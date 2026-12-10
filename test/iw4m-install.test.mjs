@@ -537,3 +537,11 @@ test('an update never writes through a hard-linked release file', async t => {
   assert.equal(await read(outside), 'keep-me');
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-2');
 });
+
+test('a hard-linked Database.db is refused before an update', async t => {
+  const { zip, install, root, app } = await installed(t);
+  await fs.link(app('Database', 'Database.db'), path.join(root, 'outside.db'));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
