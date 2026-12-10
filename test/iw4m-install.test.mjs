@@ -407,6 +407,31 @@ test('the sweep reads only point manifests, never their files', async t => {
   assert.deepEqual(await sweepIw4mDbBackups({ instance: instance(), store: points }), ['orphan-x']);
 });
 
+test('a failed update moves the new release\'s Configuration files aside again', async t => {
+  const { zip, install, app, store } = await installed(t);
+  zip(release('v2').url, { ...base, 'Lib/IW4MAdmin.dll': 'dll-v2', 'Configuration/NewPluginDefaults.json': '{}' });
+  const original = store.setIw4mInstalledTag.bind(store);
+  store.setIw4mInstalledTag = async () => { throw Object.assign(new Error('boom'), { code: 'STORE_FAILED' }); };
+  await assert.rejects(install(release('v2')), error => error.rolledBack === true);
+  store.setIw4mInstalledTag = original;
+  assert.equal(await exists(app('Configuration', 'NewPluginDefaults.json')), false);
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('a rollback refuses a database backup reached through a linked db-backups folder', async t => {
+  const { zip, install, app, store, points, guard, instance, root } = await installed(t);
+  await fs.writeFile(app('Database', 'Database.db'), 'db-1');
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
+  const { pointId } = await install(release('v2'));
+  const backups = path.join(instance().homePath, 'iw4madmin', 'db-backups');
+  const moved = path.join(root, 'moved-backups');
+  await fs.rename(backups, moved);
+  await fs.symlink(moved, backups, 'dir');
+  // Directly through the restore (the rollback's own backup step refuses the link earlier).
+  await assert.rejects(restoreInstanceParts(instance(), await points.read('local:alpha', pointId), ['record', 'iw4mfiles', 'iw4mdb'], { store, recordFields: ['iw4mInstalledTag'] }), error => error.code === 'RESTORE_POINT_INVALID' && error.beforeWrite === true);
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-v2');
+});
+
 test('the sweep deletes exactly the backup of a pruned point', async t => {
   const { zip, install, points, instance } = await installed(t, { maxAutomatic: 2 });
   const dirs = [];

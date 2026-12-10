@@ -186,6 +186,16 @@ test('a stderr chunk between two parts of a stdout line does not split its secre
   await runtime.stop();
 });
 
+test('the run is on disk while the health gate still waits', async t => {
+  const { runtime, launch, paths, probe } = await fixture(t, { healthAfter: null, startTimeoutMs: 200 });
+  const pending = runtime.start(launch);
+  await new Promise(resolve => setTimeout(resolve, 60));
+  const stored = JSON.parse(await fs.readFile(paths.state, 'utf8'));
+  assert.equal(stored.status, 'STARTING');
+  assert.ok(stored.pid);
+  await assert.rejects(pending, { code: 'IW4M_START_TIMEOUT' });
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
