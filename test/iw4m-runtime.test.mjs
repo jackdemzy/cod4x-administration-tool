@@ -235,6 +235,24 @@ test('a start that fails validation keeps the last run\'s secrets for its output
   assert.equal((await runtime.outputTail()).includes('OldRcon77'), false);
 });
 
+test('a stalled health probe makes health() answer not ready instead of hanging', async t => {
+  const { runtime, launch } = await fixture(t, { probeTimeoutMs: 20 });
+  await runtime.start(launch);
+  runtime.probe = () => new Promise(() => {});
+  const result = await runtime.health();
+  assert.equal(result.ready, false);
+  assert.equal(result.status, 'DEGRADED');
+});
+
+test('a hard-linked log file is not served by the logs view', async t => {
+  const { home, paths, runtime } = await fixture(t);
+  const outside = path.join(home, 'outside.log');
+  await fs.writeFile(outside, 'foreign secret line\n');
+  await fs.mkdir(paths.logDir, { recursive: true });
+  await fs.link(outside, path.join(paths.logDir, 'IW4MAdmin-x.log'));
+  assert.equal((await runtime.logs()).iw4mLog.includes('foreign'), false);
+});
+
 test('output goes through pipes on Linux too: no raw output file on disk', async t => {
   const { runtime, fake, launch, paths } = await fixture(t);
   await fs.mkdir(path.dirname(paths.stdout), { recursive: true });
