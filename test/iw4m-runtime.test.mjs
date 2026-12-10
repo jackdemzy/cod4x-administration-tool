@@ -138,6 +138,18 @@ test('restart holds the runtime from stop to start: a concurrent start is IW4M_R
   await runtime.stop();
 });
 
+test('a line longer than the output limit is dropped up to its end, also in the next chunk', async t => {
+  const { runtime, launch, fake } = await fixture(t);
+  await runtime.start(launch);
+  const child = fake.processes.get(fake.spawned[0].pid).child;
+  child.stdout.emit('data', Buffer.from('x'.repeat(40 * 1024) + 'Pass'));
+  child.stdout.emit('data', Buffer.from('word=geheim123 tail\nnext line\n'));
+  const output = await runtime.outputTail();
+  assert.equal(output.includes('geheim123'), false);
+  assert.match(output, /next line/);
+  await runtime.stop();
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });

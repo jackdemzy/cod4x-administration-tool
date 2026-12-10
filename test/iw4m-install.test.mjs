@@ -183,10 +183,33 @@ test('runIw4mDbBootstrap: a failed spawn fails at once, and the run gets the nor
     return child;
   };
   const started = Date.now();
-  await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn, env: { PATH: '/bin', TEMP: 'C:\\Temp', SECRET: 'x' } }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
+  await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn, env: { PATH: '/bin', TEMP: 'C:\\Temp', SECRET: 'x' } }), { code: 'IW4M_DOTNET_MISSING' });
   assert.ok(Date.now() - started < 5_000);
   assert.equal(env.TEMP, 'C:\\Temp');
   assert.equal(env.SECRET, undefined);
+});
+
+test('runIw4mDbBootstrap: dotnet missing is IW4M_DOTNET_MISSING; a child that never exits is never copied from', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-boot-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const missing = () => {
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, signalCode: null, kill: () => {} });
+    setImmediate(() => child.emit('error', Object.assign(new Error('ENOENT'), { code: 'ENOENT' })));
+    return child;
+  };
+  await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn: missing }), { code: 'IW4M_DOTNET_MISSING' });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const stuck = () => {
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, signalCode: null, kill: () => {} });
+    setImmediate(async () => {
+      await fs.mkdir(path.join(dir, 'Database'), { recursive: true });
+      await fs.writeFile(path.join(dir, 'Database', 'Database.db'), 'half');
+      child.stdout.write('Migrations are complete!\n');
+      setImmediate(() => t.mock.timers.tick(10_000));
+    });
+    return child;
+  };
+  await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn: stuck }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
 });
 
 test('update keeps settings, database, logs and admin plugins, removes dropped files; rollback brings them back', async t => {
@@ -271,6 +294,35 @@ test('an update removes work folders left by an interrupted install', async t =>
   zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
   await install(release('v2'));
   assert.equal(await exists(stale), false);
+});
+
+test('a failed IW4MAdmin change in recovery: only the IW4MAdmin rollback of the marked point restores it', async t => {
+  const { zip, install, app, store, manager, points, guard, instance } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
+  const { pointId } = await install(release('v2'));
+  await points.markRecovery('local:alpha', pointId);
+  await assert.rejects(manager.restoreRestorePoint('alpha', pointId, {}, { canCode: true }), { code: 'IW4M_ROLLBACK_REQUIRED' });
+  await rollbackIw4m({ instance: instance(), pointId, store, pointStore: points, guard });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+  assert.equal(store.get('alpha').iw4mInstalledTag, 'v1');
+  assert.equal(await points.recovery('local:alpha'), null);
+});
+
+test('an archive with more files than a restore point holds is refused before anything changes', async t => {
+  const { zip, install, app } = await installed(t);
+  const files = { 'Lib/IW4MAdmin.dll': 'dll-v2' };
+  for (let index = 0; index < 2048; index++) files[`wwwroot/f${index}.js`] = 'x';
+  zip(release('v2').url, files);
+  await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('the sweep keeps only the newest .removed folder', async t => {
+  const { points, instance } = await installed(t);
+  const aside = path.join(instance().homePath, 'iw4madmin', '.removed');
+  for (const stamp of ['20261201T000000Z', '20261202T000000Z']) await fs.mkdir(path.join(aside, stamp), { recursive: true });
+  await sweepIw4mDbBackups({ instance: instance(), store: points });
+  assert.deepEqual(await fs.readdir(aside), ['20261202T000000Z']);
 });
 
 test('the sweep deletes exactly the backup of a pruned point', async t => {
