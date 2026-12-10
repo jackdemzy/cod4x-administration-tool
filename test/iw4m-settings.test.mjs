@@ -28,7 +28,8 @@ test('normalizeIw4mSettings: defaults, round trip values and refusals', () => {
   assert.deepEqual(normalizeIw4mSettings(undefined), { enabled: false, port: 1624, whitelist: [] });
   assert.deepEqual(normalizeIw4mSettings({}), { enabled: false, port: 1624, whitelist: [] });
   assert.deepEqual(normalizeIw4mSettings({ enabled: true, port: 1700, whitelist: ['192.168.1.10', '2001:db8::1', '192.168.1.10'] }), { enabled: true, port: 1700, whitelist: ['192.168.1.10', '2001:db8::1'] });
-  for (const bad of [{ port: 0 }, { port: 80 }, { port: 65536 }, { port: '1624' }, { port: 1624.5 }, { whitelist: ['not-an-ip'] }, { whitelist: ['10.0.0.0/8'] }, { whitelist: 'x' },
+  assert.deepEqual(normalizeIw4mSettings({ whitelist: ['192.168.1.0/24', '2001:db8::/32'] }).whitelist, ['192.168.1.0/24', '2001:db8::/32'], 'CIDR ranges as in the IW4MAdmin wiki');
+  for (const bad of [{ port: 0 }, { port: 80 }, { port: 65536 }, { port: '1624' }, { port: 1624.5 }, { whitelist: ['not-an-ip'] }, { whitelist: ['10.0.0.0/33'] }, { whitelist: ['2001:db8::/129'] }, { whitelist: ['10.0.0.0/8/1'] }, { whitelist: ['10.0.0.0/x'] }, { whitelist: 'x' },
     { whitelist: Array.from({ length: 33 }, (_, i) => `10.0.0.${i}`) }, { enabled: 'yes' }, { extra: 1 }, [], 'x']) {
     assert.throws(() => normalizeIw4mSettings(bad), { code: 'IW4M_SETTINGS_INVALID' }, JSON.stringify(bad));
   }

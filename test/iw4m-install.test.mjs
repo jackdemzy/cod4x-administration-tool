@@ -9,7 +9,7 @@ import AdmZip from 'adm-zip';
 import { ServerInstanceStore } from '../lib/server-instance-store.mjs';
 import { ServerInstanceManager } from '../lib/server-instance-manager.mjs';
 import { RestorePointStore } from '../lib/restore-points.mjs';
-import { pointBringsCode } from '../lib/instance-restore-points.mjs';
+import { pointBringsCode, restoreInstanceParts } from '../lib/instance-restore-points.mjs';
 import { installIw4m, rollbackIw4m, runIw4mDbBootstrap, sweepIw4mDbBackups } from '../lib/iw4m-install.mjs';
 import { IW4M_DB_BOOTSTRAP_RELEASE, IW4M_CONSTANTS } from '../lib/iw4m-release.mjs';
 
@@ -427,7 +427,10 @@ test('a rollback through a linked iw4madmin folder is refused before any directo
   const outside = path.join(root, 'outside-root');
   await fs.mkdir(outside);
   await fs.symlink(outside, path.join(home, 'iw4madmin'), 'dir');
-  await assert.rejects(rollbackIw4m({ instance: instance(), pointId, store, pointStore: points, guard }), { code: 'RESTORE_POINT_INVALID' });
+  // Refused at the first path check: the database backup source (INSTALL_ARCHIVE_INVALID) or the restore (RESTORE_POINT_INVALID).
+  await assert.rejects(rollbackIw4m({ instance: instance(), pointId, store, pointStore: points, guard }), error => ['INSTALL_ARCHIVE_INVALID', 'RESTORE_POINT_INVALID'].includes(error.code));
+  // The restore's own check, reached directly.
+  await assert.rejects(restoreInstanceParts(instance(), await points.read('local:alpha', pointId), ['record', 'iw4mfiles', 'iw4mdb'], { store, recordFields: ['iw4mInstalledTag'] }), { code: 'RESTORE_POINT_INVALID' });
   assert.deepEqual(await fs.readdir(outside), []);
 });
 
@@ -474,4 +477,16 @@ test('without restore points a failed update removes its database backup too', a
   await assert.rejects(installIw4m({ instance: instance(), release: release('v2'), guard: direct, store, pointStore: null, download }), { code: 'EIO' });
   store.setIw4mInstalledTag = original;
   assert.deepEqual(await fs.readdir(path.join(instance().homePath, 'iw4madmin', 'db-backups')), []);
+});
+
+test('a linked Database folder is never copied into a backup', async t => {
+  const { zip, install, root, app } = await installed(t);
+  const outside = path.join(root, 'outside-db');
+  await fs.mkdir(outside);
+  await fs.writeFile(path.join(outside, 'Database.db'), 'foreign');
+  await fs.rm(app('Database'), { recursive: true });
+  await fs.symlink(outside, app('Database'), 'dir');
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
 });

@@ -108,7 +108,7 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 - Test: `test/iw4m-settings.test.mjs`, `test/instance-credential-service.test.mjs` (extend)
 
 **Interfaces:**
-- Produces: `normalizeIw4mSettings(input) -> { enabled: boolean, port: number, whitelist: string[] }` (defaults `{ enabled: false, port: 1624, whitelist: [] }`; whitelist entries are IPv4/IPv6 literals, at most 32; invalid → `IW4M_SETTINGS_INVALID`).
+- Produces: `normalizeIw4mSettings(input) -> { enabled: boolean, port: number, whitelist: string[] }` (defaults `{ enabled: false, port: 1624, whitelist: [] }`; whitelist entries are IPv4/IPv6 literals or CIDR ranges such as `192.168.1.0/24` (IW4MAdmin wiki "Webfront"; Codex #129), at most 32; invalid → `IW4M_SETTINGS_INVALID`).
 - Produces: `store.setIw4m(id, settings) -> instance` (same exclusive/persist pattern as `setB3Integration`, line 226); `instance.iw4m` always present after load; `instance.iw4mInstalledTag` (string|null).
 - Produces: `credentialService.setIw4mAccount(id, { clientId, password } | null) -> { set: boolean, clientId: number|null }`; `withRuntimeCredentials` yields `credentials.iw4m` (`{ clientId, password }` or null); `instanceStatus(id)` reports `iw4m: { set, clientId }`, never the password. `iw4m` is excluded from the generic `changeCredential` path (`CREDENTIAL_INVALID`), like `b3auth`.
 
