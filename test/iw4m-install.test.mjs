@@ -464,3 +464,14 @@ test('a linked db-backups folder is never swept or written', async t => {
   await assert.rejects(sweepIw4mDbBackups({ instance: instance(), store: points }), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.deepEqual(await fs.readdir(outside), ['precious']);
 });
+
+test('without restore points a failed update removes its database backup too', async t => {
+  const { zip, store, instance, download } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  const direct = (id, action, options) => options.change();
+  const original = store.setIw4mInstalledTag.bind(store);
+  store.setIw4mInstalledTag = async () => { throw Object.assign(new Error('EIO'), { code: 'EIO' }); };
+  await assert.rejects(installIw4m({ instance: instance(), release: release('v2'), guard: direct, store, pointStore: null, download }), { code: 'EIO' });
+  store.setIw4mInstalledTag = original;
+  assert.deepEqual(await fs.readdir(path.join(instance().homePath, 'iw4madmin', 'db-backups')), []);
+});

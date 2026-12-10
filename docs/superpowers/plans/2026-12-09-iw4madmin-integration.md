@@ -127,7 +127,7 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 **Interfaces:**
 - Consumes: `IW4M_CONSTANTS` (Task 2), `normalizeIw4mSettings` output (Task 3), `gameLogPath(instance, gLog)` from `lib/b3-config.mjs`.
 - Produces: `iw4mPaths(instance) -> { root, app, settings, database, logDir, stdout, stderr, state }` (`root = <home>/iw4madmin`, `app = <root>/app`, `settings = <app>/Configuration/IW4MAdminSettings.json`, `state = <home>/logs/iw4m-runtime-state.json`).
-- Produces: `renderIw4mSettings({ existing /* object|null */, netPort, rconPassword, gameLogFile, settings }) -> object`; `writeIw4mSettings(file, object) -> { previous: string|null }` (atomic, 0600); `restoreIw4mSettings(file, previous)`; `redactIw4mSettings(object) -> object`.
+- Produces: `renderIw4mSettings({ existing /* object|null */, netPort, rconPassword, gameLogFile, settings }) -> object`; `writeIw4mSettings(file, object, { home }) -> { previous: string|null }` (atomic, 0600; refuses a link between the instance home and the file, Codex #129); `restoreIw4mSettings(file, previous, { home })`; `redactIw4mSettings(object) -> object`.
 
 - [ ] **Step 1: Write the failing tests:** `keeps keys IW4MAdmin added` (fixture: `Id`, `MasterUrl`, unknown keys survive unchanged); owned keys set exactly as in Global Constraints; a second server entry in `existing.Servers` is replaced by the single instance entry; `MasterUrl` absent in input stays absent; `rconPassword` empty → throws `RCON_PASSWORD_MISSING`; redaction hides `Servers[].Password`, `Webfront.SslCertificatePassword`, `ConnectionString`, `Id`; file mode `0o600` on POSIX; `restoreIw4mSettings(file, null)` removes the file.
 - [ ] **Step 2:** Run. Expected: FAIL.
