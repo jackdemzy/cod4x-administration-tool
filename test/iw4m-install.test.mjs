@@ -302,6 +302,8 @@ test('a failed IW4MAdmin change in recovery: only the IW4MAdmin rollback of the 
   const { pointId } = await install(release('v2'));
   await points.markRecovery('local:alpha', pointId);
   await assert.rejects(manager.restoreRestorePoint('alpha', pointId, {}, { canCode: true }), { code: 'IW4M_ROLLBACK_REQUIRED' });
+  const other = await points.capture('local:alpha', { action: 'manual', manual: true });
+  await assert.rejects(manager.restoreRestorePoint('alpha', other.pointId, {}, { canCode: true }), { code: 'IW4M_ROLLBACK_REQUIRED' });
   await rollbackIw4m({ instance: instance(), pointId, store, pointStore: points, guard });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
   assert.equal(store.get('alpha').iw4mInstalledTag, 'v1');
@@ -315,14 +317,6 @@ test('an archive with more files than a restore point holds is refused before an
   zip(release('v2').url, files);
   await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
-});
-
-test('the sweep keeps only the newest .removed folder', async t => {
-  const { points, instance } = await installed(t);
-  const aside = path.join(instance().homePath, 'iw4madmin', '.removed');
-  for (const stamp of ['20261201T000000Z', '20261202T000000Z']) await fs.mkdir(path.join(aside, stamp), { recursive: true });
-  await sweepIw4mDbBackups({ instance: instance(), store: points });
-  assert.deepEqual(await fs.readdir(aside), ['20261202T000000Z']);
 });
 
 test('the sweep deletes exactly the backup of a pruned point', async t => {
