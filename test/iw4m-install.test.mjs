@@ -553,3 +553,18 @@ test('a hard-linked Database.db is refused before an update', async t => {
   await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
 });
+
+test('a linked .removed/<stamp> folder gets no directories when a rollback moves files aside', async t => {
+  const { guard, zip, install, root, instance, store, points } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2', 'Lib/New.dll': 'new', 'Configuration/DefaultSettings.json': '{}', 'Plugins/ScriptPlugins/a.js': 'a' });
+  const first = (await points.list('local:alpha')).find(point => point.action === 'iw4m.change').pointId;
+  await install(release('v2'));
+  const when = new Date('2026-12-10T05:00:00.000Z');
+  const outside = path.join(root, 'outside-stamp');
+  await fs.mkdir(outside);
+  const removed = path.join(instance().homePath, 'iw4madmin', '.removed');
+  await fs.mkdir(removed, { recursive: true });
+  await fs.symlink(outside, path.join(removed, when.toISOString().replace(/[:.]/g, '-')), 'dir');
+  await assert.rejects(rollbackIw4m({ instance: instance(), pointId: first, store, pointStore: points, guard, now: () => when }));
+  assert.deepEqual(await fs.readdir(outside), []);
+});
