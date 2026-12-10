@@ -157,7 +157,7 @@ test('runIw4mDbBootstrap waits for the marker, stops the child and returns the s
   assert.equal(database, path.join(dir, 'Database'));
   assert.deepEqual(killed, ['SIGKILL']);
   const settings = JSON.parse(await read(path.join(dir, 'Configuration', 'IW4MAdminSettings.json')));
-  assert.equal(settings.Servers[0].Port, 28960);
+  assert.equal(settings.Servers[0].Port, 9); // never the live game port
 });
 
 test('runIw4mDbBootstrap without the marker in time is IW4M_DB_BOOTSTRAP_FAILED', async t => {
@@ -262,6 +262,15 @@ test('an archive name outside the restore-point rule is refused before anything 
   zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2', 'wwwroot/.well-known/x': 'x' });
   await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('an update removes work folders left by an interrupted install', async t => {
+  const { zip, install, instance } = await installed(t);
+  const stale = path.join(instance().homePath, 'iw4madmin', '.work-stale');
+  await fs.mkdir(stale); await fs.writeFile(path.join(stale, 'release.zip'), 'x');
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
+  await install(release('v2'));
+  assert.equal(await exists(stale), false);
 });
 
 test('the sweep deletes exactly the backup of a pruned point', async t => {

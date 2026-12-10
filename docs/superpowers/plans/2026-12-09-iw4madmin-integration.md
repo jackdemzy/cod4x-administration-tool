@@ -198,6 +198,7 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 
 **Interfaces:**
 - Consumes: everything from Tasks 2–7; `credentials.withRuntimeCredentials`, `recoveryCheck`, `exclusive` like `InstanceB3Service`.
+- Own review of #129: the service-start `sweepIw4mDbBackups` runs under the same instance lock as install and rollback (a sweep between a fresh backup and its capture would delete it); `runtime.load({ secrets })` passes the vault literals after a backend restart, otherwise IW4MAdmin's own log is not served.
 - Produces: `createCompanionLock() -> { run(instanceId, action) -> Promise }` (per-instance promise chain; one instance in `installer-server.mjs` is passed to both services).
 - Produces: `class InstanceIw4mService { constructor({ store, credentials, b3, runtimeFactory, apiFactory, install, probeDotnet, portCheck, recoveryCheck, onEvent }); status(id, { full }); dependencies(id, { fresh }); setSettings(id, input, actor); setAccount(id, input, actor); install(id, actor); update(id, actor); rollback(id, pointId, actor); start(id, actor); stop(id, actor); restart(id, actor); logs(id, { full }); config(id); query(id, name, params, { full }); unban(id, clientId, reason, actor); isEnabledOrRunning(id) }`.
 
@@ -250,4 +251,5 @@ Runs on Rafiki's PC and in WSL `COD4X-Test` (Remote Control session), with a CoD
 - [ ] **Step 2:** `scripts/preflight-4.19.0.mjs` = 4.18.34 preflight + the IW4M gate + the new test files. Run `npm run preflight` as non-root with `umask 022`. Expected: PASS.
 - [ ] **Step 3:** Run the full suite (`npm run coverage`, the repo has no `test` script). Expected: 0 failures.
 - [ ] **Step 4:** Native run (Remote Control on Rafiki's PC, then WSL `COD4X-Test`): `node scripts/verify-4.19.0-iw4m-native.mjs --instance <id>` performs install, start without prompt, `GET /api/server` lists the instance, a bot shows up as player, in-game `!ban` of a bot, "Lift ban" through CONTROL, B3 conflict, rollback. Record the output in `docs/IW4MADMIN-SPIKE.md` (section "Native gate").
+- Own review of #129: `CHANGELOG-4.19.0.md` states that downgrading below 4.19.0 after an IW4MAdmin account was stored is not supported (older versions reject the vault's `iw4m` records as a whole), and that the native run checks the database bootstrap against the dead RCON port 9.
 - [ ] **Step 5:** Commit: `chore(release): 4.19.0 IW4MAdmin integration`.

@@ -121,6 +121,23 @@ test('progress output with carriage returns past the limit keeps its tail', asyn
   await runtime.stop();
 });
 
+test('an empty secret list does not unlock the on-disk log', async t => {
+  const { make, paths } = await fixture(t);
+  await fs.mkdir(paths.logDir, { recursive: true });
+  await fs.writeFile(path.join(paths.logDir, 'IW4MAdmin-x.log'), 'Connecting with RconPw42\n');
+  const runtime = make(); await runtime.load({ secrets: [] });
+  assert.equal((await runtime.logs()).iw4mLog, '');
+});
+
+test('restart holds the runtime from stop to start: a concurrent start is IW4M_RUNTIME_BUSY', async t => {
+  const { runtime, launch } = await fixture(t);
+  await runtime.start(launch);
+  const restart = runtime.restart(launch);
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_RUNTIME_BUSY' });
+  assert.equal((await restart).status, 'RUNNING');
+  await runtime.stop();
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
@@ -279,7 +296,7 @@ test('a hard-linked log file is not served by the logs view', async t => {
   await fs.writeFile(outside, 'foreign secret line\n');
   await fs.mkdir(paths.logDir, { recursive: true });
   await fs.link(outside, path.join(paths.logDir, 'IW4MAdmin-x.log'));
-  runtime.setSecrets([]);
+  runtime.setSecrets(['x-secret']);
   assert.equal((await runtime.logs()).iw4mLog.includes('foreign'), false);
 });
 
