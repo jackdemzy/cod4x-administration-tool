@@ -171,6 +171,28 @@ test('a linked Log folder is refused by the logs view', async t => {
   await assert.rejects(runtime.logs(), { code: 'INSTALL_ARCHIVE_INVALID' });
 });
 
+test('a second start keeps the live run\'s secrets for its output', async t => {
+  const { runtime, fake, launch } = await fixture(t);
+  await runtime.start({ ...launch, secrets: ['OldRcon99'] });
+  fake.processes.get(fake.spawned[0].pid).child.stdout.emit('data', Buffer.from('rcon OldRcon99\n'));
+  await assert.rejects(runtime.start({ ...launch, secrets: [] }), { code: 'IW4M_RUNNING' });
+  assert.equal((await runtime.outputTail()).includes('OldRcon99'), false);
+});
+
+test('a linked logs folder is refused: no state written and no file removed through it', async t => {
+  const { home, make, launch } = await fixture(t);
+  const outside = path.join(home, 'outside-logs');
+  await fs.mkdir(outside);
+  await fs.writeFile(path.join(outside, 'iw4m-stdout.log'), 'foreign');
+  await fs.rm(path.join(home, 'logs'), { recursive: true, force: true });
+  await fs.symlink(outside, path.join(home, 'logs'), 'dir');
+  const runtime = make();
+  await assert.rejects(runtime.load(), { code: 'INSTALL_ARCHIVE_INVALID' });
+  await assert.rejects(runtime.start(launch), { code: 'INSTALL_ARCHIVE_INVALID' });
+  await assert.rejects(runtime.persist(), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.deepEqual(await fs.readdir(outside), ['iw4m-stdout.log']);
+});
+
 test('output goes through pipes on Linux too: no raw output file on disk', async t => {
   const { runtime, fake, launch, paths } = await fixture(t);
   await fs.mkdir(path.dirname(paths.stdout), { recursive: true });

@@ -568,3 +568,21 @@ test('a linked .removed/<stamp> folder gets no directories when a rollback moves
   await assert.rejects(rollbackIw4m({ instance: instance(), pointId: first, store, pointStore: points, guard, now: () => when }));
   assert.deepEqual(await fs.readdir(outside), []);
 });
+
+test('a damaged release manifest makes a rollback fail and stays on disk', async t => {
+  const { guard, zip, install, instance, store, points } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  const first = (await points.list('local:alpha')).find(point => point.action === 'iw4m.change').pointId;
+  await install(release('v2'));
+  const manifest = path.join(instance().homePath, 'iw4madmin', 'release-manifest.json');
+  await fs.writeFile(manifest, '{"tag":"v2","fi');
+  await assert.rejects(rollbackIw4m({ instance: instance(), pointId: first, store, pointStore: points, guard }));
+  assert.equal(await read(manifest), '{"tag":"v2","fi');
+});
+
+test('create ignores an iw4mInstalledTag in the request', async t => {
+  const { store } = await fixture(t);
+  const source = store.get('alpha');
+  const created = await store.create({ id: 'beta', name: 'Beta', platform: 'linux', serverCore: source.serverCore, basePath: source.basePath, port: 28961, iw4mInstalledTag: 'v9' });
+  assert.equal(created.iw4mInstalledTag, null);
+});
