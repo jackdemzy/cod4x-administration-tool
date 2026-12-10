@@ -150,6 +150,19 @@ test('a line longer than the output limit is dropped up to its end, also in the 
   await runtime.stop();
 });
 
+test('a secret split across two chunks is never stored half', async t => {
+  const { runtime, launch, fake, paths } = await fixture(t);
+  await runtime.start({ ...launch, secrets: ['abcd1234xyz'] });
+  const child = fake.processes.get(fake.spawned[0].pid).child;
+  child.stdout.emit('data', Buffer.from('login with abcd12'));
+  await runtime.persist();
+  assert.equal((await fs.readFile(paths.state, 'utf8')).includes('abcd12'), false);
+  assert.equal((await runtime.outputTail()).includes('abcd12'), false);
+  child.stdout.emit('data', Buffer.from('34xyz done\n'));
+  assert.match(await runtime.outputTail(), /login with \[redacted\] done/);
+  await runtime.stop();
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });

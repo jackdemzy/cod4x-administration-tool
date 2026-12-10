@@ -10,7 +10,7 @@ import { ServerInstanceStore } from '../lib/server-instance-store.mjs';
 import { ServerInstanceManager } from '../lib/server-instance-manager.mjs';
 import { RestorePointStore } from '../lib/restore-points.mjs';
 import { pointBringsCode, restoreInstanceParts, collectInstanceParts } from '../lib/instance-restore-points.mjs';
-import { installIw4m, rollbackIw4m, runIw4mDbBootstrap, sweepIw4mDbBackups } from '../lib/iw4m-install.mjs';
+import { installIw4m, rollbackIw4m, runIw4mDbBootstrap, sweepIw4mDbBackups, backupIw4mDatabase } from '../lib/iw4m-install.mjs';
 import { IW4M_DB_BOOTSTRAP_RELEASE, IW4M_CONSTANTS } from '../lib/iw4m-release.mjs';
 
 const release = (tag, needsDbBootstrap = false) => ({ tag, url: `https://github.com/RaidMax/IW4M-Admin/releases/download/${tag}/IW4MAdmin-${tag}.zip`, sha256: 'a'.repeat(64), needsDbBootstrap });
@@ -227,7 +227,7 @@ test('update keeps settings, database, logs and admin plugins, removes dropped f
   assert.equal(store.get('alpha').iw4mInstalledTag, 'v2');
   const point = await points.read('local:alpha', result.pointId);
   assert.deepEqual(point.manifest.parts, ['iw4mdb', 'iw4mfiles', 'record']);
-  assert.match(point.manifest.refs.iw4mdb.dir, /^iw4madmin\/db-backups\/.+-v1$/);
+  assert.match(point.manifest.refs.iw4mdb.dir, /^iw4madmin\/db-backups\/.+-v1-[0-9a-f]{6}$/);
   assert.equal(point.manifest.files.some(entry => entry.name.includes('/Database/') || entry.name.endsWith('IW4MAdminSettings.json')), false);
   assert.equal(pointBringsCode(point.manifest, ['iw4mfiles']), true);
 
@@ -317,6 +317,35 @@ test('an archive with more files than a restore point holds is refused before an
   zip(release('v2').url, files);
   await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
+
+test('a manifest the capture would refuse is IW4M_MANIFEST_INVALID before anything changes', async t => {
+  const { zip, install, instance } = await installed(t);
+  await fs.writeFile(path.join(instance().homePath, 'iw4madmin', 'release-manifest.json'), JSON.stringify({ files: ['Lib/IW4MAdmin.dll'] }));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
+  await assert.rejects(install(release('v2')), { code: 'IW4M_MANIFEST_INVALID' });
+});
+
+test('a linked app/Database is refused before the rollback writes anything', async t => {
+  const { zip, install, app, store, points, guard, instance, root } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
+  const first = await install(release('v2'));
+  const outside = path.join(root, 'outside-db');
+  await fs.mkdir(outside);
+  await fs.rm(app('Database'), { recursive: true, force: true });
+  await fs.symlink(outside, app('Database'), 'dir');
+  const point = await points.read('local:alpha', first.pointId);
+  await assert.rejects(restoreInstanceParts(instance(), point, ['record', 'iw4mfiles', 'iw4mdb'], { store, recordFields: ['iw4mInstalledTag'] }), error => error.code === 'RESTORE_POINT_INVALID' && error.beforeWrite === true);
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-v2');
+});
+
+test('two database backups in the same millisecond get separate folders', async t => {
+  const { instance, app } = await installed(t);
+  await fs.writeFile(app('Database', 'Database.db'), 'db');
+  const now = () => new Date(Date.UTC(2026, 11, 10, 12));
+  const a = await backupIw4mDatabase(instance(), { tag: 'v1', now });
+  const b = await backupIw4mDatabase(instance(), { tag: 'v1', now });
+  assert.notEqual(a.dir, b.dir);
 });
 
 test('the sweep deletes exactly the backup of a pruned point', async t => {
