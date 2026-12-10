@@ -212,6 +212,15 @@ test('a secret cut by the output limit never shows up in part', async t => {
   assert.equal((await runtime.outputTail()).includes('XYZ'), false);
 });
 
+test('a start that fails validation keeps the last run\'s secrets for its output', async t => {
+  const { runtime, fake, launch } = await fixture(t);
+  await runtime.start({ ...launch, secrets: ['OldRcon77'] });
+  fake.processes.get(fake.spawned[0].pid).child.stdout.emit('data', Buffer.from('rcon OldRcon77\n'));
+  await runtime.stop();
+  await assert.rejects(runtime.start({ secrets: [] }), { code: 'IW4M_DOTNET_MISSING' });
+  assert.equal((await runtime.outputTail()).includes('OldRcon77'), false);
+});
+
 test('output goes through pipes on Linux too: no raw output file on disk', async t => {
   const { runtime, fake, launch, paths } = await fixture(t);
   await fs.mkdir(path.dirname(paths.stdout), { recursive: true });

@@ -629,3 +629,11 @@ test('a fresh bootstrap removes orphaned database side files before copying the 
   assert.equal(await exists(app('Database', 'Database.db-wal')), false);
   assert.equal(await exists(app('Database', 'Database.db-journal')), false);
 });
+
+test('a database file in other casing is refused instead of dropping out of the backup', async t => {
+  const { zip, install, app } = await installed(t);
+  await fs.rename(app('Database', 'Database.db'), app('Database', 'database.db'));
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
+});
