@@ -163,6 +163,16 @@ test('a secret split across two chunks is never stored half', async t => {
   await runtime.stop();
 });
 
+test('an over-long line without a break keeps the stored lines before it', async t => {
+  const { runtime, launch, fake } = await fixture(t);
+  await runtime.start(launch);
+  const child = fake.processes.get(fake.spawned[0].pid).child;
+  child.stdout.emit('data', Buffer.from('before the crash\n'));
+  child.stdout.emit('data', Buffer.from('y'.repeat(40 * 1024)));
+  assert.match(runtime.state.output, /before the crash/);
+  await runtime.stop();
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });

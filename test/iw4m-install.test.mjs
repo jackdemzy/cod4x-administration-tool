@@ -348,6 +348,21 @@ test('two database backups in the same millisecond get separate folders', async 
   assert.notEqual(a.dir, b.dir);
 });
 
+test('an unreadable recovery point refuses the generic restore while IW4MAdmin is installed', async t => {
+  const { manager, points } = await installed(t);
+  const other = await points.capture('local:alpha', { action: 'manual', manual: true });
+  await points.markRecovery('local:alpha', '20260101T000000Z-00000000');
+  await assert.rejects(manager.restoreRestorePoint('alpha', other.pointId, {}, { canCode: true }), { code: 'IW4M_ROLLBACK_REQUIRED' });
+});
+
+test('the database bootstrap is refused as root on Linux, like a normal start', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-boot-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  let spawned = false;
+  await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960 }, gameLogFile: path.join(dir, 'g.log'), spawn: () => { spawned = true; }, platform: 'linux', getuid: () => 1000, geteuid: () => 0 }), { code: 'IW4M_ROOT_BLOCKED' });
+  assert.equal(spawned, false);
+});
+
 test('the sweep deletes exactly the backup of a pruned point', async t => {
   const { zip, install, points, instance } = await installed(t, { maxAutomatic: 2 });
   const dirs = [];
