@@ -375,3 +375,45 @@ test('a linked directory in the app tree is refused before anything is copied th
   await assert.rejects(installIw4m({ instance: instance(), release: release('v2'), guard: direct, store, pointStore: null, download }), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(path.join(outside, 'Lib', 'IW4MAdmin.dll')), 'dll-1');
 });
+
+test('a linked iw4madmin folder is refused before anything is written', async t => {
+  const { zip, install, root, instance } = await fixture(t);
+  const outside = path.join(root, 'outside-root');
+  await fs.mkdir(outside);
+  await fs.symlink(outside, path.join(instance().homePath, 'iw4madmin'), 'dir');
+  zip(release('v1').url, base);
+  await assert.rejects(install(release('v1')), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.deepEqual(await fs.readdir(outside), []);
+});
+
+test('without restore points an update removes its database backup again', async t => {
+  const { zip, store, instance, download } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  const direct = (id, action, options) => options.change();
+  await installIw4m({ instance: instance(), release: release('v2'), guard: direct, store, pointStore: null, download });
+  assert.deepEqual(await fs.readdir(path.join(instance().homePath, 'iw4madmin', 'db-backups')), []);
+});
+
+test('the sweep keeps every backup when a point cannot be read', async t => {
+  const { zip, install, points, instance } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  await install(release('v2'));
+  const backups = path.join(instance().homePath, 'iw4madmin', 'db-backups');
+  await fs.mkdir(path.join(backups, 'orphan'));
+  const flaky = { list: subject => points.list(subject), read: async () => { throw Object.assign(new Error('EIO'), { code: 'EIO' }); } };
+  assert.deepEqual(await sweepIw4mDbBackups({ instance: instance(), store: flaky }), []);
+  assert.equal((await fs.readdir(backups)).length, 2);
+});
+
+test('the bootstrap settings use the instance webfront port', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-boot-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const spawn = () => {
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), exitCode: 0, signalCode: null });
+    setImmediate(() => child.emit('exit', 0, null));
+    return child;
+  };
+  await assert.rejects(runIw4mDbBootstrap({ appDir: dir, instance: { port: 28960, iw4m: { enabled: true, port: 1625, whitelist: [] } }, gameLogFile: path.join(dir, 'g.log'), spawn, timeoutMs: 50 }), { code: 'IW4M_DB_BOOTSTRAP_FAILED' });
+  const settings = JSON.parse(await read(path.join(dir, 'Configuration', 'IW4MAdminSettings.json')));
+  assert.equal(settings.Webfront.BindUrl, 'http://0.0.0.0:1625');
+});
