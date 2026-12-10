@@ -610,3 +610,22 @@ test('a linked Database.db-shm is refused when no database exists and no backup 
   await assert.rejects(install(release('v2')), { code: 'INSTALL_ARCHIVE_INVALID' });
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
 });
+
+test('a fresh bootstrap removes orphaned database side files before copying the new database', async t => {
+  const { zip, install, app } = await fixture(t);
+  await fs.mkdir(app('Database'), { recursive: true });
+  await fs.writeFile(app('Database', 'Database.db-wal'), 'stale-wal');
+  await fs.writeFile(app('Database', 'Database.db-journal'), 'stale-journal');
+  zip(release('v1', true).url, base);
+  zip(IW4M_DB_BOOTSTRAP_RELEASE.url, { 'Lib/IW4MAdmin.dll': 'bootstrap' });
+  await install(release('v1', true), {
+    bootstrap: async ({ appDir }) => {
+      await fs.mkdir(path.join(appDir, 'Database'), { recursive: true });
+      await fs.writeFile(path.join(appDir, 'Database', 'Database.db'), 'migrated');
+      return path.join(appDir, 'Database');
+    }
+  });
+  assert.equal(await read(app('Database', 'Database.db')), 'migrated');
+  assert.equal(await exists(app('Database', 'Database.db-wal')), false);
+  assert.equal(await exists(app('Database', 'Database.db-journal')), false);
+});

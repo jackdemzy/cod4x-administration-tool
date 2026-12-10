@@ -203,6 +203,15 @@ test('a linked app folder is refused before anything is spawned', async t => {
   assert.equal(fake.spawned.length, 0);
 });
 
+test('a secret cut by the output limit never shows up in part', async t => {
+  const { runtime, fake, launch } = await fixture(t);
+  await runtime.start({ ...launch, secrets: ['SECRETXYZ'] });
+  const child = fake.processes.get(fake.spawned[0].pid).child;
+  child.stdout.emit('data', Buffer.from('a'.repeat(10) + 'SECRETXYZ\n'));
+  child.stdout.emit('data', Buffer.from('b'.repeat(32 * 1024 - 5)));
+  assert.equal((await runtime.outputTail()).includes('XYZ'), false);
+});
+
 test('output goes through pipes on Linux too: no raw output file on disk', async t => {
   const { runtime, fake, launch, paths } = await fixture(t);
   await fs.mkdir(path.dirname(paths.stdout), { recursive: true });
