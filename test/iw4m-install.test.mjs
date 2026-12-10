@@ -586,3 +586,17 @@ test('create ignores an iw4mInstalledTag in the request', async t => {
   const created = await store.create({ id: 'beta', name: 'Beta', platform: 'linux', serverCore: source.serverCore, basePath: source.basePath, port: 28961, iw4mInstalledTag: 'v9' });
   assert.equal(created.iw4mInstalledTag, null);
 });
+
+test('a rollback moves a linked Database.db-shm aside instead of leaving it for SQLite', async t => {
+  const { guard, zip, install, root, app, instance, store, points } = await installed(t);
+  zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-2' });
+  const { pointId } = await install(release('v2'));
+  const outside = path.join(root, 'outside.shm');
+  await fs.writeFile(outside, 'x');
+  await fs.symlink(outside, app('Database', 'Database.db-shm'));
+  // rollbackIw4m already refuses it in its own backup; the restore itself must not keep it either.
+  await assert.rejects(rollbackIw4m({ instance: instance(), pointId, store, pointStore: points, guard }), { code: 'INSTALL_ARCHIVE_INVALID' });
+  await restoreInstanceParts(instance(), await points.read('local:alpha', pointId), ['record', 'iw4mfiles', 'iw4mdb'], { store, recordFields: ['iw4mInstalledTag'] });
+  assert.equal(await exists(app('Database', 'Database.db-shm')), false);
+  assert.equal(await read(outside), 'x');
+});

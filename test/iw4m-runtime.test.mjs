@@ -193,6 +193,16 @@ test('a linked logs folder is refused: no state written and no file removed thro
   assert.deepEqual(await fs.readdir(outside), ['iw4m-stdout.log']);
 });
 
+test('a linked app folder is refused before anything is spawned', async t => {
+  const { home, paths, make, fake, launch } = await fixture(t);
+  const outside = path.join(home, 'outside-app');
+  await fs.mkdir(path.join(outside, 'Lib'), { recursive: true });
+  await fs.rm(paths.app, { recursive: true, force: true });
+  await fs.symlink(outside, paths.app, 'dir');
+  await assert.rejects(make().start(launch), { code: 'INSTALL_ARCHIVE_INVALID' });
+  assert.equal(fake.spawned.length, 0);
+});
+
 test('output goes through pipes on Linux too: no raw output file on disk', async t => {
   const { runtime, fake, launch, paths } = await fixture(t);
   await fs.mkdir(path.dirname(paths.stdout), { recursive: true });
