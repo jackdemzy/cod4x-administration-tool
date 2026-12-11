@@ -11,6 +11,7 @@ const PASSWORD = 'Machine-Pass-42';
 async function fakeIw4m(t, { routes = {}, loginStatus = 200 } = {}) {
   const seen = [];
   let sessions = 0;
+  const routeMap = new Map(Object.entries(routes));
   const server = http.createServer((request, response) => {
     let body = '';
     request.on('data', chunk => { body += chunk; });
@@ -23,7 +24,7 @@ async function fakeIw4m(t, { routes = {}, loginStatus = 200 } = {}) {
         response.writeHead(200, { 'set-cookie': `.AspNetCore.Cookies=session-${sessions}; path=/; httponly` });
         return response.end();
       }
-      const route = routes[`${request.method} ${request.url.split('?')[0]}`];
+      const route = routeMap.get(`${request.method} ${request.url.split('?')[0]}`);
       if (!route) { response.writeHead(404); return response.end(); }
       const { status = 200, type = 'application/json; charset=utf-8', body: out = '' } = typeof route === 'function' ? route(request, seen) : route;
       response.writeHead(status, { 'content-type': type });
