@@ -209,6 +209,13 @@ test('a run found again as STARTING after a backend restart is adopted and becom
   await pending;
 });
 
+test('a state file that cannot be written after the spawn stops the child and fails the start', async t => {
+  const { runtime, launch, fake, paths } = await fixture(t);
+  await fs.mkdir(paths.state, { recursive: true }); // a directory where the state file goes: persist fails
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_START_FAILED' });
+  assert.equal(fake.processes.get(fake.spawned[0].pid).alive, false);
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
