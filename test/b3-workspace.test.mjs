@@ -114,7 +114,7 @@ test('B3 page in a browser: read-only note, and a fresh status per instance', { 
   const page = await browser.newPage();
   await page.setContent('<div id="a"></div><div id="b"></div>');
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  await page.getByText('Only a role with the configuration permission').waitFor({ timeout: 10000 });
+  await page.locator('#a').getByText('Only a role with the configuration permission').waitFor({ timeout: 10000 });
   assert.equal(await page.locator('#a [role=alert]').count(), 0, 'no permission error for a read-only role');
   assert.ok(!(await page.evaluate(() => window.calls)).includes('/api/b3/environment'), 'settings not requested');
   await page.getByText('B3_STATUS_FAILED').waitFor({ timeout: 10000 });
