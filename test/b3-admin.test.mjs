@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs/promises';
-import { validateAdminQuery, ADMIN_QUERIES, penaltyStatus, groupFor, maskIp, maskGuid, parseAdminCommands } from '../lib/b3-admin.mjs';
+import { validateAdminQuery, ADMIN_QUERIES, penaltyStatus, groupFor, maskIp, maskGuid, maskPlayerData, parseAdminCommands } from '../lib/b3-admin.mjs';
 
 const code = fn => { try { fn(); } catch (error) { return error.code; } return null; };
 const GROUPS = [
@@ -74,4 +74,12 @@ test('R2/R9: name-only search for masked callers; ids up to the MySQL INT limit'
 test('R6: kicks are events, never active or expired', () => {
   assert.equal(penaltyStatus({ type: 'Kick', inactive: 0, time_expire: -1 }, 1000), 'kick');
   assert.equal(penaltyStatus({ type: 'Ban', inactive: 0, time_expire: -1 }, 1000), 'active');
+});
+
+test('maskPlayerData masks IPv6 literals but leaves clock times alone (Block 25)', () => {
+  assert.equal(maskPlayerData('evading from 2001:db8::1'), 'evading from x');
+  assert.equal(maskPlayerData('::ffff:10.0.0.1 joined'), 'x joined');
+  assert.equal(maskPlayerData('fe80:0:0:0:200:f8ff:fe21:67cf here'), 'x here');
+  assert.equal(maskPlayerData('banned at 21:43:30.366'), 'banned at 21:43:30.366');
+  assert.equal(maskPlayerData('from 192.168.1.23'), 'from 192.168.1.x');
 });
