@@ -216,6 +216,14 @@ test('a state file that cannot be written after the spawn stops the child and fa
   assert.equal(fake.processes.get(fake.spawned[0].pid).alive, false);
 });
 
+test('an unreadable state file blocks a start until the state is known', async t => {
+  const { make, launch, paths } = await fixture(t);
+  await fs.mkdir(path.dirname(paths.state), { recursive: true });
+  await fs.writeFile(paths.state, '{broken');
+  const runtime = make(); await runtime.load();
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_INSPECTION_FAILED' });
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
