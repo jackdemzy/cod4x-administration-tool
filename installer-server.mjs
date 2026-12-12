@@ -2861,6 +2861,7 @@ const iw4mService = new InstanceIw4mService({ store: instanceStore, credentials:
   serverReachable: async id => (await b3ServerStatus(id)).reachable === true,
   onEvent: entry => audit(/crashed|lost|failed/.test(entry.event) ? "warn" : "info", entry.event, entry) });
 b3Service.iw4m = iw4mService;
+instanceManager.iw4mService = iw4mService;
 try { await instanceManager.load(); }
 catch (error) { console.error(`[instances] registry unavailable: ${error.message}`); }
 // Block 18: remote Linux over SSH. The routes answer with REMOTE_*_STORE_INVALID while a list could not be loaded.
@@ -3181,7 +3182,7 @@ app.post("/api/instances/:id/iw4m/install", requirePermission("server.code"), in
 app.post("/api/instances/:id/iw4m/update", requirePermission("server.code"), instanceRoute(async req => ({ iw4m: await iw4mService.update(req.params.id, iw4mActor(req)) })));
 app.post("/api/instances/:id/iw4m/rollback", requirePermission("server.code"), instanceRoute(async req => ({ iw4m: await iw4mService.rollback(req.params.id, req.body?.pointId, iw4mActor(req)) })));
 app.post("/api/instances/:id/iw4m/start", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.start(req.params.id, iw4mActor(req)) })));
-app.post("/api/instances/:id/iw4m/stop", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.stop(req.params.id) })));
+app.post("/api/instances/:id/iw4m/stop", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.stop(req.params.id, iw4mActor(req)) })));
 app.post("/api/instances/:id/iw4m/restart", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.restart(req.params.id, iw4mActor(req)) })));
 const iw4mQuery = (name, params) => instanceRoute(async req => ({ result: await iw4mService.query(req.params.id, name, params(req), { full: iw4mFull(req) }) }));
 const pageOf = req => ({ offset: queryInt(req.query.offset) ?? 0, limit: queryInt(req.query.limit) ?? 25 });

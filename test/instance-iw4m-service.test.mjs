@@ -168,3 +168,14 @@ test('install, update and rollback run through the injected installer and are au
   assert.deepEqual(calls, [[false, true], [false, true], 'p1']);
   assert.deepEqual(events.map(event => [event.event, event.tag ?? event.pointId]), [['iw4m.installed', TAG], ['iw4m.updated', TAG], ['iw4m.rolled_back', 'p1']]);
 });
+
+test('isRunning (delete guard) is true only for a live process, and start/stop are audited with the actor', async t => {
+  const { service, events } = await setup(t);
+  assert.equal(await service.isRunning('a'), false);
+  await service.start('a', 'op');
+  assert.equal(await service.isRunning('a'), true);
+  await service.stop('a', 'op');
+  assert.equal(await service.isRunning('a'), false);
+  const audited = events.filter(entry => /\.requested$/.test(entry.event));
+  assert.deepEqual(audited.map(entry => [entry.event, entry.actor]), [['iw4m.start.requested', 'op'], ['iw4m.stop.requested', 'op']]);
+});
