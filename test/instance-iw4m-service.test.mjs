@@ -67,7 +67,7 @@ test('start writes the settings inside the vault scope and hands the secrets to 
   assert.equal(document.Servers[0].Password, RCON);
   assert.equal(document.Servers[0].Port, store.get('a').port);
   assert.equal(document.Webfront.BindUrl, 'http://0.0.0.0:1700');
-  assert.equal((await fs.stat(file('a'))).mode & 0o077, 0);
+  if (process.platform !== 'win32') assert.equal((await fs.stat(file('a'))).mode & 0o077, 0); // Windows has no POSIX modes
   assert.deepEqual(runtimes.get('a').started[0].secrets, [RCON, ACCOUNT.password]);
 });
 
