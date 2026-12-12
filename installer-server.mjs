@@ -52,6 +52,9 @@ import { InstanceRconService } from "./lib/instance-rcon-service.mjs";
 import { InstanceMasterService } from "./lib/instance-master-service.mjs";
 import { B3Environment, B3_DEPENDENCY_MATRIX, B3_SOURCE } from "./lib/b3-dependencies.mjs";
 import { InstanceB3Service } from "./lib/instance-b3-service.mjs";
+import { InstanceIw4mService } from "./lib/instance-iw4m-service.mjs";
+import { Iw4mEnvironment } from "./lib/iw4m-dependencies.mjs";
+import { createCompanionLock } from "./lib/companion-lock.mjs";
 import { restartHints, b3PluginsRestartHint } from "./lib/b3-integration.mjs";
 import { InstanceB3DatabaseService } from "./lib/instance-b3-database-service.mjs";
 import { InstanceB3AdminService } from "./lib/instance-b3-admin-service.mjs";
@@ -468,7 +471,7 @@ const RBAC_ENDPOINT_BINDINGS = Object.freeze([
   { area: "diagnostics", permission: "diagnostics.read", routes: ["GET /api/diagnostics", "GET /api/runtime/status"] },
   { area: "monitoring", permission: "monitor.read", routes: ["GET /api/monitor/overview", "GET /api/monitor/instances/:id/history", "GET /api/monitor/instances/:id/events"] },
   { area: "remote", permission: "user.manage", routes: ["GET /api/remote", "POST /api/remote/settings", "POST /api/remote/sessions/:sessionId/revoke", "POST /api/remote/sessions/revoke-all"] },
-  { area: "server-code", permission: "server.code", routes: ["POST /api/runtime/config", "POST /api/runtime/adopt", "POST /api/instances/:id/core", "POST /api/instances/:id/core/support", "POST /api/runtime/restore-points/:pointId/restore", "POST /api/instances", "POST /api/instances/:id/plugins/install", "POST /api/instances/:id/plugins/approve", "POST /api/runtime/start (core, arguments or another folder)", "POST /api/runtime/restart (core, arguments or another folder)", "POST /api/server/start (core, arguments or another folder)", "POST /api/instances/:id/clone (core or BaseGame)", "GET /api/runtime/preflight (chosen paths)", "POST /api/b3/environment"] },
+  { area: "server-code", permission: "server.code", routes: ["POST /api/runtime/config", "POST /api/runtime/adopt", "POST /api/instances/:id/core", "POST /api/instances/:id/core/support", "POST /api/runtime/restore-points/:pointId/restore", "POST /api/instances", "POST /api/instances/:id/plugins/install", "POST /api/instances/:id/plugins/approve", "POST /api/runtime/start (core, arguments or another folder)", "POST /api/runtime/restart (core, arguments or another folder)", "POST /api/server/start (core, arguments or another folder)", "POST /api/instances/:id/clone (core or BaseGame)", "GET /api/runtime/preflight (chosen paths)", "POST /api/b3/environment", "PUT /api/iw4m/environment", "POST /api/instances/:id/iw4m/install", "POST /api/instances/:id/iw4m/update", "POST /api/instances/:id/iw4m/rollback"] },
   { area: "b3-plugin-code", permission: "b3.plugins.code", routes: ["POST /api/instances/:id/b3/plugins/custom", "GET /api/instances/:id/b3/plugins/custom/:name/code", "PUT /api/instances/:id/b3/plugins/custom/:name/code", "DELETE /api/instances/:id/b3/plugins/custom/:name"] },
   ...REMOTE_LINUX_BINDINGS,
   { area: "audit", permission: "audit.read", routes: ["GET /api/audit", "GET /api/audit/persistent", "POST /api/audit/persist", "GET /api/audit/hardening", "GET /api/audit/checkpoint"] },
@@ -2824,7 +2827,8 @@ const b3DatabasePoints = { assertNoRecovery: id => instanceManager.assertNoRecov
 const b3DatabaseService = new InstanceB3DatabaseService({ store: instanceStore, credentials: credentialService, environment: b3EnvironmentForRuntime, b3IsRunning: id => b3Service.isRunning(id), onEvent: entry => audit(/failed/.test(entry.event) || entry.code ? "warn" : "info", entry.event, entry), points: b3DatabasePoints });
 // Block 16b: B3 plugins per instance; the B3 start re-verifies them and records the revision.
 const b3PluginService = new InstanceB3PluginService({ store: instanceStore, environment: b3EnvironmentForRuntime, exclusive: (id, action) => instanceManager.exclusive(id, action), guard: (id, action, options) => instanceManager.guardFor(id, action, options) });
-const b3Service = new InstanceB3Service({ store: instanceStore, environment: b3EnvironmentForRuntime, serverStatus: b3ServerStatus, database: b3DatabaseService, credentials: credentialService, plugins: b3PluginService, recoveryCheck: id => instanceManager.assertNoRecovery(id), onEvent: entry => audit(/crashed|lost|failed/.test(entry.event) ? "warn" : "info", entry.event, entry) });
+const companionLock = createCompanionLock();
+const b3Service = new InstanceB3Service({ companionLock, store: instanceStore, environment: b3EnvironmentForRuntime, serverStatus: b3ServerStatus, database: b3DatabaseService, credentials: credentialService, plugins: b3PluginService, recoveryCheck: id => instanceManager.assertNoRecovery(id), onEvent: entry => audit(/crashed|lost|failed/.test(entry.event) ? "warn" : "info", entry.event, entry) });
 instanceManager = new ServerInstanceManager({
   store: instanceStore,
   portGuard: new LoopbackPortGuard(),
@@ -2850,6 +2854,13 @@ b3Service.integration = {
   plan: async id => (await instanceManager.b3IntegrationPlan(id)).plan,
   b3hideLoad: async id => (await instanceManager.plugins(id)).plugins.find(plugin => plugin.name.toLowerCase() === "b3hide")?.load ?? null,
 };
+// Block 25: IW4MAdmin per instance, excluded against B3 through the shared companion lock.
+const iw4mEnvironment = new Iw4mEnvironment(dataPath("config", "iw4m-environment.json"));
+const iw4mService = new InstanceIw4mService({ store: instanceStore, credentials: credentialService, environment: iw4mEnvironment, b3: b3Service, companion: companionLock, pointStore: restorePoints,
+  exclusive: (id, action) => instanceManager.exclusive(id, action), guard: (id, action, options) => instanceManager.guardFor(id, action, options), recoveryCheck: id => instanceManager.assertNoRecovery(id),
+  serverReachable: async id => (await b3ServerStatus(id)).reachable === true,
+  onEvent: entry => audit(/crashed|lost|failed/.test(entry.event) ? "warn" : "info", entry.event, entry) });
+b3Service.iw4m = iw4mService;
 try { await instanceManager.load(); }
 catch (error) { console.error(`[instances] registry unavailable: ${error.message}`); }
 // Block 18: remote Linux over SSH. The routes answer with REMOTE_*_STORE_INVALID while a list could not be loaded.
@@ -2901,7 +2912,7 @@ function instanceRoute(action, status = 200) {
       res.status(status).json({ ok: true, correlationId, ...result });
     } catch (error) {
       audit("warn", "instance.operation.blocked", { correlationId, method: req.method, route: req.route.path, actor: req.auth.username, instanceId: req.params.id || null, code: error.code || "INSTANCE_OPERATION_FAILED", error: error.message });
-      const code = error.code === "INSTANCE_NOT_FOUND" ? 404 : error.code === "INSTANCE_REGISTRY_UNAVAILABLE" ? 503 : ["CONFIG_CONFLICT", "CONFIG_OPERATION_BUSY", "INSTANCE_OPERATION_BUSY", "INSTANCE_RUNTIME_BUSY", "MASTER_VERIFY_BUSY", "INSTANCE_NETWORK_CONFIG_PINNED", "PLUGIN_EXISTS", "B3_RUNTIME_BUSY", "B3_ALREADY_RUNNING", "B3_RUNNING", "B3_DATABASE_BUSY", "B3_INTEGRATION_BUSY", "B3_PLUGIN_CONFLICT", "RECOVERY_REQUIRED"].includes(error.code) ? 409 : ["INSTANCE_NETWORK_CONFIRMATION_REQUIRED", "EBC_CONFIRMATION_REQUIRED", "RESTORE_POINT_CONFIRMATION_REQUIRED"].includes(error.code) ? 428 : error.code === "RESTORE_POINT_CODE_PERMISSION" ? 403 : error.code === "RESTORE_POINT_NOT_FOUND" ? 404 : 400;
+      const code = error.code === "VAULT_LOCKED" ? 423 : ["IW4M_SERVER_UNREACHABLE", "IW4M_API_FAILED", "IW4M_LOGIN_FAILED"].includes(error.code) ? 502 : error.code === "INSTANCE_NOT_FOUND" ? 404 : error.code === "INSTANCE_REGISTRY_UNAVAILABLE" ? 503 : ["CONFIG_CONFLICT", "CONFIG_OPERATION_BUSY", "INSTANCE_OPERATION_BUSY", "INSTANCE_RUNTIME_BUSY", "MASTER_VERIFY_BUSY", "INSTANCE_NETWORK_CONFIG_PINNED", "PLUGIN_EXISTS", "B3_RUNTIME_BUSY", "B3_ALREADY_RUNNING", "B3_RUNNING", "B3_DATABASE_BUSY", "B3_INTEGRATION_BUSY", "B3_PLUGIN_CONFLICT", "RECOVERY_REQUIRED", "IW4M_RUNTIME_BUSY", "IW4M_RUNNING", "IW4M_PORT_IN_USE", "IW4M_B3_CONFLICT", "B3_IW4M_CONFLICT", "IW4M_NOT_RUNNING"].includes(error.code) ? 409 : ["INSTANCE_NETWORK_CONFIRMATION_REQUIRED", "EBC_CONFIRMATION_REQUIRED", "RESTORE_POINT_CONFIRMATION_REQUIRED"].includes(error.code) ? 428 : error.code === "RESTORE_POINT_CODE_PERMISSION" ? 403 : error.code === "RESTORE_POINT_NOT_FOUND" ? 404 : 400;
       // Start blockers carry only their code and plugin name, so the UI can say which plugin blocks.
       const blockers = publicBlockers(error);
       res.status(code).json({ ok: false, correlationId, code: error.code || "INSTANCE_OPERATION_FAILED", error: error.message, ...(Number.isInteger(error.line) ? { line: error.line } : {}), ...(blockers ? { blockers } : {}), ...(typeof error.safetyPointId === "string" ? { safetyPointId: error.safetyPointId, rolledBack: error.rolledBack === true, recoveryRequired: error.recoveryRequired === true } : {}) });
@@ -3156,6 +3167,30 @@ app.post("/api/b3/dependencies/check", requirePermission("config.manage"), b3Rou
 app.get("/api/instances/:id/b3", requirePermission("diagnostics.read"), instanceRoute(async req => ({ b3: await b3Service.status(req.params.id, { full: hasPermission(req.auth.role, "config.manage") }) })));
 app.get("/api/instances/:id/b3/dashboard", requirePermission("diagnostics.read"), instanceRoute(async req => ({ b3: await b3Service.dashboard(req.params.id, { fresh: req.query.fresh === "1" }) })));
 app.get("/api/instances/:id/b3/logs", requirePermission("diagnostics.read"), instanceRoute(async req => ({ logs: await b3Service.logs(req.params.id, { full: hasPermission(req.auth.role, "config.manage") }) })));
+// IW4MAdmin (Block 25): no gateway route; the RCON password never leaves the vault, the config view is redacted.
+const iw4mFull = req => hasPermission(req.auth.role, "config.manage");
+const iw4mActor = req => req.auth.username;
+app.get("/api/iw4m/environment", requirePermission("config.manage"), instanceRoute(async () => ({ environment: await iw4mEnvironment.read(), dependencies: await iw4mEnvironment.check() })));
+app.put("/api/iw4m/environment", requirePermission("server.code"), instanceRoute(async req => ({ environment: await iw4mEnvironment.save(req.body) })));
+app.get("/api/instances/:id/iw4m", requirePermission("diagnostics.read"), instanceRoute(async req => ({ iw4m: await iw4mService.status(req.params.id) })));
+app.get("/api/instances/:id/iw4m/logs", requirePermission("diagnostics.read"), instanceRoute(async req => ({ logs: await iw4mService.logs(req.params.id, { full: iw4mFull(req) }) })));
+app.get("/api/instances/:id/iw4m/config", requirePermission("config.manage"), instanceRoute(async req => ({ config: await iw4mService.config(req.params.id) })));
+app.put("/api/instances/:id/iw4m/settings", requirePermission("config.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.setSettings(req.params.id, req.body, iw4mActor(req)) })));
+app.put("/api/instances/:id/iw4m/account", requirePermission("config.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.setAccount(req.params.id, req.body, iw4mActor(req)) })));
+app.post("/api/instances/:id/iw4m/install", requirePermission("server.code"), instanceRoute(async req => ({ iw4m: await iw4mService.install(req.params.id, iw4mActor(req)) })));
+app.post("/api/instances/:id/iw4m/update", requirePermission("server.code"), instanceRoute(async req => ({ iw4m: await iw4mService.update(req.params.id, iw4mActor(req)) })));
+app.post("/api/instances/:id/iw4m/rollback", requirePermission("server.code"), instanceRoute(async req => ({ iw4m: await iw4mService.rollback(req.params.id, req.body?.pointId, iw4mActor(req)) })));
+app.post("/api/instances/:id/iw4m/start", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.start(req.params.id, iw4mActor(req)) })));
+app.post("/api/instances/:id/iw4m/stop", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.stop(req.params.id) })));
+app.post("/api/instances/:id/iw4m/restart", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.restart(req.params.id, iw4mActor(req)) })));
+const iw4mQuery = (name, params) => instanceRoute(async req => ({ result: await iw4mService.query(req.params.id, name, params(req), { full: iw4mFull(req) }) }));
+const pageOf = req => ({ offset: queryInt(req.query.offset) ?? 0, limit: queryInt(req.query.limit) ?? 25 });
+app.get("/api/instances/:id/iw4m/players", requirePermission("diagnostics.read"), iw4mQuery("players", req => ({ ...(req.query.search ? { search: String(req.query.search) } : {}), ...pageOf(req) })));
+app.get("/api/instances/:id/iw4m/players/:clientId", requirePermission("diagnostics.read"), iw4mQuery("player", req => ({ clientId: Number(req.params.clientId) })));
+app.get("/api/instances/:id/iw4m/privileged", requirePermission("diagnostics.read"), iw4mQuery("privileged", () => ({})));
+app.get("/api/instances/:id/iw4m/bans", requirePermission("diagnostics.read"), iw4mQuery("bans", pageOf));
+app.get("/api/instances/:id/iw4m/penalties", requirePermission("diagnostics.read"), iw4mQuery("penalties", pageOf));
+app.post("/api/instances/:id/iw4m/players/:clientId/unban", requirePermission("server.manage"), instanceRoute(async req => ({ result: await iw4mService.unban(req.params.id, Number(req.params.clientId), req.body?.reason, iw4mActor(req)) })));
 // Generated config with credential values redacted.
 app.get("/api/instances/:id/b3/config", requirePermission("config.manage"), instanceRoute(async req => ({ config: await b3Service.config(req.params.id) })));
 // Block 16: B3 <-> CoD4x integration (b3hide + auth). No gateway route exists for it.
