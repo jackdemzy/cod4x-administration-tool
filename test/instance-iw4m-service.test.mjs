@@ -225,3 +225,13 @@ test('stop is refused while the runtime state is unknown, and an unreadable B3 s
   b3Service.stateUnknown = async () => true;
   await assert.rejects(service.start('a'), { code: 'IW4M_B3_CONFLICT' });
 });
+
+test('status reports UNKNOWN for an unknown runtime state, and update rechecks the tag under the lock', async t => {
+  const { service, runtimes, store } = await setup(t);
+  await service.status('a');
+  runtimes.get('a').unknown = true;
+  assert.equal((await service.status('a')).runtime.status, 'UNKNOWN');
+  runtimes.get('a').unknown = false;
+  await store.setIw4mInstalledTag('a', null);
+  await assert.rejects(service.update('a'), { code: 'IW4M_NOT_INSTALLED' });
+});
