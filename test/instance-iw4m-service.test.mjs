@@ -179,3 +179,15 @@ test('isRunning (delete guard) is true only for a live process, and start/stop a
   const audited = events.filter(entry => /\.requested$/.test(entry.event));
   assert.deepEqual(audited.map(entry => [entry.event, entry.actor]), [['iw4m.start.requested', 'op'], ['iw4m.stop.requested', 'op']]);
 });
+
+test('archive waits for an IW4MAdmin start in preflight (companion lock)', async t => {
+  const { service, shared, manager } = await setup(t);
+  if (!manager?.archive) return t.skip('fixture has no manager');
+  shared.delay = 100;
+  manager.iw4mService = service;
+  const start = service.start('a');
+  await sleep(10);
+  const order = [];
+  await Promise.all([start.then(() => order.push('start')), manager.archive('a').catch(() => {}).then(() => order.push('archive'))]);
+  assert.deepEqual(order, ['start', 'archive']);
+});
