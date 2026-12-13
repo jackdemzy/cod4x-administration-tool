@@ -3173,7 +3173,7 @@ const iw4mFull = req => hasPermission(req.auth.role, "config.manage");
 const iw4mActor = req => req.auth.username;
 app.get("/api/iw4m/environment", requirePermission("config.manage"), instanceRoute(async () => ({ environment: await iw4mEnvironment.read(), dependencies: await iw4mEnvironment.check() })));
 app.put("/api/iw4m/environment", requirePermission("server.code"), instanceRoute(async req => ({ environment: await iw4mEnvironment.save(req.body) })));
-app.get("/api/instances/:id/iw4m", requirePermission("diagnostics.read"), instanceRoute(async req => ({ iw4m: await iw4mService.status(req.params.id) })));
+app.get("/api/instances/:id/iw4m", requirePermission("diagnostics.read"), instanceRoute(async req => ({ iw4m: { ...await iw4mService.status(req.params.id), dependencies: await iw4mService.dependencies(req.params.id).catch(() => null) } })));
 app.get("/api/instances/:id/iw4m/logs", requirePermission("diagnostics.read"), instanceRoute(async req => ({ logs: await iw4mService.logs(req.params.id, { full: iw4mFull(req) }) })));
 app.get("/api/instances/:id/iw4m/config", requirePermission("config.manage"), instanceRoute(async req => ({ config: await iw4mService.config(req.params.id) })));
 app.put("/api/instances/:id/iw4m/settings", requirePermission("config.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.setSettings(req.params.id, req.body, iw4mActor(req)) })));

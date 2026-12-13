@@ -78,6 +78,7 @@ test('IW4MAdmin routes on the real backend: permissions, masking and no secrets'
   assert.equal(view.status, 200, view.json.error);
   assert.equal(view.json.iw4m.installed, false);
   assert.equal(view.json.iw4m.exposure.bindAll, true);
+  assert.ok(Array.isArray(view.json.iw4m.dependencies.rows));
   assert.equal((await call(tokens.viewer, `${base}/config`)).status, 403);
   assert.equal((await call(tokens.viewer, `${base}/settings`, { enabled: false, port: 1700, whitelist: [] }, 'PUT')).status, 403);
   assert.equal((await call(tokens.viewer, `${base}/start`, {})).status, 403);
