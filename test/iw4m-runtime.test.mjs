@@ -224,6 +224,24 @@ test('an unreadable state file blocks a start until the state is known', async t
   await assert.rejects(runtime.start(launch), { code: 'IW4M_INSPECTION_FAILED' });
 });
 
+test('a valid but rejected state snapshot (wrong version or instance) also blocks a start', async t => {
+  const { make, launch, paths } = await fixture(t);
+  await fs.mkdir(path.dirname(paths.state), { recursive: true });
+  await fs.writeFile(paths.state, JSON.stringify({ version: 2, instanceId: 'other' }));
+  const runtime = make(); await runtime.load();
+  assert.equal(runtime.stateUnknown, true);
+  await assert.rejects(runtime.start(launch), { code: 'IW4M_INSPECTION_FAILED' });
+});
+
+test('setSecrets is additive: a rotated secret stays redacted in earlier output', async t => {
+  const { runtime, launch, fake } = await fixture(t);
+  await runtime.start({ ...launch, secrets: ['old-pass-1'] });
+  fake.processes.get(fake.spawned[0].pid).child.stdout.emit('data', Buffer.from('rcon old-pass-1 here\n'));
+  runtime.setSecrets(['new-pass-2']);
+  assert.match(await runtime.outputTail(), /rcon \[redacted\] here/);
+  await runtime.stop();
+});
+
 test('root on Linux is IW4M_ROOT_BLOCKED', async t => {
   const { runtime, launch, fake } = await fixture(t, { getuid: () => 0 });
   await assert.rejects(runtime.start(launch), { code: 'IW4M_ROOT_BLOCKED' });
