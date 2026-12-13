@@ -191,3 +191,11 @@ test('archive waits for an IW4MAdmin start in preflight (companion lock)', async
   await Promise.all([start.then(() => order.push('start')), manager.archive('a').catch(() => {}).then(() => order.push('archive'))]);
   assert.deepEqual(order, ['start', 'archive']);
 });
+
+test('API calls fail VAULT_LOCKED once the vault is locked, even with a cached session', async t => {
+  const { service, credentialService } = await setup(t);
+  await service.query('a', 'privileged');
+  credentialService.lock();
+  await assert.rejects(service.query('a', 'privileged'), { code: 'VAULT_LOCKED' });
+  await assert.rejects(service.unban('a', 7, 'x', 'op'), { code: 'VAULT_LOCKED' });
+});
