@@ -533,9 +533,11 @@ app.use((req, res, next) => {
   const b3PluginPutPath = /^\/api\/instances\/[^/]+\/b3\/plugins\/(?:custom\/[^/]+\/code|[^/]+\/config)\/?$/.test(req.path);
   const b3PluginDeletePath = /^\/api\/instances\/[^/]+\/b3\/plugins\/custom\/[^/]+\/?$/.test(req.path);
   // Block 18: the config of a remote server accepts PUT, an SSH host DELETE.
+  // Block 25: IW4MAdmin settings, account and the host-wide environment accept PUT.
+  const iw4mPutPath = /^\/api\/(?:instances\/[^/]+\/iw4m\/(?:settings|account)|iw4m\/environment)\/?$/.test(req.path);
   const remoteConfigPath = /^\/api\/remote-instances\/[^/]+\/config\/?$/.test(req.path);
   const remoteHostDeletePath = /^\/api\/remote-hosts\/[^/]+\/?$/.test(req.path);
-  res.setHeader("Access-Control-Allow-Methods", `GET,POST,${instanceConfigPath || b3PluginPutPath || remoteConfigPath ? "PUT," : ""}${b3PluginDeletePath || remoteHostDeletePath ? "DELETE," : ""}OPTIONS`);
+  res.setHeader("Access-Control-Allow-Methods", `GET,POST,${instanceConfigPath || b3PluginPutPath || remoteConfigPath || iw4mPutPath ? "PUT," : ""}${b3PluginDeletePath || remoteHostDeletePath ? "DELETE," : ""}OPTIONS`);
   // X-COD4X-Setup-Token: first run behind a proxy from a browser (COD4X_SETUP_TOKEN; Codex review of #117).
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, X-COD4X-Desktop, X-COD4X-Setup-Token");
   if (req.method === "OPTIONS") return res.sendStatus(204);

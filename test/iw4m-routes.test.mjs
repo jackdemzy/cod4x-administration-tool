@@ -83,6 +83,11 @@ test('IW4MAdmin routes on the real backend: permissions, masking and no secrets'
   assert.equal((await call(tokens.viewer, `${base}/settings`, { enabled: false, port: 1700, whitelist: [] }, 'PUT')).status, 403);
   assert.equal((await call(tokens.viewer, `${base}/start`, {})).status, 403);
   assert.equal((await call(tokens.viewer, `${base}/players/5/unban`, { reason: 'x' })).status, 403);
+  // Browser preflight: PUT is advertised for the IW4MAdmin routes.
+  for (const route of [`${base}/settings`, `${base}/account`, '/api/iw4m/environment']) {
+    const preflight = await fetch(`${url}${route}`, { method: 'OPTIONS' });
+    assert.match(preflight.headers.get('access-control-allow-methods') || '', /PUT/, route);
+  }
   // Installing brings code: operators lack server.code.
   for (const [route, body, method] of [[`${base}/install`, {}], [`${base}/update`, {}], [`${base}/rollback`, { pointId: 'p' }], ['/api/iw4m/environment', { dotnetPath: null }, 'PUT']]) {
     assert.equal((await call(tokens.operator, route, body, method)).status, 403, route);

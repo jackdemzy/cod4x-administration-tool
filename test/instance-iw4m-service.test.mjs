@@ -18,6 +18,7 @@ const configEngine = { read: async () => ({ entries: [{ name: 'g_log', value: 'l
 class FakeRuntime {
   constructor(shared) { this.shared = shared; this.running = false; this.started = []; this.stops = []; }
   async load() {}
+  get stateUnknown() { return this.unknown === true; }
   setSecrets(secrets) { this.secrets = secrets; }
   async reconcile() {}
   async health() { return { status: this.running ? 'HEALTHY' : 'DOWN' }; }
@@ -205,4 +206,12 @@ test('logs refresh the redaction secrets of a runtime that was built while the v
   const { service, runtimes } = await setup(t);
   await service.logs('a');
   assert.deepEqual(runtimes.get('a').secrets, [RCON, ACCOUNT.password]);
+});
+
+test('an unknown runtime state counts as busy for the delete guard and for changes', async t => {
+  const { service, runtimes } = await setup(t);
+  await service.status('a');
+  runtimes.get('a').unknown = true;
+  assert.equal(await service.isRunning('a'), true);
+  await assert.rejects(service.setSettings('a', { enabled: false, port: 1700, whitelist: [] }), { code: 'IW4M_RUNNING' });
 });
