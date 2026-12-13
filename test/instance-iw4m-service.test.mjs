@@ -215,3 +215,13 @@ test('an unknown runtime state counts as busy for the delete guard and for chang
   assert.equal(await service.isRunning('a'), true);
   await assert.rejects(service.setSettings('a', { enabled: false, port: 1700, whitelist: [] }), { code: 'IW4M_RUNNING' });
 });
+
+test('stop is refused while the runtime state is unknown, and an unreadable B3 state blocks the start', async t => {
+  const { service, runtimes, b3Service } = await setup(t);
+  await service.status('a');
+  runtimes.get('a').unknown = true;
+  await assert.rejects(service.stop('a'), { code: 'IW4M_INSPECTION_FAILED' });
+  runtimes.get('a').unknown = false;
+  b3Service.stateUnknown = async () => true;
+  await assert.rejects(service.start('a'), { code: 'IW4M_B3_CONFLICT' });
+});
