@@ -18,6 +18,7 @@ const configEngine = { read: async () => ({ entries: [{ name: 'g_log', value: 'l
 class FakeRuntime {
   constructor(shared) { this.shared = shared; this.running = false; this.started = []; this.stops = []; }
   async load() {}
+  setSecrets(secrets) { this.secrets = secrets; }
   async reconcile() {}
   async health() { return { status: this.running ? 'HEALTHY' : 'DOWN' }; }
   snapshot() { return { status: this.running ? 'RUNNING' : 'STOPPED', running: this.running }; }
@@ -198,4 +199,10 @@ test('API calls fail VAULT_LOCKED once the vault is locked, even with a cached s
   credentialService.lock();
   await assert.rejects(service.query('a', 'privileged'), { code: 'VAULT_LOCKED' });
   await assert.rejects(service.unban('a', 7, 'x', 'op'), { code: 'VAULT_LOCKED' });
+});
+
+test('logs refresh the redaction secrets of a runtime that was built while the vault was locked', async t => {
+  const { service, runtimes } = await setup(t);
+  await service.logs('a');
+  assert.deepEqual(runtimes.get('a').secrets, [RCON, ACCOUNT.password]);
 });
