@@ -17,6 +17,8 @@ Base: 4.18.34. Spec and plan: `docs/superpowers/specs/` and `docs/superpowers/pl
 - **Downgrade:** after an IW4MAdmin account was stored in the vault, going back to a version older than 4.19.0 is not supported: older versions reject the vault's `iw4m` records as a whole.
 - **Bootstrap RCON:** the database bootstrap run uses the dead RCON port 9 on purpose (it only creates the database); the native check verifies this.
 - **Dependencies fail closed:** a start needs `g_logsync` 1 to 3 in the instance's config; CONTROL's generated config does not set it.
+- Known limits: the game log path is `<home>/main/<g_log>` (mods with `fs_game` are not considered); `g_logsync` can only be 0 or 1 in CONTROL's editor, so 1 is the value to use.
+- A rollback to "not installed" removes the settings file written by a start (it holds the RCON password).
 - The Windows and Linux stop of IW4MAdmin is a kill (the application has no clean stop signal on Windows).
 - CodeQL: three alerts in `lib/iw4m-dependencies.mjs` (admin-set `.NET` path) were closed as false positives; the path is validated, ownership-checked and set only with `server.code`, like B3's Python path.
 

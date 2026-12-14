@@ -1,15 +1,15 @@
 // Native Block 25 check (4.19.0): drives a RUNNING CONTROL over HTTP on a machine with .NET 10 and a CoD4x core.
 // The instance must exist, run, and write a game log (g_log, g_logsync 1..3); a bot should be on the server.
-//   CONTROL_URL=http://127.0.0.1:<port> CONTROL_COOKIE='<session cookie>' IW4M_INSTANCE=<id> \
+//   CONTROL_URL=http://127.0.0.1:<port> CONTROL_TOKEN='<API token>' IW4M_INSTANCE=<id> \
 //   IW4M_CLIENT_ID=<owner client id> IW4M_PASSWORD_FILE=<file holding the owner password> node scripts/verify-4.19.0-iw4m-native.mjs
 // The password is read from a file and never printed or put on a command line. Steps that need the game
 // (an in-game !ban of a bot) are done by hand; the script then waits for the ban to show up and lifts it.
 import fs from "node:fs/promises";
 const env = process.env;
-const missing = ["CONTROL_URL", "CONTROL_COOKIE", "IW4M_INSTANCE", "IW4M_CLIENT_ID", "IW4M_PASSWORD_FILE"].filter(name => !env[name]);
+const missing = ["CONTROL_URL", "CONTROL_TOKEN", "IW4M_INSTANCE", "IW4M_CLIENT_ID", "IW4M_PASSWORD_FILE"].filter(name => !env[name]);
 if (missing.length) { console.log(`SKIP native IW4MAdmin check: set ${missing.join(", ")}`); process.exit(0); }
 const base = `${env.CONTROL_URL.replace(/\/$/, "")}/api/instances/${encodeURIComponent(env.IW4M_INSTANCE)}/iw4m`;
-const headers = { "Content-Type": "application/json", Cookie: env.CONTROL_COOKIE };
+const headers = { "Content-Type": "application/json", Authorization: `Bearer ${env.CONTROL_TOKEN}` };
 const call = async (route, method = "GET", body) => {
   const response = await fetch(route.startsWith("http") ? route : `${base}${route}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: response.status, data: await response.json().catch(() => ({})) };
