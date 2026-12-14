@@ -93,7 +93,7 @@ test('core change: refused when the file reports another CoD4x version (2026-12-
 });
 
 test('a failed rollback blocks launch with RECOVERY_REQUIRED until a manual restore', async t => {
-  const { manager, store, instance, restorePoints } = await fixture(t);
+  const { manager, instance, restorePoints } = await fixture(t);
   const current = await manager.configEngine.read(instance);
   const realRead = restorePoints.read.bind(restorePoints);
   restorePoints.read = async () => { throw Object.assign(new Error('EIO'), { code: 'EIO' }); };

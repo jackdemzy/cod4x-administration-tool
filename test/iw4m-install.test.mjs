@@ -347,7 +347,7 @@ test('a manifest the capture would refuse is IW4M_MANIFEST_INVALID before anythi
 });
 
 test('a linked app/Database is refused before the rollback writes anything', async t => {
-  const { zip, install, app, store, points, guard, instance, root } = await installed(t);
+  const { zip, install, app, store, points, instance, root } = await installed(t);
   zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
   const first = await install(release('v2'));
   const outside = path.join(root, 'outside-db');
@@ -419,7 +419,7 @@ test('a failed update moves the new release\'s Configuration files aside again',
 });
 
 test('a rollback refuses a database backup reached through a linked db-backups folder', async t => {
-  const { zip, install, app, store, points, guard, instance, root } = await installed(t);
+  const { zip, install, app, store, points, instance, root } = await installed(t);
   await fs.writeFile(app('Database', 'Database.db'), 'db-1');
   zip(release('v2').url, { 'Lib/IW4MAdmin.dll': 'dll-v2' });
   const { pointId } = await install(release('v2'));
@@ -590,7 +590,7 @@ test('a rollback puts the release manifest of that release back', async t => {
 });
 
 test('a linked directory in the app tree is refused before anything is copied through it', async t => {
-  const { zip, install, app, root, guard, store, points, instance, download } = await installed(t);
+  const { zip, app, root, store, instance, download } = await installed(t);
   const outside = path.join(root, 'outside');
   await fs.mkdir(outside);
   await fs.rename(app('Lib'), path.join(outside, 'Lib'));

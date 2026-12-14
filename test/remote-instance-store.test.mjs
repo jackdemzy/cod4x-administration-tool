@@ -76,7 +76,7 @@ test('the home and the base game never overlap, and homes on one host never nest
   await rejects(instances.create(input({ id: 'game', remoteRoot: '/srv', basePath: '/srv/game' })), 'REMOTE_PATH_OVERLAP');
   await rejects(instances.create(input({ basePath: '/srv/cod4x/public-01' })), 'REMOTE_PATH_OVERLAP');
   await rejects(instances.create(input({ basePath: '/srv/cod4x/public-01/game' })), 'REMOTE_PATH_OVERLAP');
-  await rejects(instances.create(input({ basePath: '/srv' })), 'REMOTE_PATH_OVERLAP', 'the base game may not contain the home');
+  await rejects(instances.create(input({ basePath: '/srv' })), 'REMOTE_PATH_OVERLAP'); // the base game may not contain the home
   await instances.create(input({ basePath: '/srv/game' }));
   // a second instance whose home would lie inside the first one's home
   await rejects(instances.create(input({ id: 'inner', port: 28961, remoteRoot: '/srv/cod4x/public-01' })), 'REMOTE_PATH_OVERLAP');
