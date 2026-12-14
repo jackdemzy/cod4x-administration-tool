@@ -49,8 +49,8 @@ test('the exposure notice names the instance port while the webfront is enabled'
 });
 
 test('the heartbeat line names the default master or the configured one', { skip }, async () => {
-  assert.match(await render('Iw4mOverview', { status: status(), de: false, config: {} }), /reports this server.{1,6}s name, map and player count to master\.iw4\.zip\./);
-  assert.match(await render('Iw4mOverview', { status: status(), de: false, config: { MasterUrl: 'https://master.example.org' } }), /to master\.example\.org\./);
+  assert.match(await render('Iw4mOverview', { status: status(), de: false }), /reports this server.{1,6}s name, map and player count to master\.iw4\.zip\./);
+  assert.match(await render('Iw4mOverview', { status: status({ heartbeatHost: 'master.example.org' }), de: false }), /to master\.example\.org\./);
 });
 
 test('settings: the .NET path only with server.code, the account password is write-only', { skip }, async () => {
@@ -79,4 +79,10 @@ test('overview buttons follow the permissions', { skip }, async () => {
 
 test('every German string used by the panel comes from a known IW4M code', () => {
   for (const code of ['IW4M_DOTNET_MISSING', 'IW4M_DOTNET_INCOMPATIBLE', 'IW4M_GAME_LOG_NOT_CONFIGURED', 'IW4M_PORT_IN_USE', 'IW4M_B3_CONFLICT']) assert.ok(IW4M_CODES.includes(code), code);
+});
+
+test('rollback lists IW4M restore points with a confirmation step, only with server.code', { skip }, async () => {
+  const points = [{ pointId: 'p1', createdAt: '2026-12-14', actor: 'admin' }];
+  assert.match(await render('Iw4mOverview', { status: status(), points }), />Zurücksetzen …<\/button>/);
+  assert.ok(!(await render('Iw4mOverview', { status: status({ permissions: { manage: true, config: true, code: false } }), points })).includes('Zurücksetzen …'));
 });

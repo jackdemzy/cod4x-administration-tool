@@ -18,9 +18,8 @@ const ROW_LABEL = { dotnet: ['.NET Runtime 10', '.NET Runtime 10'], aspnetcore: 
 const say = (code, de) => iw4mMessage(code, de ? 'de' : 'en');
 
 // "master.iw4.zip" unless the settings file names another master.
-export function heartbeatHost(config) {
-  try { const host = new URL(config?.MasterUrl).host; if (host) return host; } catch { /* default master */ }
-  return IW4M_DEFAULT_MASTER;
+export function heartbeatHost(status) {
+  return typeof status?.heartbeatHost === 'string' && status.heartbeatHost ? status.heartbeatHost : IW4M_DEFAULT_MASTER;
 }
 
 // Start always opens the webfront (CONTROL writes Webfront.Enabled true), so the warning follows the installation, not the checkbox.
@@ -42,7 +41,8 @@ export function Iw4mDependencies({ dependencies, de }) {
   </>;
 }
 
-export function Iw4mOverview({ status, config, de, busy = false, error = null, onAction = () => {} }) {
+export function Iw4mOverview({ status, points = [], de, busy = false, error = null, onAction = () => {}, onRollback = () => {} }) {
+  const [chosen, setChosen] = useState(null);
   if (!status) return <p role="status" style={{ color: T.muted }}>{de ? 'IW4MAdmin-Status wird gelesen …' : 'Reading IW4MAdmin status …'}</p>;
   const { permissions: perm = {}, runtime = {}, health = {} } = status, running = runtime.running === true;
   const problem = ['CRASHED', 'FAILED', 'LOST', 'UNKNOWN'].includes(runtime.status) || health.status === 'DEGRADED';
@@ -54,8 +54,8 @@ export function Iw4mOverview({ status, config, de, busy = false, error = null, o
       {' · '}{de ? 'Konto' : 'Account'}: {status.account?.configured ? (de ? 'hinterlegt' : 'stored') : (de ? 'fehlt' : 'missing')}</p>
     <Iw4mExposure settings={status.settings} active={status.installed} de={de}/>
     <p role="note">{de
-      ? `IW4MAdmin meldet Name, Map und Spielerzahl dieses Servers an ${heartbeatHost(config)}. Das lässt sich nur in IW4MAdmins eigener Konfiguration ändern; CONTROL fasst die Master-Adresse nicht an.`
-      : `IW4MAdmin reports this server's name, map and player count to ${heartbeatHost(config)}. This can only be changed in IW4MAdmin's own configuration; CONTROL never touches the master address.`}</p>
+      ? `IW4MAdmin meldet Name, Map und Spielerzahl dieses Servers an ${heartbeatHost(status)}. Das lässt sich nur in IW4MAdmins eigener Konfiguration ändern; CONTROL fasst die Master-Adresse nicht an.`
+      : `IW4MAdmin reports this server's name, map and player count to ${heartbeatHost(status)}. This can only be changed in IW4MAdmin's own configuration; CONTROL never touches the master address.`}</p>
     <Iw4mDependencies dependencies={status.dependencies} de={de}/>
     <div>
       {perm.code && !status.installed && <button type="button" disabled={busy || running} onClick={() => onAction('install')}>{de ? 'Installieren' : 'Install'}</button>}
@@ -67,6 +67,15 @@ export function Iw4mOverview({ status, config, de, busy = false, error = null, o
       </>}
       <button type="button" disabled={busy} onClick={() => onAction('refresh')}>{de ? 'Aktualisieren (Status)' : 'Refresh status'}</button>
     </div>
+    {perm.code && points.length > 0 && <fieldset style={{ marginTop: 14, border: `1px solid ${T.border}` }}>
+      <legend>{de ? 'IW4MAdmin zurücksetzen' : 'Roll back IW4MAdmin'}</legend>
+      <p>{de ? 'Stellt Dateien, Datenbank und Eintrag eines Wiederherstellungspunkts gemeinsam wieder her. IW4MAdmin muss dafür gestoppt sein.' : 'Restores the files, the database and the record of a restore point together. IW4MAdmin must be stopped.'}</p>
+      <table><tbody>{points.map(point => <tr key={point.pointId}><td>{point.createdAt || point.pointId}</td><td>{point.actor || '–'}</td><td>
+        {chosen === point.pointId
+          ? <><button type="button" disabled={busy || running} onClick={() => { setChosen(null); onRollback(point.pointId); }}>{de ? 'Wirklich zurücksetzen' : 'Roll back now'}</button><button type="button" onClick={() => setChosen(null)}>{de ? 'Abbrechen' : 'Cancel'}</button></>
+          : <button type="button" disabled={busy || running} onClick={() => setChosen(point.pointId)}>{de ? 'Zurücksetzen …' : 'Roll back …'}</button>}
+      </td></tr>)}</tbody></table>
+    </fieldset>}
   </div>;
 }
 
@@ -117,14 +126,14 @@ export function Iw4mTable({ kind, rows, de, canUnban = false, unban = null, busy
       ? <tr key={`${row.clientId}:${index}`}><td>{row.clientId}</td><td>{row.name}</td><td>{row.level}</td><td>{row.guid}</td><td>{row.ip}</td><td>{row.lastSeen}</td></tr>
       : <tr key={`${row.penaltyId}:${index}`}><td>{row.penaltyId}</td><td>{row.clientName} ({row.clientId})</td><td>{row.type}</td><td>{row.reason}</td><td>{row.issuedAt}</td><td>{row.expiresAt || '–'}</td>
         <td>{canUnban && kind === 'bans' && row.active && (unban === row.clientId
-          ? <><input type="text" aria-label={de ? 'Grund' : 'Reason'} value={reason} onChange={event => setReason(event.target.value)}/><button type="button" disabled={busy || !reason.trim()} onClick={() => onUnban(row.clientId, reason.trim())}>{de ? 'Bestätigen' : 'Confirm'}</button><button type="button" onClick={onUnbanCancel}>{de ? 'Abbrechen' : 'Cancel'}</button></>
-          : <button type="button" disabled={busy} onClick={() => onUnbanStart(row.clientId)}>{de ? 'Ban aufheben' : 'Lift ban'}</button>)}</td></tr>)}</tbody>
+          ? <><input type="text" aria-label={de ? 'Grund' : 'Reason'} value={reason} onChange={event => setReason(event.target.value)}/><button type="button" disabled={busy || !reason.trim()} onClick={() => { onUnban(row.clientId, reason.trim()); setReason(''); }}>{de ? 'Bestätigen' : 'Confirm'}</button><button type="button" onClick={() => { setReason(''); onUnbanCancel(); }}>{de ? 'Abbrechen' : 'Cancel'}</button></>
+          : <button type="button" disabled={busy} onClick={() => { setReason(''); onUnbanStart(row.clientId); }}>{de ? 'Ban aufheben' : 'Lift ban'}</button>)}</td></tr>)}</tbody>
   </table>;
 }
 
 // One instance: loads the data of the open sub-item and runs the actions.
 export function Iw4mInstance({ instance, request, de, section }) {
-  const [status, setStatus] = useState(null), [config, setConfig] = useState(null), [environment, setEnvironment] = useState(null);
+  const [status, setStatus] = useState(null), [points, setPoints] = useState([]), [environment, setEnvironment] = useState(null);
   const [rows, setRows] = useState(null), [logs, setLogs] = useState(''), [search, setSearch] = useState(''), [unban, setUnban] = useState(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [fullPage, setFullPage] = useState(false), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -142,8 +151,8 @@ export function Iw4mInstance({ instance, request, de, section }) {
       if (!mounted.current) return;
       setStatus(data.iw4m);
       if (data.iw4m.permissions?.config) {
-        const [cfg, env] = await Promise.all([call(`${base}/config`).catch(() => null), call('/api/iw4m/environment').catch(() => null)]);
-        if (mounted.current) { setConfig(cfg?.config?.config ?? null); setEnvironment(env?.environment ?? null); }
+        const [list, env] = await Promise.all([call(`/api/instances/${encodeURIComponent(instance.id)}/restore-points`).catch(() => null), call('/api/iw4m/environment').catch(() => null)]);
+        if (mounted.current) { setPoints((list?.points || []).filter(point => point.action === 'iw4m.change' && point.valid)); setEnvironment(env?.environment ?? null); }
       }
     } catch (failure) { if (mounted.current) setError(failure.message); }
   }
@@ -165,7 +174,7 @@ export function Iw4mInstance({ instance, request, de, section }) {
   useEffect(() => { setRows(null); setUnban(null); setFullPage(false); if (!['overview', 'settings'].includes(section)) void guarded(() => load(section)); }, [section]); // eslint-disable-line react-hooks/exhaustive-deps
   const action = name => name === 'refresh' ? guarded(refresh) : guarded(async () => { await call(`${base}/${name}`, json('POST')); await refresh(); });
   const perm = status?.permissions || {};
-  if (section === 'overview') return <Iw4mOverview status={status} config={config} de={de} busy={busy} error={error} onAction={action}/>;
+  if (section === 'overview') return <Iw4mOverview status={status} points={points} de={de} busy={busy} error={error} onAction={action} onRollback={pointId => guarded(async () => { await call(`${base}/rollback`, json('POST', { pointId })); await refresh(); })}/>;
   // The form keeps its own state, so it is built only once the saved values have arrived and is rebuilt when they change.
   if (section === 'settings' && !status) return <p role="status" style={{ color: T.muted }}>{de ? 'Einstellungen werden gelesen …' : 'Reading settings …'}</p>;
   if (section === 'settings') return <Iw4mSettings key={JSON.stringify([status.settings, status.account?.configured, environment?.dotnetPath ?? null, perm.config === true ? (environment ? 'env' : 'wait') : 'ro'])} status={status} environment={environment} de={de} busy={busy} error={error}
