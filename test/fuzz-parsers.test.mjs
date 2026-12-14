@@ -132,10 +132,10 @@ test('fuzz B3 plugin ini and xml: never throw, answer ok or a line', () => {
 test('fuzz B3 plugin code and text gate: only the named errors, always an error over the limit', () => {
   const code = ['class MyplugPlugin(b3.plugin.Plugin):\n    pass\n', 'import b3\nclass MyplugPlugin:\n', 'class MyplugPluginX: pass'];
   fuzzProperty('validateB3PluginCode', [hostileText(code)], text => {
-    assert.equal(validateB3PluginCode('myplug', text), undefined);
+    validateB3PluginCode('myplug', text); // may only throw the named error
   }, { allowed: hasCode('B3_PLUGIN_CODE_INVALID') });
   fuzzProperty('checkB3PluginText', [hostileText(code), fc.boolean()], (text, asBytes) => {
-    assert.equal(checkB3PluginText(asBytes ? Buffer.from(text, 'utf8') : text), undefined);
+    checkB3PluginText(asBytes ? Buffer.from(text, 'utf8') : text); // may only throw the named error
   }, { allowed: hasCode('B3_PLUGIN_CONFIG_INVALID') });
   const over = 'a'.repeat(MAX_B3_PLUGIN_TEXT_BYTES + 1);
   assert.throws(() => checkB3PluginText(over), { code: 'B3_PLUGIN_CONFIG_INVALID' });

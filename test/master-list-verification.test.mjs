@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import { parseMasterAddresses, parseMasterList, matchMasterListing, fetchMasterList, tokenHash, MASTER_LIST_URL } from '../lib/master-list.mjs';
 import { normalizeNetwork, networkChangeRequest, bindAddresses } from '../lib/instance-network.mjs';
 import { validateConfigModel, parseConfigAssignments } from '../lib/config-engine.mjs';

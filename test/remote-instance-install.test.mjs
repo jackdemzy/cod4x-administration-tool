@@ -207,7 +207,7 @@ test('two installs of the same instance at the same moment: one runs, the other 
 });
 
 test('updateCore replaces the core, keeps the old one as .previous and records the new hash', { skip }, async t => {
-  const { manager, request, loopback, instances, local } = await fixture(t, { state: { read: async () => null } });
+  const { manager, request, instances, local } = await fixture(t, { state: { read: async () => null } });
   await manager.install(request());
   const next = path.join(local, 'new', 'cod4x18_dedrun'); await fs.mkdir(path.dirname(next)); await fs.writeFile(next, NEW_CORE_BYTES);
   const updated = await manager.updateCore('public-01', { corePath: next, coreVersion: '21.2', expectedCoreSha256: sha(NEW_CORE_BYTES) });

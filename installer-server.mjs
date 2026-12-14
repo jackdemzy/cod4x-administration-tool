@@ -15,6 +15,7 @@
  */
 
 import express from "express";
+import { oneLine } from "./lib/log-safe.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -25,7 +26,6 @@ import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
 import { rotateGameLogs, capGameLogs, GAME_LOG_CAP_INTERVAL_MS } from "./lib/game-log-rotation.mjs";
 import { renameWithRetry } from "./lib/atomic-rename.mjs";
-import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import dgram from "node:dgram";
@@ -86,7 +86,6 @@ import { rateLimit } from "express-rate-limit";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, normalizeCod4xVersion, FPS_PROMOD_VERSIONS, DEFAULT_FPS_PROMOD_VERSION, normalizeFpsPromodVersion, fpsPromodEnvName, FPSAC_VERSION, FPSAC_RELEASES, configuredFpsacVersion } from "./lib/component-versions.mjs";
 import { monotonicMs } from "./lib/monotonic-clock.mjs";
 
-const require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
 
 const app = express();
@@ -885,20 +884,6 @@ async function pathExists(target) {
   try { await fs.access(target); return true; } catch { return false; }
 }
 
-async function resolveRuntimeTarget(relative) {
-  const candidates = runtimeCandidateTargets(relative);
-  const checks = [];
-  for (const candidate of candidates) {
-    const platform = process.platform === "win32" ? "windows" : "linux";
-    const exe = assertSafeChildPath(candidate.target, serverCoreDefinition(platform).executable);
-    const exists = await pathExists(candidate.target);
-    const corePresent = await pathExists(exe);
-    checks.push({ root: candidate.root, target: candidate.target, managed: candidate.managed, exists, corePresent });
-    if (exists && corePresent) return { ...candidate, checks };
-  }
-  return { ...candidates[0], checks };
-}
-
 const RUNTIME_CORE_REGISTRY_DIR = dataPath("config", "runtime-core-registry");
 
 function runtimeCoreRegistryKey(target) {
@@ -1021,7 +1006,7 @@ async function adoptExistingRuntimeExecutable({executablePath,cod4x,fpsPromod="c
   const manifest={installedAt:new Date().toISOString(),target:path.dirname(exe),cod4x:String(cod4x),fpsPromod:normalizeFpsPromodVersion(fpsPromod||"custom"),mod:"vanilla",antiCheat:"none",antiCheatMode:"balanced",verification:"operator-adopted",platform,executable:core.executable,executableSha256};
   await fs.mkdir(RUNTIME_CORE_REGISTRY_DIR,{recursive:true}); const registryPath=runtimeCoreRegistryFile(path.dirname(exe)); await fs.writeFile(registryPath,JSON.stringify(manifest,null,2)+"\n","utf8");
   let manifestPath=registryPath,sidecarWritten=false;
-  try{const sidecar=assertSafeChildPath(path.dirname(exe),"cod4x-control-manifest.json");await fs.writeFile(sidecar,JSON.stringify(manifest,null,2)+"\n","utf8");manifestPath=sidecar;sidecarWritten=true}catch{}
+  try{const sidecar=assertSafeChildPath(path.dirname(exe),"cod4x-control-manifest.json");await fs.writeFile(sidecar,JSON.stringify(manifest,null,2)+"\n","utf8");manifestPath=sidecar;sidecarWritten=true;}catch{}
   return {manifest,manifestPath,registryPath,sidecarWritten};
 }
 
@@ -3564,7 +3549,7 @@ await applyRemoteGateway();
 app.use((_req, res) => { res.status(404).json({ ok: false, code: "NOT_FOUND", error: "Not found." }); });
 app.use((error, req, res, _next) => {
   const status = error?.type === "entity.too.large" ? 413 : Number.isInteger(error?.status) && error.status >= 400 && error.status < 500 ? error.status : 500;
-  if (status === 500) console.error(`[api] ${req.method} ${req.path} failed: ${error?.stack || error?.code || "unknown error"}`);
+  if (status === 500) console.error(`[api] ${oneLine(req.method)} ${oneLine(req.path)} failed: ${oneLine(error?.stack || error?.code || "unknown error")}`);
   if (res.headersSent) return res.end();
   res.status(status).json({ ok: false, code: status === 413 ? "REQUEST_TOO_LARGE" : status === 500 ? "INTERNAL_ERROR" : "REQUEST_INVALID", error: status === 413 ? "Request is too large." : status === 500 ? "Internal error." : "Request is invalid." });
 });

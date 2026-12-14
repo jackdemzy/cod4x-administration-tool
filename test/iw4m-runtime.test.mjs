@@ -62,7 +62,7 @@ test('an early exit is IW4M_START_FAILED', async t => {
 });
 
 test('an early exit after the RCON retry message is IW4M_SERVER_UNREACHABLE without output in the error', async t => {
-  const { runtime, fake, launch, paths } = await fixture(t, { healthAfter: null });
+  const { runtime, fake, launch } = await fixture(t, { healthAfter: null });
   // The child writes to its stdout file (Linux) right before it exits.
   const original = fake.spawn;
   runtime.spawn = (file, args, options) => {
@@ -187,7 +187,7 @@ test('a stderr chunk between two parts of a stdout line does not split its secre
 });
 
 test('the run is on disk while the health gate still waits', async t => {
-  const { runtime, launch, paths, probe } = await fixture(t, { healthAfter: null, startTimeoutMs: 200 });
+  const { runtime, launch, paths } = await fixture(t, { healthAfter: null, startTimeoutMs: 200 });
   const pending = runtime.start(launch);
   await new Promise(resolve => setTimeout(resolve, 60));
   const stored = JSON.parse(await fs.readFile(paths.state, 'utf8'));
@@ -271,13 +271,13 @@ test('Windows stop kills the tree with taskkill /T /F at once', async t => {
 test('Linux stop is SIGTERM first, SIGKILL after the timeout, never for a reused PID', async t => {
   const { runtime, fake, launch } = await fixture(t);
   fake.behaviour.ignoreTerm = true;
-  let state = await runtime.start(launch);
+  await runtime.start(launch);
   const kills = [];
   const original = runtime.kill; runtime.kill = (pid, signal) => { kills.push(signal); return original(pid, signal); };
   assert.equal((await runtime.stop()).status, 'STOPPED');
   assert.deepEqual(kills, ['SIGTERM', 'SIGKILL']);
   fake.behaviour.ignoreTerm = false;
-  state = await runtime.start(launch);
+  const state = await runtime.start(launch);
   fake.reuse(state.pid);
   kills.length = 0;
   await assert.rejects(runtime.stop(), { code: 'IW4M_IDENTITY_MISMATCH' });

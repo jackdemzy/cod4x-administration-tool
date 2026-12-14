@@ -161,7 +161,7 @@ test('Block 18b: probe and readConsole receive the instance, the host sample onl
   assert.deepEqual(probes.sort(), [[28960, 'alpha'], [28960, 'rmt_alpha']]);
   assert.deepEqual(sampled, [['/srv/alpha']]);
   assert.deepEqual([collector.live('alpha').players.length, collector.live('rmt_alpha').players.length], [0, 1], 'a local and a remote server with the same name stay apart');
-  assert.deepEqual([store.history('alpha', '24h') !== null, store.history('rmt_alpha', '24h') !== null], [true, true]);
+  assert.deepEqual([(await store.history('alpha', '24h')) !== null, (await store.history('rmt_alpha', '24h')) !== null], [true, true]);
 });
 
 test('Block 19: a running container (container ID, no pid) is probed like a running process', async t => {
