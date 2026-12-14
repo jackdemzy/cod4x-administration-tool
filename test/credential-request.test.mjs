@@ -14,6 +14,7 @@ test('credential guard covers every route that carries a secret', () => {
     '/api/remote-instances/r1/credentials/rcon/remove',
     '/api/instances/srv-01/b3/integration/auth-password',
     '/api/instances/srv-01/b3/integration/auth-password/',
+    '/api/instances/srv-01/iw4m/account',
   ]) assert.equal(isCredentialPath(covered), true, covered);
   for (const free of [
     '/api/instances/srv-01',
@@ -21,5 +22,6 @@ test('credential guard covers every route that carries a secret', () => {
     '/api/remote-instances/r1/config',
     '/api/remote-instances/r1/credentialsx',
     '/api/instances/srv-01/b3/integration/auth-passwords',
+    '/api/instances/srv-01/iw4m/settings',
   ]) assert.equal(isCredentialPath(free), false, free);
 });

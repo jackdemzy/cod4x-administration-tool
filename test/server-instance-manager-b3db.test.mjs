@@ -42,3 +42,23 @@ test('C2: changeCredential waits for the credential-changed hook and reports its
   failing.value.onCredentialChanged = async () => { throw Object.assign(new Error('B3_DATABASE_STATE_INVALID'), { code: 'B3_DATABASE_STATE_INVALID' }); };
   await assert.rejects(failing.value.changeCredential('server-a', 'b3db', { value: 'x', expectedSha256: 'y' }), { code: 'B3_DATABASE_STATE_INVALID' });
 });
+
+test('the RCON password cannot change while IW4MAdmin runs, other kinds can', async () => {
+  const { value } = manager();
+  value.iw4mService = { isRunning: async () => true, companion: { run: (id, action) => action() } };
+  await assert.rejects(value.changeCredential('server-a', 'rcon', { value: 'x', expectedSha256: 'y' }), { code: 'INSTANCE_RUNTIME_BUSY' });
+  await value.changeCredential('server-a', 'b3db', { value: 'x', expectedSha256: 'y' });
+});
+
+test('an RCON change waits for the IW4MAdmin companion lock (a start in progress)', async () => {
+  const { value } = manager();
+  let release; const held = new Promise(resolve => { release = resolve; });
+  let ran = false;
+  value.iw4mService = { isRunning: async () => false, companion: { run: async (id, action) => { await held; return action(); } } };
+  const change = value.changeCredential('server-a', 'rcon', { value: 'x', expectedSha256: 'y' }).then(() => { ran = true; });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(ran, false);
+  release();
+  await change;
+  assert.equal(ran, true);
+});
