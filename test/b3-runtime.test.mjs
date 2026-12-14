@@ -58,7 +58,7 @@ test('stop is graceful, forces only a verified PID and never signals a reused PI
   assert.equal((await runtime.stop()).status, 'STOPPED');
   assert.equal((await fake.inspect(state.pid)).alive, false);
   fake.behaviour.ignoreTerm = true;
-  state = await runtime.start(launch);
+  await runtime.start(launch);
   assert.equal((await runtime.stop()).status, 'STOPPED', 'SIGKILL fallback after the graceful timeout');
   fake.behaviour.ignoreTerm = false;
   state = await runtime.start(launch);

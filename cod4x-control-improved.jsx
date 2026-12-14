@@ -94,30 +94,12 @@ const MODS = [
 ];
 
 
-const ANTI_CHEAT_PROFILES = [
-  { id:"none", name:"Disabled", source:"none" },
-  { id:"fpschallenge", name:"FPSChallenge Anti-Cheat (FPSAC)", source:"fpschallenge.eu" },
-  { id:"cod4x", name:"CoD4x Anti-Cheat Settings", source:"CoD4x" },
-  { id:"ruscod", name:"RUSCOD Anti-Cheat", source:"ruscod.com" },
-];
-
 // Dedicated server releases only (lib/component-versions.mjs); 21.5 and 21.8 are CoD4x client versions.
 const COD4X_VERSIONS = [...COD4X_SERVER_VERSIONS].reverse().map(id => ({ id, name: `CoD4x ${id}`, note: id === DEFAULT_COD4X_VERSION ? "Latest official server release" : "Earlier server release" }));
 
 const FPS_PROMOD_VERSIONS = [
   ...[...FPS_PROMOD_RELEASES].reverse().map(id => ({ id, name: `FPS Promod ${id} — FPSChallenge.eu`, note: "Official FPSChallenge.eu hosted package" })),
   { id: "custom", name: "FPS Promod — Custom/Other", note: "Manually installed release" },
-];
-
-const COD4X_VERSION_MATRIX = [
-  {version:"21.2",releaseVerified:true,source:"callofduty4x/CoD4x_Server",status:"verified-release"},
-  {version:"21.3",releaseVerified:false,source:"callofduty4x/CoD4x_Server",status:"not-verified"}
-];
-
-const PROMOD_COMPATIBILITY_RULES = [
-  {id:"fpschallenge",name:"FPSChallenge Promod",status:"requires-runtime-test"},
-  {id:"ebc-pm",name:"eBc Promod",status:"CoD4/CoD4X source-verified"},
-  {id:"promod-official",name:"Promod V2",status:"requires-runtime-test"}
 ];
 
 const FPSCHALLENGE_PROFILES = [
@@ -1178,12 +1160,6 @@ function VersionManager({t,lang}) {
     return ()=>{cancelled=true};
   },[]);
 
-  const compatibilityStatus = useMemo(()=>{
-    if(fps==="custom") return "LOCAL_CUSTOM";
-    if(fps===DEFAULT_FPS_PROMOD_VERSION && cod4x===DEFAULT_COD4X_VERSION) return "SUPPORTED_CUSTOM_CLIENT";
-    return "VERSION_UNVERIFIED";
-  },[fps,cod4x]);
-
   const profile = useMemo(()=>({
     cod4x,
     fps,
@@ -1787,25 +1763,6 @@ function UserAdministrationPanel({lang, user}){
     }catch(e){setError(e.message);} finally{setBusy(false);}
   }
   useEffect(()=>{ if(user?.role==="admin") load(); },[user?.role]);
-  async function checkLifecycle(){
-    setError("");setMessage("");setBusy(true);
-    try{
-      const r=await apiFetch(apiUrl("/api/backups/lifecycle"));
-      const d=await r.json().catch(()=>({})); setLifecycle(d);
-      if(!r.ok && !d?.maxTotal) throw new Error(d?.error||`HTTP ${r.status}`);
-      setMessage(d.ok?`Lifecycle PASS · ${d.total} Backups · ${d.regular} normal · ${d.safety} Safety`:(de?`Lifecycle Prüfung: Bereinigung erforderlich · ${d.deletable?.length||0} Backups betroffen · ${d.orphanFiles?.length||0} verwaiste Dateien`:`Lifecycle check: cleanup needed · ${d.deletable?.length||0} backups affected · ${d.orphanFiles?.length||0} orphaned files`));
-    }catch(e){setError(e.message)}finally{setBusy(false)}
-  }
-  async function cleanupLifecycle(){
-    if(!window.confirm(de?"Backup-Lifecycle bereinigen? Dabei werden nur überzählige Backups und verwaiste Backup-Dateien innerhalb des sicheren Backup-Verzeichnisses entfernt.":"Clean up the backup lifecycle? Only surplus backups and orphaned backup files inside the safe backup folder are removed."))return;
-    setError("");setMessage("");setBusy(true);
-    try{
-      const r=await apiFetch(apiUrl("/api/backups/lifecycle/cleanup"),{method:"POST"});
-      const d=await r.json().catch(()=>({})); setLifecycle(d.after||d);
-      if(!r.ok) throw new Error(d?.error||`HTTP ${r.status}`);
-      setMessage(de?`Lifecycle bereinigt · ${d.removedBackups||0} Backups · ${d.removedOrphans||0} verwaiste Dateien entfernt`:`Lifecycle cleaned · ${d.removedBackups||0} backups · ${d.removedOrphans||0} orphaned files removed`); await load();
-    }catch(e){setError(e.message)}finally{setBusy(false)}
-  }
   async function create(){
     setBusy(true); setError(""); setMessage("");
     try{ const r=await apiFetch(apiUrl("/api/users"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(form)}); const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d?.error||`HTTP ${r.status}`); setForm({username:"",password:"",role:"viewer"}); setMessage(de?"Benutzer angelegt.":"User created."); await load(); }catch(e){setError(e.message);} finally{setBusy(false);}

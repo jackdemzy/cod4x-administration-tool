@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { parseWhoamiSid, parseSavedDacl, daclFindings, limitedMask, icaclsGrant, rootSddl, shouldRestrict, restrictWindowsDataRoot } from '../lib/windows-data-acl.mjs';
+import { parseWhoamiSid, parseSavedDacl, daclFindings, icaclsGrant, rootSddl, shouldRestrict, restrictWindowsDataRoot } from '../lib/windows-data-acl.mjs';
 
 // Native security check 2026-12-07, low finding 5. icacls itself runs only on Windows (native check
 // on the PC); here the commands, the DACL check, the decision and the error handling are checked.

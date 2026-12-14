@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import ssh2 from 'ssh2';
 import { RemoteHostStore } from '../lib/remote-host-store.mjs';
 import { InstanceCredentialService } from '../lib/instance-credential-service.mjs';
 import { RemoteHostService, sshSubjectResolver } from '../lib/remote-host-service.mjs';

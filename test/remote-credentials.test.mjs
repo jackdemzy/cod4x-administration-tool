@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import ssh2 from 'ssh2';
 import { InstanceCredentialService } from '../lib/instance-credential-service.mjs';
 import { generateTestKeyPair } from './support/ssh-keys.mjs';
 

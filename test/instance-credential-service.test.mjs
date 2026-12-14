@@ -174,7 +174,7 @@ test('b3db accepts a DB password and rejects @', () => fixture(async service => 
       assert.equal(error.code, 'CREDENTIAL_INVALID'); assert.ok(!error.message.includes(value)); return true;
     });
   }
-  snapshot = await service.set('server-a', 'b3db', { value: 'Db-Pass:/x+1', expectedSha256: snapshot.sha256 });
+  await service.set('server-a', 'b3db', { value: 'Db-Pass:/x+1', expectedSha256: snapshot.sha256 });
   const status = await service.instanceStatus('server-a');
   assert.equal(status.b3db.configured, true);
   assert.ok(!JSON.stringify(status).includes('Db-Pass'));
