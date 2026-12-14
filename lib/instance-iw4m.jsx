@@ -149,11 +149,13 @@ export function Iw4mInstance({ instance, request, de, section }) {
     try {
       const data = await call(base);
       if (!mounted.current) return;
-      setStatus(data.iw4m);
+      // Status is published only after the extras arrived, so the settings form mounts once and keeps edits.
       if (data.iw4m.permissions?.config) {
         const [list, env] = await Promise.all([call(`/api/instances/${encodeURIComponent(instance.id)}/restore-points`).catch(() => null), call('/api/iw4m/environment').catch(() => null)]);
-        if (mounted.current) { setPoints((list?.points || []).filter(point => point.action === 'iw4m.change' && point.valid)); setEnvironment(env?.environment ?? null); }
+        if (!mounted.current) return;
+        setPoints((list?.points || []).filter(point => point.action === 'iw4m.change' && point.valid)); setEnvironment(env?.environment ?? null);
       }
+      setStatus(data.iw4m);
     } catch (failure) { if (mounted.current) setError(failure.message); }
   }
   async function guarded(action) {
@@ -177,7 +179,7 @@ export function Iw4mInstance({ instance, request, de, section }) {
   if (section === 'overview') return <Iw4mOverview status={status} points={points} de={de} busy={busy} error={error} onAction={action} onRollback={pointId => guarded(async () => { await call(`${base}/rollback`, json('POST', { pointId })); await refresh(); })}/>;
   // The form keeps its own state, so it is built only once the saved values have arrived and is rebuilt when they change.
   if (section === 'settings' && !status) return <p role="status" style={{ color: T.muted }}>{de ? 'Einstellungen werden gelesen …' : 'Reading settings …'}</p>;
-  if (section === 'settings') return <Iw4mSettings key={JSON.stringify([status.settings, status.account?.configured, environment?.dotnetPath ?? null, perm.config === true ? (environment ? 'env' : 'wait') : 'ro'])} status={status} environment={environment} de={de} busy={busy} error={error}
+  if (section === 'settings') return <Iw4mSettings key={JSON.stringify([status.settings, status.account?.configured, environment?.dotnetPath ?? null, perm.config === true ? 'rw' : 'ro'])} status={status} environment={environment} de={de} busy={busy} error={error}
     onSave={settings => guarded(async () => { await call(`${base}/settings`, json('PUT', settings)); await refresh(); })}
     onSaveAccount={account => guarded(async () => { await call(`${base}/account`, json('PUT', { account, expectedSha256: status?.vaultSha256 ?? null })); await refresh(); })}
     onSaveEnvironment={value => guarded(async () => { await call('/api/iw4m/environment', json('PUT', value)); await refresh(); })}/>;
