@@ -14,6 +14,8 @@ const InstanceJoinDiagnosis = lazyPanel(() => import("./lib/instance-join-diagno
 const InstancePluginManager = lazyPanel(() => import("./lib/instance-plugin-manager.jsx"), "InstancePluginManager");
 // B3 main menu item (2026-12-09): every B3 panel lives on its own page and loads from there.
 const B3Workspace = lazyPanel(() => import("./lib/b3-workspace.jsx"), "B3Workspace");
+const Iw4mPanel = lazyPanel(() => import("./lib/instance-iw4m.jsx"), "Iw4mPanel");
+const Iw4mStatusRow = lazyPanel(() => import("./lib/instance-iw4m.jsx"), "Iw4mStatusRow");
 const InstanceOnlinePlayers = lazyPanel(() => import("./lib/instance-online-players.jsx"), "InstanceOnlinePlayers");
 const MonitorDashboard = lazyPanel(() => import("./lib/monitor-dashboard.jsx"), "MonitorDashboard");
 const RemoteAccessPanel = lazyPanel(() => import("./lib/remote-access-panel.jsx"), "RemoteAccessPanel");
@@ -1383,6 +1385,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x,o
       <InstanceJoinDiagnosis instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstancePluginManager instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <div style={{marginTop:12,fontSize:11,color:C.muted}}>{de?"B3 (Manager, Plugins, Datenbank, Administration) hat einen eigenen Menüpunkt.":"B3 (manager, plugins, database, administration) has its own menu item."} <button type="button" style={{...buttonStyle,padding:"3px 8px"}} onClick={()=>onOpenTab("b3",instance.id)}>{de?"B3 öffnen":"Open B3"}</button></div>
+      <Iw4mStatusRow instance={instance} de={de} onOpen={onOpenTab} />
       <RestorePointsPanel de={de} basePath={`/api/instances/${encodeURIComponent(instance.id)}`} allowB3Database request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceCoreChange instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
           <InstanceCoreSupport instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
@@ -1420,7 +1423,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
   return <>
     <Header
       title={de ? "Production Runtime" : "Production Runtime"}
-      sub={de ? "4.18.34 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.18.34 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
+      sub={de ? "4.19.0 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.19.0 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
     />
 
     <ServerInstancesPanel lang={lang} executablePath={executablePath} baseGamePath={baseGamePath} platform={platform} cod4x={cod4x} onOpenTab={onOpenTab}/>
@@ -1622,7 +1625,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
 
 }
 
-const TABS=[["overview","⌂"],["monitor","◷"],["config","⚙"],["mods","▣"],["security","✓"],["diagnostics","◉"],["runtime","▶"],["b3","β"],["remote","⇄"],["audit","≡"],["rcon","⌘"],["versions","⇩"],["tools","•"]];
+const TABS=[["overview","⌂"],["monitor","◷"],["config","⚙"],["mods","▣"],["security","✓"],["diagnostics","◉"],["runtime","▶"],["b3","β"],["iw4madmin","◆"],["remote","⇄"],["audit","≡"],["rcon","⌘"],["versions","⇩"],["tools","•"]];
 
 
 // Debug phase (4.18.31): the backend describes permissions in German only; the panel shows them in
@@ -2543,7 +2546,8 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
   const [tab,setTab]=useState("overview");
   // "Open B3" on an instance card opens the B3 page with that instance selected (Codex review of #125).
   const [b3Instance,setB3Instance]=useState("");
-  const openTab=(id,instanceId)=>{if(id==="b3")setB3Instance(instanceId||"");setTab(id)};
+  const [iw4mInstance,setIw4mInstance]=useState("");
+  const openTab=(id,instanceId)=>{if(id==="b3")setB3Instance(instanceId||"");if(id==="iw4madmin")setIw4mInstance(instanceId||"");setTab(id)};
   const t=I18N[lang];
   const de=lang==="de";
   const labels={rotation:t.rotation,...Object.fromEntries(Object.entries(MENU_LABELS).map(([id,pair])=>[id,pick(de,pair)]))};
@@ -2565,7 +2569,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
     <main className="app-main" style={{flex:1,padding:"0 30px 30px",overflow:"auto",maxWidth:"calc(100vw - 228px)"}}>
       <header className="topbar">
         <div><div className="topbar-kicker">COD4X CONTROL <span>/</span> {currentLabel.toUpperCase()}</div><div className="topbar-title">{tab==="overview"?"SERVER OVERVIEW":"SERVER ADMINISTRATION"}</div></div>
-        <div className="topbar-right"><span className="topbar-version">4.18.34</span><span style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
+        <div className="topbar-right"><span className="topbar-version">4.19.0</span><span style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
       </header>
       <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab}/>}
@@ -2577,13 +2581,14 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="diagnostics"&&<DiagnosticsPanel t={t} lang={lang}/>}
         {tab==="runtime"&&<ProductionRuntimePanel lang={lang} onOpenTab={openTab}/>}
         {tab==="b3"&&<><Header title="B3" sub={de?"eBc-B3 pro Serverinstanz: Manager, Plugins, CoD4x-Verbindung, Datenbank und Administration":"eBc-B3 per server instance: manager, plugins, CoD4x connection, database and administration"}/><B3Workspace de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab} initialInstanceId={b3Instance}/></>}
+        {tab==="iw4madmin"&&<><Header title="IW4MAdmin" sub={de?"IW4MAdmin pro Serverinstanz: Installation, Einstellungen, Spieler, Admins, Bans und Logs":"IW4MAdmin per server instance: installation, settings, players, admins, bans and logs"}/><Iw4mPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} initialInstanceId={iw4mInstance}/></>}
         {tab==="remote"&&<><Header title="Remote Linux" sub={de?"Linux-Server über SSH verwalten":"Manage Linux servers over SSH"}/><div className="remote-linux"><RemoteHostsPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></div></>}
         {tab==="audit"&&<><RBACPanel lang={lang}/><UserAdministrationPanel lang={lang} user={user}/><SessionManagementPanel lang={lang} user={user}/><BackupRecoveryPanel lang={lang}/>{/* Debug pass 4.18.31 (B8): only roles with audit.read see the audit panels (operator got three 403 panels). */}{["admin","auditor","viewer"].includes(user?.role)&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>}<ConfigurationPolicyPanel lang={lang}/><ConfigurationProfilesPanel lang={lang}/></>}
         {tab==="rcon"&&<RCONCommands t={t}/>}
         {tab==="versions"&&<VersionManager t={t} lang={lang}/>}
         {tab==="tools"&&<><DvarBrowser t={t}/><GSCAssistant t={t} lang={lang}/></>}
       </Suspense></TabErrorBoundary></div>
-      <footer className="app-footer"><span>COD4X CONTROL 4.18.34</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
+      <footer className="app-footer"><span>COD4X CONTROL 4.19.0</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
     </main>
   </div>;
 }

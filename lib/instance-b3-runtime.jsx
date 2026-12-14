@@ -4,6 +4,7 @@ import { InstanceB3Plugins } from './instance-b3-plugins.jsx';
 import { b3IntegrationMessage } from './b3-integration-messages.mjs';
 import { B3_PLUGIN_MESSAGES, b3PluginMessage } from './b3-plugin-messages.mjs';
 import { B3Section } from './b3-section.jsx';
+import { IW4M_MESSAGES, iw4mMessage } from './iw4m-messages.mjs';
 
 const STATUS_TEXT = {
   RUNNING: ['läuft', 'running'], STARTING: ['startet', 'starting'], STOPPING: ['stoppt', 'stopping'], STOPPED: ['gestoppt', 'stopped'],
@@ -44,7 +45,7 @@ const DIAGNOSIS_TEXT = {
 const mark = ok => ok === true ? '✓' : ok === false ? '✗' : '–';
 
 // Block 16b: a blocked start names every blocker; plugin blockers get their text and plugin name.
-const errorText = (code, lang) => (B3_PLUGIN_MESSAGES[code] ? b3PluginMessage(code, lang) : b3IntegrationMessage(code, lang));
+const errorText = (code, lang) => (B3_PLUGIN_MESSAGES[code] ? b3PluginMessage(code, lang) : Object.hasOwn(IW4M_MESSAGES, code) ? iw4mMessage(code, lang) : b3IntegrationMessage(code, lang));
 export function B3StartError({ error, de }) {
   if (!error) return null;
   const lang = de ? 'de' : 'en';
@@ -132,6 +133,7 @@ export function InstanceB3Runtime({ instance, request, de, embedded = false }) {
   // On the B3 page the connection and the plugins have their own sub-items, and the status is read once on open.
   return <B3Section embedded={embedded} title={de ? 'B3 Manager' : 'B3 manager'} onOpen={embedded ? () => { void run(null); } : undefined}>
     <p>{de ? 'B3 läuft als eigener Prozess, unabhängig vom CoD4x-Server: Ein B3-Absturz oder -Neustart beeinflusst den Server nicht und umgekehrt. Start nur mit erfüllten Abhängigkeiten (geprüftes eBc-B3, Python 2.7).' : 'B3 runs as its own process, independent of the CoD4x server: a B3 crash or restart does not affect the server and vice versa. Starts only with satisfied dependencies (audited eBc-B3, Python 2.7).'}</p>
+    <p role="note">{de ? 'B3 und IW4MAdmin laufen nicht gleichzeitig auf derselben Instanz.' : 'B3 and IW4MAdmin do not run on the same instance at the same time.'}</p>
     <button disabled={busy} onClick={() => run(null, true)}>{de ? 'Status prüfen' : 'Check status'}</button>
     <button disabled={busy || running} onClick={() => run('start')}>{de ? 'Start' : 'Start'}</button>
     <button disabled={busy || !running} onClick={() => run('stop')}>{de ? 'Stop' : 'Stop'}</button>

@@ -105,7 +105,11 @@ test('fresh install with needsDbBootstrap runs the bootstrap release and copies 
   assert.equal(await read(app('Database', 'Database.db')), 'migrated');
   assert.equal(await read(app('Lib', 'IW4MAdmin.dll')), 'dll-1');
   // Rolling back the first install leaves no database, so the next install bootstraps again.
+  // A settings file written by a start (it holds the RCON password) is gone after the rollback to "not installed".
+  await fs.mkdir(app('Configuration'), { recursive: true });
+  await fs.writeFile(app('Configuration', 'IW4MAdminSettings.json'), '{"rcon":"secret"}');
   await rollbackIw4m({ instance: instance(), pointId: result.pointId, store, pointStore: points, guard });
+  assert.equal(await exists(app('Configuration', 'IW4MAdminSettings.json')), false);
   assert.equal(await exists(app('Database', 'Database.db')), false);
   assert.equal(await exists(app('Lib', 'IW4MAdmin.dll')), false);
   assert.equal(store.get('alpha').iw4mInstalledTag, null);
@@ -127,6 +131,7 @@ test('a bootstrap download with the wrong hash fails with IW4M_INTEGRITY_FAILED 
   const checked = async options => {
     if (options.url === IW4M_DB_BOOTSTRAP_RELEASE.url) {
       assert.equal(options.sha256, IW4M_DB_BOOTSTRAP_RELEASE.sha256);
+      assert.ok(options.timeoutMs >= 15 * 60_000); // slow lines (about 110 KB/s) need the long limit
       throw Object.assign(new Error('IW4M_INTEGRITY_FAILED'), { code: 'IW4M_INTEGRITY_FAILED' });
     }
     return download(options);

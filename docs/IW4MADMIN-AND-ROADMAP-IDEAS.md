@@ -104,7 +104,7 @@ Nutzen: H/M/N (hoch/mittel/niedrig). Aufwand: S (≤1 Tag), M (2–4 Tage), L (�
 | 3 | Zeitpläne pro Instanz: geplanter Neustart, Backup, Ansagen (rotierende Chatnachrichten), Map-Wechsel | H | M | Standard bei LinuxGSM/Panels, fehlt in CONTROL |
 | 4 | Code-Signing über SignPath abschließen | H | S (Wartezeit extern) | Vertrauen, SmartScreen; Vorarbeit in `docs/CODE-SIGNING.md` |
 | 5 | Native Spielerhistorie + Bannliste ohne B3 (GUID/Name/IP, Ablaufdatum, instanzübergreifend) | H | L | IW4MAdmin-Kernstärke; B3 ist Python 2.7 und Altlast |
-| 6 | IW4MAdmin-Integration (Abschnitt 3) | M | L | Für Admins, die IW4MAdmin schon kennen; nach #5 abwägen, damit nicht zwei Wege gepflegt werden |
+| 6 | **Erledigt in 4.19.0** (Block 25, Plan `docs/superpowers/plans/2026-12-09-iw4madmin-integration.md`): IW4MAdmin-Integration (Abschnitt 3) | M | L | Für Admins, die IW4MAdmin schon kennen; nach #5 abwägen, damit nicht zwei Wege gepflegt werden |
 | 7 | FastDL: lokaler HTTP-Download für `usermaps`/`mods` mit `sv_wwwBaseURL`/`sv_wwwDownload` | M | M | LinuxGSM und cod4-docker [11] bieten das |
 | 8 | Chat-Log mit Suche/Filter und Spieler-„Report“-Ansicht | M | M | Grundlage für Moderation ohne B3 |
 | 9 | Statistiken/Rangliste aus `games_mp.log` | M | L | IW4MAdmin-Stats als Vorbild |

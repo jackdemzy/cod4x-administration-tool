@@ -162,13 +162,18 @@ test('query and logs mask player data without full access; the config view hides
 test('install, update and rollback run through the injected installer and are audited by id and tag', async t => {
   const { service, events } = await setup(t);
   const calls = [];
-  service.installFn = async options => { calls.push([options.running, options.gameLogFile.endsWith('games_mp.log')]); return { tag: TAG, pointId: 'p1' }; };
+  const dotnet = [];
+  service.installFn = async options => { dotnet.push(options.bootstrapOptions.dotnetPath); calls.push([options.running, options.gameLogFile.endsWith('games_mp.log')]); return { tag: TAG, pointId: 'p1' }; };
   service.rollbackFn = async options => { calls.push(options.pointId); return { restored: true }; };
   await service.install('a', 'rafiki');
   await service.update('a', 'rafiki');
   await service.rollback('a', 'p1', 'rafiki');
   assert.deepEqual(calls, [[false, true], [false, true], 'p1']);
+  assert.deepEqual(dotnet, ['dotnet', 'dotnet']); // the bootstrap uses the configured .NET path (default: PATH)
   assert.deepEqual(events.map(event => [event.event, event.tag ?? event.pointId]), [['iw4m.installed', TAG], ['iw4m.updated', TAG], ['iw4m.rolled_back', 'p1']]);
+  service.environment = { ...environment, read: async () => ({ dotnetPath: '/opt/dotnet/dotnet' }) };
+  await service.install('a', 'rafiki');
+  assert.equal(dotnet.at(-1), '/opt/dotnet/dotnet');
 });
 
 test('isRunning (delete guard) is true only for a live process, and start/stop are audited with the actor', async t => {

@@ -130,3 +130,26 @@ while True:
       1 'rcon <redacted> _website\x00'
       1 'getinfo\x00'
 ```
+
+## Native gate (4.19.0, 2026-12-14, Windows 11 PC, branch commit cd6d4e6)
+
+Real CoD4x core build 1154, two bots, fresh data directory. Run by hand against the running backend (the script `scripts/verify-4.19.0-iw4m-native.mjs` first sent a cookie; CONTROL only accepts `Authorization: Bearer`, fixed afterwards).
+
+Passed:
+- dependency rows (dotnet, aspnetcore, game-log, port, b3) all ok;
+- install on a fresh instance (200, tag 2026.11.23.2, about 20 s, with the database bootstrap);
+- start: RUNNING and HEALTHY after about 21 s, "Now monitoring"; the two y/n prompt lines appeared without blocking;
+- players and privileged read (the bot `bota` is Owner);
+- B3 start next to it: 409 `B3_IW4M_CONFLICT`;
+- `!ban botb`: ban visible in CONTROL (active); "Lift ban": `unbanned: true`, then inactive with an unban entry;
+- exposure: bindAll true, port 1624;
+- stop: STOPPED, port free; update 200; rollback restored iw4mfiles, iw4mdb and record, start works again; rollback while running: 409 `IW4M_RUNNING`; rollback to the first-install point: `installed=false`.
+
+Limits of this run: no real player (`!owner` and `!ban` were written as say lines of a bot into the game log and executed by IW4MAdmin); the Owner password hash of a throw-away password was written into the test database instead of `!setpassword`; WSL skipped (test user has no .NET 10); the reverse direction (B3 enabled, then IW4MAdmin start) and the exposure warning text in the UI were not run by hand (covered by tests).
+
+Findings and decisions:
+1. The native script used a cookie: fixed (Bearer token).
+2. The IW4M dependency check demands `g_logsync` 1 to 3, the config editor only allows 0 or 1: 1 works; 2 and 3 cannot be set in CONTROL (harmless, kept).
+3. The game log path is always `<home>/main/<g_log>`; `fs_game` mods are not considered. Known limit for 4.19.0.
+4. After a rollback to "not installed" the settings file with the RCON password stayed: fixed, the rollback now removes it (test added).
+5. One update failed once with `IW4M_DOWNLOAD_FAILED` (timeout), the retry passed.
