@@ -131,6 +131,7 @@ test('a bootstrap download with the wrong hash fails with IW4M_INTEGRITY_FAILED 
   const checked = async options => {
     if (options.url === IW4M_DB_BOOTSTRAP_RELEASE.url) {
       assert.equal(options.sha256, IW4M_DB_BOOTSTRAP_RELEASE.sha256);
+      assert.ok(options.timeoutMs >= 15 * 60_000); // slow lines (about 110 KB/s) need the long limit
       throw Object.assign(new Error('IW4M_INTEGRITY_FAILED'), { code: 'IW4M_INTEGRITY_FAILED' });
     }
     return download(options);
