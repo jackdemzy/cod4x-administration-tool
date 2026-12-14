@@ -1,6 +1,6 @@
 # COD4X CONTROL – Features
 
-Version 4.18.34 · release candidate (development source; releases are drafted by the Release workflow)
+Version 4.19.0 · release candidate (development source; releases are drafted by the Release workflow)
 
 - Desktop app for Windows and Linux
 - Install, configure, run and monitor CoD4x dedicated servers
@@ -112,7 +112,7 @@ Version 4.18.34 · release candidate (development source; releases are drafted b
 
 - About 1,200 tests plus one gate per roadmap block (`npm run preflight`)
 - CI on Windows and Linux
-- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.18.34.md`)
+- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.19.0.md`)
 - License: AGPL-3.0-or-later
 
 <img width="2800" height="1800" alt="admin-start" src="https://github.com/user-attachments/assets/6e96a099-ad43-4db0-8950-f600e1f0a4cf" />
@@ -434,6 +434,10 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 ## 4.18.25 Docker deployment note
 
 4.18.25 implements roadmap Block 19. A server on an SSH host (Block 18) can run as a Docker container instead of a process: the instance gets the field `deployment` (`native` or `docker`). CONTROL builds one small runtime image on the host from a fixed Dockerfile (32-bit Debian, base pinned by digest, sent over stdin without a build context) and starts one container per instance. Nothing of the game is in the image: the base game and the uploaded, hash-checked core are mounted read-only, and the instance directory is the only writable mount, so `main`, `zone`, `mods`, `plugins` and `usermaps` stay ordinary directories on the host (bind mounts, no named volumes). The container has a read-only root file system, no capabilities, no new privileges, a process and memory limit, and Docker never restarts it. A restart, a stop followed by a start, and a switch between `native` and `docker` (only while the instance is stopped) keep every file. Reaching Docker through the `docker` group is equivalent to root on that host; CONTROL asks for a typed confirmation per host and prefers rootless Docker, where the server may not see the real source address of players. Ports published by Docker bypass `ufw`. Docker instances listen on IPv4 only. RCON, monitoring and phone actions work as for native remote servers. Since this release the core for a remote server is read only from the import folder `<data root>/remote-core-import` (shown in the panel); put `cod4x18_dedrun` there and name it relative to that folder. Not included: Docker on this PC, Docker Desktop, Compose. Checked in the cloud container with a scripted docker, a real Docker daemon and a real sshd, always with a stand-in core; the run with a real CoD4x core and base game (`scripts/verify-4.18.25-docker-native.mjs`) is still open. Details: `CHANGELOG-4.18.25.md`.
+
+## 4.19.0 release note
+
+4.19.0 adds IW4MAdmin (Block 25) as a managed companion per server instance, beside B3 (the two do not run on the same instance). CONTROL downloads the pinned release 2026.11.23.2 (SHA-256 checked), creates its database, writes its settings, starts and stops it as a separate process and reads players, admins, bans and penalties through its API with an Owner account stored in the vault. "Lift ban" is the only write. The new main tab "IW4MAdmin" has overview, settings, players, admins, bans, penalties and logs. Needs the .NET Runtime 10 and the ASP.NET Core Runtime 10 (the tab links the download). The IW4MAdmin web page binds 0.0.0.0 (port 1624 by default) like IW4MAdmin itself; the tab warns about this and offers an access list. IW4MAdmin keeps reporting server name, map and player count to its master (`master.iw4.zip` unless its own settings name another); CONTROL never changes that. See `CHANGELOG-4.19.0.md`.
 
 ## 4.18.34 release note
 
