@@ -202,19 +202,20 @@ export function Iw4mInstance({ instance, request, de, section }) {
 // Main tab: instance selector, sub-item bar, one panel per instance and sub-item.
 export function Iw4mPanel({ de, request, initialInstances = null, initialSection = 'overview', initialInstanceId = '' }) {
   const [instances, setInstances] = useState(initialInstances), [selected, setSelected] = useState(initialInstanceId || initialInstances?.[0]?.id || '');
-  const [section, setSection] = useState(initialSection), [error, setError] = useState('');
+  const [section, setSection] = useState(initialSection), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (initialInstances) return undefined;
     let live = true;
     (async () => {
       try {
+        setError('');
         const response = await request('/api/instances'), data = await response.json();
         if (!response.ok) throw new Error(data.code || data.error || `HTTP ${response.status}`);
         if (live) setInstances(data.instances || []);
       } catch (failure) { if (live) setError(failure.message); }
     })();
     return () => { live = false; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = instances || [];
   const instance = list.find(entry => entry.id === selected) || list[0] || null;
   return <div className="b3-page">
@@ -226,7 +227,7 @@ export function Iw4mPanel({ de, request, initialInstances = null, initialSection
       </label>
       <span style={{ color: T.muted, fontSize: 11 }}>{de ? 'IW4MAdmin und B3 laufen nicht gleichzeitig auf derselben Instanz.' : 'IW4MAdmin and B3 do not run on the same instance at the same time.'}</span>
     </div>
-    {error && <p role="alert" style={{ color: T.danger }}>{error}</p>}
+    {error && <p role="alert" style={{ color: T.danger }}>{error} {!instances && <button type="button" onClick={() => setAttempt(attempt + 1)}>{de ? 'Erneut versuchen' : 'Retry'}</button>}</p>}
     {instances && !list.length && <p role="status" style={box}>{de ? 'Noch keine Serverinstanz. Lege zuerst unter Runtime eine an.' : 'No server instance yet. Create one under Runtime first.'}</p>}
     <div role="tablist" aria-label={de ? 'IW4MAdmin-Bereiche' : 'IW4MAdmin sections'} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
       {IW4M_SECTIONS.map(([id, german, english]) => <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => setSection(id)} style={tabButton(section === id)}>{de ? german : english}</button>)}
