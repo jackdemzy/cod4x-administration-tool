@@ -154,7 +154,7 @@ export function Iw4mInstance({ instance, request, de, section }) {
       if (!mounted.current) return;
       // Status is published only after the extras arrived, so the settings form mounts once and keeps edits.
       if (data.iw4m.permissions?.config) {
-        const [list, env] = await Promise.all([call(`/api/instances/${encodeURIComponent(instance.id)}/restore-points`).catch(() => null), call('/api/iw4m/environment').catch(() => null)]);
+        const [list, env] = await Promise.all([call(`/api/instances/${encodeURIComponent(instance.id)}/restore-points`).catch(() => null), call('/api/iw4m/environment').catch(failure => { if (data.iw4m.permissions?.code) throw failure; return null; }) /* with server.code a failed read must not look like an empty path */]);
         if (!mounted.current) return;
         setPoints((list?.points || []).filter(point => point.action === 'iw4m.change' && point.valid)); setEnvironment(env?.environment ?? null);
       }
