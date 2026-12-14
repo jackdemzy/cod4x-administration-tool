@@ -162,7 +162,9 @@ export function Iw4mInstance({ instance, request, de, section }) {
   const action = name => name === 'refresh' ? guarded(refresh) : guarded(async () => { await call(`${base}/${name}`, json('POST')); await refresh(); });
   const perm = status?.permissions || {};
   if (section === 'overview') return <Iw4mOverview status={status} config={config} de={de} busy={busy} error={error} onAction={action}/>;
-  if (section === 'settings') return <Iw4mSettings status={status} environment={environment} de={de} busy={busy} error={error}
+  // The form keeps its own state, so it is built only once the saved values have arrived and is rebuilt when they change.
+  if (section === 'settings' && !status) return <p role="status" style={{ color: T.muted }}>{de ? 'Einstellungen werden gelesen …' : 'Reading settings …'}</p>;
+  if (section === 'settings') return <Iw4mSettings key={JSON.stringify([status.settings, status.account?.configured, environment?.dotnetPath ?? null, perm.config === true ? (environment ? 'env' : 'wait') : 'ro'])} status={status} environment={environment} de={de} busy={busy} error={error}
     onSave={settings => guarded(async () => { await call(`${base}/settings`, json('PUT', settings)); await refresh(); })}
     onSaveAccount={account => guarded(async () => { await call(`${base}/account`, json('PUT', { account, expectedSha256: status?.vaultSha256 ?? null })); await refresh(); })}
     onSaveEnvironment={value => guarded(async () => { await call('/api/iw4m/environment', json('PUT', value)); await refresh(); })}/>;
