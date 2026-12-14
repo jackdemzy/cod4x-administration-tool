@@ -42,7 +42,9 @@ test('the exposure notice names the instance port while the webfront is enabled'
   const html = await render('Iw4mOverview', { status: status({ settings: { enabled: true, port: 1700, whitelist: [] } }) });
   assert.match(html, /Port 1700/);
   assert.ok(!html.includes('1624'));
-  assert.ok(!(await render('Iw4mOverview', { status: status({ settings: { enabled: false, port: 1700, whitelist: [] } }) })).includes('Port 1700'));
+  // Start opens the webfront whatever the checkbox says: an installed instance is warned about even when "enabled" is off.
+  assert.match(await render('Iw4mOverview', { status: status({ settings: { enabled: false, port: 1700, whitelist: [] } }) }), /Port 1700/);
+  assert.ok(!(await render('Iw4mOverview', { status: status({ installed: false, installedTag: null, settings: { enabled: false, port: 1700, whitelist: [] } }) })).includes('Port 1700'));
   assert.match(await render('Iw4mOverview', { status: status({ settings: { enabled: true, port: 1700, whitelist: [] } }), de: false }), /port 1700/);
 });
 

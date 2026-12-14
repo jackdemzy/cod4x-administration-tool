@@ -23,8 +23,9 @@ export function heartbeatHost(config) {
   return IW4M_DEFAULT_MASTER;
 }
 
-export function Iw4mExposure({ settings, de }) {
-  if (!settings?.enabled) return null;
+// Start always opens the webfront (CONTROL writes Webfront.Enabled true), so the warning follows the installation, not the checkbox.
+export function Iw4mExposure({ settings, active, de }) {
+  if (!active) return null;
   return <p role="alert" style={{ color: T.danger }}>{de
     ? `Achtung: Die IW4MAdmin-Weboberfläche ist von anderen Rechnern erreichbar (Port ${settings.port}). Anmeldungen laufen ohne HTTPS, außer du nutzt IW4MAdmins SSL-Einstellung oder einen Reverse Proxy. Öffne den Port in der Firewall nur, wenn du das willst, oder trage unter Einstellungen eine Zugriffsliste ein.`
     : `Warning: the IW4MAdmin web page can be reached from other computers (port ${settings.port}). Logins travel without HTTPS unless you use IW4MAdmin's SSL setting or a reverse proxy. Open the port in the firewall only if you want that, or enter an access list under Settings.`}</p>;
@@ -51,7 +52,7 @@ export function Iw4mOverview({ status, config, de, busy = false, error = null, o
     <p>{status.installed ? (de ? `Installiert: ${status.installedTag}` : `Installed: ${status.installedTag}`) : (de ? 'Nicht installiert.' : 'Not installed.')}
       {status.installed && status.latestTag && status.latestTag !== status.installedTag && <> · {de ? `Neuere Version verfügbar: ${status.latestTag}` : `Newer version available: ${status.latestTag}`}</>}
       {' · '}{de ? 'Konto' : 'Account'}: {status.account?.configured ? (de ? 'hinterlegt' : 'stored') : (de ? 'fehlt' : 'missing')}</p>
-    <Iw4mExposure settings={status.settings} de={de}/>
+    <Iw4mExposure settings={status.settings} active={status.installed} de={de}/>
     <p role="note">{de
       ? `IW4MAdmin meldet Name, Map und Spielerzahl dieses Servers an ${heartbeatHost(config)}. Das lässt sich nur in IW4MAdmins eigener Konfiguration ändern; CONTROL fasst die Master-Adresse nicht an.`
       : `IW4MAdmin reports this server's name, map and player count to ${heartbeatHost(config)}. This can only be changed in IW4MAdmin's own configuration; CONTROL never touches the master address.`}</p>
@@ -79,7 +80,7 @@ export function Iw4mSettings({ status, environment, de, busy = false, error = nu
   const canEdit = perm.config === true;
   return <div>
     {error && <p role="alert" style={{ color: T.danger }}>{say(error, de)}</p>}
-    <Iw4mExposure settings={{ enabled, port: Number(port) || settings.port }} de={de}/>
+    <Iw4mExposure settings={{ port: Number(port) || settings.port }} active={status?.installed === true} de={de}/>
     <label><input type="checkbox" checked={enabled} disabled={!canEdit} onChange={event => setEnabled(event.target.checked)}/> {de ? 'IW4MAdmin für diese Instanz aktivieren' : 'Enable IW4MAdmin for this instance'}</label>
     <label>{de ? 'Webfront-Port' : 'Webfront port'} <input type="number" min="1024" max="65535" value={port} disabled={!canEdit} onChange={event => setPort(event.target.value)}/></label>
     <label>{de ? 'Zugriffsliste (eine Adresse oder ein Bereich wie 192.168.1.0/24 pro Zeile; leer = alle)' : 'Access list (one address or range such as 192.168.1.0/24 per line; empty = everyone)'}
@@ -125,7 +126,7 @@ export function Iw4mTable({ kind, rows, de, canUnban = false, unban = null, busy
 export function Iw4mInstance({ instance, request, de, section }) {
   const [status, setStatus] = useState(null), [config, setConfig] = useState(null), [environment, setEnvironment] = useState(null);
   const [rows, setRows] = useState(null), [logs, setLogs] = useState(''), [search, setSearch] = useState(''), [unban, setUnban] = useState(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(null), mounted = useRef(true);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(null), [fullPage, setFullPage] = useState(false), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const base = `/api/instances/${encodeURIComponent(instance.id)}/iw4m`;
   async function call(route, options) {
@@ -150,15 +151,18 @@ export function Iw4mInstance({ instance, request, de, section }) {
     setBusy(true); setError(null);
     try { await action(); } catch (failure) { if (mounted.current) setError(failure.message); } finally { if (mounted.current) setBusy(false); }
   }
-  async function load(kind = section, text = search) {
-    const route = { players: `${base}/players?search=${encodeURIComponent(text)}`, admins: `${base}/privileged`, bans: `${base}/bans`, penalties: `${base}/penalties` }[kind];
+  const PAGE = 25; // the routes' default page size
+  async function load(kind = section, text = search, more = false) {
+    const offset = more ? (rows?.length ?? 0) : 0;
+    const route = { players: `${base}/players?search=${encodeURIComponent(text)}&offset=${offset}&limit=${PAGE}`, admins: `${base}/privileged`, bans: `${base}/bans?offset=${offset}&limit=${PAGE}`, penalties: `${base}/penalties?offset=${offset}&limit=${PAGE}` }[kind];
     if (kind === 'logs') { const data = await call(`${base}/logs`); if (mounted.current) setLogs(`${data.logs.iw4mLog || ''}${data.logs.output ? `\n--- stdout/stderr ---\n${data.logs.output}` : ''}`); return; }
     if (!route || (kind === 'players' && !text.trim())) { if (mounted.current) setRows(kind === 'players' ? [] : null); return; }
     const data = await call(route);
-    if (mounted.current) setRows(data.result || []);
+    const page = data.result || [];
+    if (mounted.current) { setRows(more ? [...(rows || []), ...page] : page); setFullPage(kind !== 'admins' && page.length === PAGE); }
   }
   useEffect(() => { void refresh(); }, [instance.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setRows(null); setUnban(null); if (!['overview', 'settings'].includes(section)) void guarded(() => load(section)); }, [section]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setRows(null); setUnban(null); setFullPage(false); if (!['overview', 'settings'].includes(section)) void guarded(() => load(section)); }, [section]); // eslint-disable-line react-hooks/exhaustive-deps
   const action = name => name === 'refresh' ? guarded(refresh) : guarded(async () => { await call(`${base}/${name}`, json('POST')); await refresh(); });
   const perm = status?.permissions || {};
   if (section === 'overview') return <Iw4mOverview status={status} config={config} de={de} busy={busy} error={error} onAction={action}/>;
@@ -176,6 +180,7 @@ export function Iw4mInstance({ instance, request, de, section }) {
       <button type="submit" disabled={busy || !search.trim()}>{de ? 'Suchen' : 'Search'}</button></form>}
     <Iw4mTable kind={section} rows={rows} de={de} busy={busy} canUnban={perm.manage === true} unban={unban} onUnbanStart={setUnban} onUnbanCancel={() => setUnban(null)}
       onUnban={(clientId, reason) => guarded(async () => { await call(`${base}/players/${clientId}/unban`, json('POST', { reason })); setUnban(null); await load('bans'); })}/>
+    {fullPage && <button type="button" disabled={busy} onClick={() => guarded(() => load(section, search, true))}>{de ? 'Mehr laden' : 'Load more'}</button>}
   </div>;
 }
 
