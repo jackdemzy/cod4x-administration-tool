@@ -86,3 +86,11 @@ test('rollback lists IW4M restore points with a confirmation step, only with ser
   assert.match(await render('Iw4mOverview', { status: status(), points }), />Zurücksetzen …<\/button>/);
   assert.ok(!(await render('Iw4mOverview', { status: status({ permissions: { manage: true, config: true, code: false } }), points })).includes('Zurücksetzen …'));
 });
+
+test('a locked vault is shown as locked, not as a missing account', { skip }, async () => {
+  const locked = status({ account: { configured: null, state: 'LOCKED' } });
+  assert.match(await render('Iw4mOverview', { status: locked }), /Tresor gesperrt/);
+  const settings = await render('Iw4mSettings', { status: locked });
+  assert.match(settings, /Tresor ist gesperrt/);
+  assert.ok(!settings.includes('Noch kein Konto'));
+});

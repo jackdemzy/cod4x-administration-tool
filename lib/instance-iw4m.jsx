@@ -41,6 +41,7 @@ export function Iw4mDependencies({ dependencies, de }) {
   </>;
 }
 
+const accountLocked = account => account != null && account.configured == null; // vault locked: state unknown, not missing
 export function Iw4mOverview({ status, points = [], de, busy = false, error = null, onAction = () => {}, onRollback = () => {} }) {
   const [chosen, setChosen] = useState(null);
   if (!status) return <p role="status" style={{ color: T.muted }}>{de ? 'IW4MAdmin-Status wird gelesen …' : 'Reading IW4MAdmin status …'}</p>;
@@ -51,7 +52,7 @@ export function Iw4mOverview({ status, points = [], de, busy = false, error = nu
     <p role={problem ? 'alert' : 'status'}>IW4MAdmin: <strong>{runtime.status || '–'}</strong> · Health: <strong>{health.status || '–'}</strong> · PID {runtime.pid ?? '–'}</p>
     <p>{status.installed ? (de ? `Installiert: ${status.installedTag}` : `Installed: ${status.installedTag}`) : (de ? 'Nicht installiert.' : 'Not installed.')}
       {status.installed && status.latestTag && status.latestTag !== status.installedTag && <> · {de ? `Neuere Version verfügbar: ${status.latestTag}` : `Newer version available: ${status.latestTag}`}</>}
-      {' · '}{de ? 'Konto' : 'Account'}: {status.account?.configured ? (de ? 'hinterlegt' : 'stored') : (de ? 'fehlt' : 'missing')}</p>
+      {' · '}{de ? 'Konto' : 'Account'}: {status.account?.configured ? (de ? 'hinterlegt' : 'stored') : accountLocked(status.account) ? (de ? 'Tresor gesperrt' : 'vault locked') : (de ? 'fehlt' : 'missing')}</p>
     <Iw4mExposure settings={status.settings} active={status.installed} de={de}/>
     <p role="note">{de
       ? `IW4MAdmin meldet Name, Map und Spielerzahl dieses Servers an ${heartbeatHost(status)}. Das lässt sich nur in IW4MAdmins eigener Konfiguration ändern; CONTROL fasst die Master-Adresse nicht an.`
@@ -98,7 +99,7 @@ export function Iw4mSettings({ status, environment, de, busy = false, error = nu
     {canEdit && <fieldset style={{ marginTop: 14, border: `1px solid ${T.border}` }}>
       <legend>{de ? 'IW4MAdmin-Konto (Owner)' : 'IW4MAdmin account (Owner)'}</legend>
       <p>{de ? 'Client-ID und Passwort des Owner-Kontos, mit dem CONTROL die Daten liest. Das Passwort wird nur geschrieben, nie angezeigt.' : 'Client ID and password of the Owner account CONTROL reads data with. The password is write-only and never shown.'}</p>
-      <p>{status?.account?.configured ? (de ? 'Ein Konto ist im Tresor hinterlegt.' : 'An account is stored in the vault.') : (de ? 'Noch kein Konto hinterlegt.' : 'No account stored yet.')}</p>
+      <p>{status?.account?.configured ? (de ? 'Ein Konto ist im Tresor hinterlegt.' : 'An account is stored in the vault.') : accountLocked(status?.account) ? (de ? 'Der Tresor ist gesperrt; ob ein Konto hinterlegt ist, ist erst nach dem Entsperren sichtbar.' : 'The vault is locked; whether an account is stored shows after unlocking.') : (de ? 'Noch kein Konto hinterlegt.' : 'No account stored yet.')}</p>
       <label>{de ? 'Client-ID' : 'Client ID'} <input type="number" min="1" value={clientId} onChange={event => setClientId(event.target.value)}/></label>
       <label>{de ? 'Passwort' : 'Password'} <input type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)}/></label>
       <button type="button" disabled={busy || !clientId || !password} onClick={() => { onSaveAccount({ clientId: Number(clientId), password }); setPassword(''); }}>{de ? 'Konto speichern' : 'Save account'}</button>
@@ -134,7 +135,7 @@ export function Iw4mTable({ kind, rows, de, canUnban = false, unban = null, busy
 // One instance: loads the data of the open sub-item and runs the actions.
 export function Iw4mInstance({ instance, request, de, section }) {
   const [status, setStatus] = useState(null), [points, setPoints] = useState([]), [environment, setEnvironment] = useState(null);
-  const [rows, setRows] = useState(null), [logs, setLogs] = useState(''), [search, setSearch] = useState(''), [unban, setUnban] = useState(null);
+  const [rows, setRows] = useState(null), [logs, setLogs] = useState(''), [search, setSearch] = useState(''), [submitted, setSubmitted] = useState(''), [unban, setUnban] = useState(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [fullPage, setFullPage] = useState(false), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const base = `/api/instances/${encodeURIComponent(instance.id)}/iw4m`;
@@ -169,6 +170,7 @@ export function Iw4mInstance({ instance, request, de, section }) {
     if (kind === 'logs') { const data = await call(`${base}/logs`); if (mounted.current) setLogs(`${data.logs.iw4mLog || ''}${data.logs.output ? `\n--- stdout/stderr ---\n${data.logs.output}` : ''}`); return; }
     if (!route || (kind === 'players' && !text.trim())) { if (mounted.current) setRows(kind === 'players' ? [] : null); return; }
     const data = await call(route);
+    if (kind === 'players' && !more && mounted.current) setSubmitted(text);
     const page = data.result || [];
     if (mounted.current) { setRows(more ? [...(rows || []), ...page] : page); setFullPage(kind !== 'admins' && page.length === PAGE); }
   }
@@ -178,8 +180,8 @@ export function Iw4mInstance({ instance, request, de, section }) {
   const perm = status?.permissions || {};
   if (section === 'overview') return <Iw4mOverview status={status} points={points} de={de} busy={busy} error={error} onAction={action} onRollback={pointId => guarded(async () => { await call(`${base}/rollback`, json('POST', { pointId })); await refresh(); })}/>;
   // The form keeps its own state, so it is built only once the saved values have arrived and is rebuilt when they change.
-  if (section === 'settings' && !status) return <p role="status" style={{ color: T.muted }}>{de ? 'Einstellungen werden gelesen …' : 'Reading settings …'}</p>;
-  if (section === 'settings') return <Iw4mSettings key={JSON.stringify([status.settings, status.account?.configured, environment?.dotnetPath ?? null, perm.config === true ? 'rw' : 'ro'])} status={status} environment={environment} de={de} busy={busy} error={error}
+  if (section === 'settings' && !status) return error ? <div><p role="alert" style={{ color: T.danger }}>{say(error, de)}</p><button type="button" disabled={busy} onClick={() => action('refresh')}>{de ? 'Erneut versuchen' : 'Retry'}</button></div> : <p role="status" style={{ color: T.muted }}>{de ? 'Einstellungen werden gelesen …' : 'Reading settings …'}</p>;
+  if (section === 'settings') return <Iw4mSettings key={JSON.stringify([status.settings, perm.config === true ? 'rw' : 'ro'])} status={status} environment={environment} de={de} busy={busy} error={error}
     onSave={settings => guarded(async () => { await call(`${base}/settings`, json('PUT', settings)); await refresh(); })}
     onSaveAccount={account => guarded(async () => { await call(`${base}/account`, json('PUT', { account, expectedSha256: status?.vaultSha256 ?? null })); await refresh(); })}
     onSaveEnvironment={value => guarded(async () => { await call('/api/iw4m/environment', json('PUT', value)); await refresh(); })}/>;
@@ -191,7 +193,7 @@ export function Iw4mInstance({ instance, request, de, section }) {
       <button type="submit" disabled={busy || !search.trim()}>{de ? 'Suchen' : 'Search'}</button></form>}
     <Iw4mTable kind={section} rows={rows} de={de} busy={busy} canUnban={perm.manage === true} unban={unban} onUnbanStart={setUnban} onUnbanCancel={() => setUnban(null)}
       onUnban={(clientId, reason) => guarded(async () => { await call(`${base}/players/${clientId}/unban`, json('POST', { reason })); setUnban(null); await load('bans'); })}/>
-    {fullPage && <button type="button" disabled={busy} onClick={() => guarded(() => load(section, search, true))}>{de ? 'Mehr laden' : 'Load more'}</button>}
+    {fullPage && <button type="button" disabled={busy} onClick={() => guarded(() => load(section, submitted, true))}>{de ? 'Mehr laden' : 'Load more'}</button>}
   </div>;
 }
 
