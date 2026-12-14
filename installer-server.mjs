@@ -15,6 +15,7 @@
  */
 
 import express from "express";
+import { oneLine } from "./lib/log-safe.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -3510,7 +3511,7 @@ await applyRemoteGateway();
 app.use((_req, res) => { res.status(404).json({ ok: false, code: "NOT_FOUND", error: "Not found." }); });
 app.use((error, req, res, _next) => {
   const status = error?.type === "entity.too.large" ? 413 : Number.isInteger(error?.status) && error.status >= 400 && error.status < 500 ? error.status : 500;
-  if (status === 500) console.error(`[api] ${req.method} ${String(req.path).replace(/[\r\n]/g, " ")} failed: ${String(error?.stack || error?.code || "unknown error").replace(/[\r\n]+/g, " | ")}`);
+  if (status === 500) console.error(`[api] ${oneLine(req.method)} ${oneLine(req.path)} failed: ${oneLine(error?.stack || error?.code || "unknown error")}`);
   if (res.headersSent) return res.end();
   res.status(status).json({ ok: false, code: status === 413 ? "REQUEST_TOO_LARGE" : status === 500 ? "INTERNAL_ERROR" : "REQUEST_INVALID", error: status === 413 ? "Request is too large." : status === 500 ? "Internal error." : "Request is invalid." });
 });
