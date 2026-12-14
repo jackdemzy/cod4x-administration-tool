@@ -44,8 +44,10 @@ export function Iw4mDependencies({ dependencies, de }) {
 const accountLocked = account => account != null && account.configured == null; // vault locked: state unknown, not missing
 export function Iw4mOverview({ status, points = [], de, busy = false, error = null, onAction = () => {}, onRollback = () => {} }) {
   const [chosen, setChosen] = useState(null);
-  if (!status) return <p role="status" style={{ color: T.muted }}>{de ? 'IW4MAdmin-Status wird gelesen …' : 'Reading IW4MAdmin status …'}</p>;
-  const { permissions: perm = {}, runtime = {}, health = {} } = status, running = runtime.running === true;
+  if (!status) return error
+    ? <div><p role="alert" style={{ color: T.danger }}>{say(error, de)}</p><button type="button" disabled={busy} onClick={() => onAction('refresh')}>{de ? 'Erneut versuchen' : 'Retry'}</button></div>
+    : <p role="status" style={{ color: T.muted }}>{de ? 'IW4MAdmin-Status wird gelesen …' : 'Reading IW4MAdmin status …'}</p>;
+  const { permissions: perm = {}, runtime = {}, health = {} } = status, running = runtime.running === true, unknown = runtime.status === 'UNKNOWN'; // unknown may hide a live process: the service refuses start/install/update
   const problem = ['CRASHED', 'FAILED', 'LOST', 'UNKNOWN'].includes(runtime.status) || health.status === 'DEGRADED';
   return <div>
     {error && <p role="alert" style={{ color: T.danger }}>{say(error, de)}</p>}
@@ -59,10 +61,10 @@ export function Iw4mOverview({ status, points = [], de, busy = false, error = nu
       : `IW4MAdmin reports this server's name, map and player count to ${heartbeatHost(status)}. This can only be changed in IW4MAdmin's own configuration; CONTROL never touches the master address.`}</p>
     <Iw4mDependencies dependencies={status.dependencies} de={de}/>
     <div>
-      {perm.code && !status.installed && <button type="button" disabled={busy || running} onClick={() => onAction('install')}>{de ? 'Installieren' : 'Install'}</button>}
-      {perm.code && status.installed && <button type="button" disabled={busy || running} onClick={() => onAction('update')}>{de ? 'Aktualisieren' : 'Update'}</button>}
+      {perm.code && !status.installed && <button type="button" disabled={busy || running || unknown} onClick={() => onAction('install')}>{de ? 'Installieren' : 'Install'}</button>}
+      {perm.code && status.installed && <button type="button" disabled={busy || running || unknown} onClick={() => onAction('update')}>{de ? 'Aktualisieren' : 'Update'}</button>}
       {perm.manage && <>
-        <button type="button" disabled={busy || running || !status.installed} onClick={() => onAction('start')}>Start</button>
+        <button type="button" disabled={busy || running || unknown || !status.installed} onClick={() => onAction('start')}>Start</button>
         <button type="button" disabled={busy || !running} onClick={() => onAction('stop')}>Stop</button>
         <button type="button" disabled={busy || !running} onClick={() => onAction('restart')}>Restart</button>
       </>}

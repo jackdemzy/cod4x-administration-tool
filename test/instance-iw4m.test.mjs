@@ -94,3 +94,10 @@ test('a locked vault is shown as locked, not as a missing account', { skip }, as
   assert.match(settings, /Tresor ist gesperrt/);
   assert.ok(!settings.includes('Noch kein Konto'));
 });
+
+test('overview: error with retry before the first status, no start while the runtime is unknown', { skip }, async () => {
+  const failed = await render('Iw4mOverview', { status: null, error: 'IW4M_INSPECTION_FAILED' });
+  assert.match(failed, /role="alert"/); assert.match(failed, /Erneut versuchen/);
+  const html = await render('Iw4mOverview', { status: status({ runtime: { status: 'UNKNOWN', running: false, pid: null } }) });
+  assert.match(html, /<button[^>]*disabled[^>]*>Start<\/button>/);
+});
