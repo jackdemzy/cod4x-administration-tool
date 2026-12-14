@@ -35,7 +35,7 @@ test('dependency rows carry the German text and the .NET link', { skip }, async 
   const html = await render('Iw4mOverview', { status: status() });
   assert.match(html, /\.NET wurde nicht gefunden/);
   assert.match(html, /href="https:\/\/dotnet\.microsoft\.com\/download\/dotnet\/10\.0"/);
-  assert.ok(!(await render('Iw4mOverview', { status: status({ dependencies: { ready: true, rows: [{ id: 'dotnet', ok: true }] } }) })).includes('dotnet.microsoft.com'));
+  assert.ok(!(await render('Iw4mOverview', { status: status({ dependencies: { ready: true, rows: [{ id: 'dotnet', ok: true }] } }) })).includes('<a '));
 });
 
 test('the exposure notice names the instance port while the webfront is enabled', { skip }, async () => {
