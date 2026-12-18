@@ -789,6 +789,19 @@ set g_log "${cfg.g_log}"
       </div>
 
       <div>
+        <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:12}}>{t.gameplay}</div>
+        <Field label={t.mode}><select style={selectStyle} value={cfg.g_gametype} onChange={e=>set("g_gametype",e.target.value)}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id} — {m.name}</option>)}</select></Field>
+        <Field label={t.friendlyfire}><select style={selectStyle} value={cfg.g_friendlyfire} onChange={e=>set("g_friendlyfire",e.target.value)}>{["0 — Off","1 — On","2 — Reflect","3 — Shared"].map((x,i)=><option key={i} value={i}>{x}</option>)}</select></Field>
+        <Field label={t.vote}><select style={selectStyle} value={cfg.g_allowvote} onChange={e=>set("g_allowvote",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
+        <Field label={t.pure}><select style={selectStyle} value={cfg.sv_pure} onChange={e=>set("sv_pure",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
+        <Field label={t.inactivity} error={fieldError.g_inactivity}><input style={inputStyle} type="number" min="0" value={cfg.g_inactivity} onChange={e=>set("g_inactivity",e.target.value)}/></Field>
+        <Field label={t.killstreaks}><select style={selectStyle} value={cfg.scr_game_killstreaks} onChange={e=>set("scr_game_killstreaks",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
+        <Field label={t.perks}><select style={selectStyle} value={cfg.scr_game_perks} onChange={e=>set("scr_game_perks",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
+      </div>
+
+      <details style={{gridColumn:"1 / -1"}}>
+        <summary style={{cursor:"pointer",color:C.accent,fontSize:13,padding:"6px 0",marginBottom:12}}>{de?"Erweitert":"Advanced"}</summary>
+      <div>
         <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:12}}>{t.compatibility || "Compatibility"}</div>
         <Field label={t.cod4xVersion} help={t.versionNote}>
           <select style={selectStyle} value={cod4xVersion} onChange={e=>setCod4xVersion(e.target.value)}>
@@ -944,20 +957,12 @@ set g_log "${cfg.g_log}"
         <Field label={t.fps} help={lang==="de"?"Engine-FPS; nicht mit einer frei konfigurierbaren Netzwerk-Tickrate gleichsetzen.":"Engine FPS; not the same as a freely configurable network tick rate."}><input style={inputStyle} type="number" value={cfg.sv_fps} onChange={e=>set("sv_fps",e.target.value)}/></Field>
         <Field label={t.maxrate} error={fieldError.sv_maxrate}><input style={inputStyle} type="number" min="0" value={cfg.sv_maxrate} onChange={e=>set("sv_maxrate",e.target.value)}/></Field>
 
-        <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",margin:"20px 0 12px"}}>{t.gameplay}</div>
-        <Field label={t.mode}><select style={selectStyle} value={cfg.g_gametype} onChange={e=>set("g_gametype",e.target.value)}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id} — {m.name}</option>)}</select></Field>
-        <Field label={t.friendlyfire}><select style={selectStyle} value={cfg.g_friendlyfire} onChange={e=>set("g_friendlyfire",e.target.value)}>{["0 — Off","1 — On","2 — Reflect","3 — Shared"].map((x,i)=><option key={i} value={i}>{x}</option>)}</select></Field>
-        <Field label={t.vote}><select style={selectStyle} value={cfg.g_allowvote} onChange={e=>set("g_allowvote",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
-        <Field label={t.pure}><select style={selectStyle} value={cfg.sv_pure} onChange={e=>set("sv_pure",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
-        <Field label={t.inactivity} error={fieldError.g_inactivity}><input style={inputStyle} type="number" min="0" value={cfg.g_inactivity} onChange={e=>set("g_inactivity",e.target.value)}/></Field>
-        <Field label={t.killstreaks}><select style={selectStyle} value={cfg.scr_game_killstreaks} onChange={e=>set("scr_game_killstreaks",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
-        <Field label={t.perks}><select style={selectStyle} value={cfg.scr_game_perks} onChange={e=>set("scr_game_perks",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
-
         <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",margin:"20px 0 12px"}}>{t.logging}</div>
         <Field label={t.logfile}><select style={selectStyle} value={cfg.logfile} onChange={e=>set("logfile",e.target.value)}><option value="0">0 — Off</option><option value="1">1 — Buffered</option><option value="2">2 — Line buffered</option></select></Field>
         <Field label="g_log" error={fieldError.g_log}><input style={inputStyle} value={cfg.g_log} onChange={e=>set("g_log",e.target.value)}/></Field>
       </div>
     </div>
+      </details>
 
     <div style={{display:"flex",gap:10,marginTop:8,alignItems:"center",flexWrap:"wrap"}}>
       <button onClick={()=>cfgValid && setOpen(x=>!x)} disabled={!cfgValid} style={{background:C.accentDim,border:`1px solid ${C.accent}55`,color:C.accent,borderRadius:6,padding:"8px 15px",cursor:cfgValid?"pointer":"not-allowed",opacity:cfgValid?1:.45,fontSize:13}}>
