@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PathPicker } from './path-picker.jsx';
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, normalizeCod4xVersion } from './component-versions.mjs';
 
 // Block 21 (4.18.27): restore points of one subject (a local instance or the standard server).
@@ -146,7 +147,7 @@ export function InstanceCoreChange({ de, instance, request }) {
   return <details style={{ marginTop: 8 }}>
     <summary>{text(de, 'Core wechseln', 'Change core')}</summary>
     <form onSubmit={submit}>
-      <label>{text(de, 'Pfad zur Core-Datei', 'Core file path')} <input type="text" value={executablePath} onChange={event => setExecutablePath(event.target.value)} disabled={busy} autoComplete="off" /></label>
+      <div><div>{text(de, 'Core-Datei', 'Core file')}</div><PathPicker request={request} de={de} kind="core" label={text(de, 'Core-Datei', 'Core file')} value={executablePath} onChange={setExecutablePath} disabled={busy}/></div>
       <label> Version <select value={version} onChange={event => setVersion(event.target.value)} disabled={busy}>{COD4X_SERVER_VERSIONS.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       <button type="submit" disabled={busy || !executablePath}>{text(de, 'Core wechseln (nur gestoppt)', 'Change core (stopped only)')}</button>
     </form>

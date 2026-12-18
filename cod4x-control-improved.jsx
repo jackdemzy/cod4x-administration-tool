@@ -1,11 +1,13 @@
 import { Component, Fragment, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
 import { PageTabs } from "./lib/page-tabs.jsx";
 import { setSelectedInstance } from "./lib/instance-context.mjs";
+import { PathPicker } from "./lib/path-picker.jsx";
 import { RuntimePersistenceWarning } from "./lib/runtime-persistence-warning.mjs";
 import { MENU_LABELS, MENU_GROUPS, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FPS_PROMOD_RELEASES, DEFAULT_FPS_PROMOD_VERSION, FPSAC_VERSION, normalizeCod4xVersion } from "./lib/component-versions.mjs";
 // Block 24 phase G: the panels of the runtime, monitoring and Remote Linux pages load with their
 // page (own chunks), so the overview opens without them. Suspense fallbacks have role="status".
+const pickerRequest=(route,options)=>apiFetch(apiUrl(route),options);
 const lazyPanel = (load, name) => lazy(() => load().then(module => ({ default: module[name] })));
 const InstanceConfigEditor = lazyPanel(() => import("./lib/instance-config-editor.jsx"), "InstanceConfigEditor");
 const InstanceCredentialEditor = lazyPanel(() => import("./lib/instance-credential-editor.jsx"), "InstanceCredentialEditor");
@@ -878,7 +880,7 @@ set g_log "${cfg.g_log}"
           </select>
         </Field>
         <Field label={de?"Lokaler Quellpfad (optional)":"Local source path (optional)"}>
-          <input style={inputStyle} value={promodSourcePath} onChange={e=>setPromodSourcePath(e.target.value)} placeholder="C:\Sources\ebc-pm"/>
+          <PathPicker request={pickerRequest} de={de} label={de?"Lokaler Quellpfad":"Local source path"} kind="dir" value={promodSourcePath} onChange={setPromodSourcePath}/>
         </Field>
         <div style={{color:C.muted,fontSize:10,lineHeight:1.5}}>
           {de?"eBc Promod ist das Promod-Repository der Explicit Bouncers und laut Dokumentation für Live-Server mit CoD4/CoD4X geeignet.":"eBc Promod is the Explicit Bouncers Promod repository and is documented as ready for live CoD4/CoD4X servers."}
@@ -1250,7 +1252,7 @@ dry_run=${dryRun ? "true" : "false"}`;
           </select>
         </Field>
         <Field label={lang==="de"?"Server-Verzeichnis":"Server directory"}>
-          <input style={inputStyle} value={path} onChange={e=>setPath(e.target.value)} placeholder="./server"/>
+          <PathPicker request={pickerRequest} de={lang==="de"} label={lang==="de"?"Server-Verzeichnis":"Server directory"} kind="dir" value={path} onChange={setPath}/>
         </Field>
         <label style={{display:"flex",gap:8,alignItems:"center",fontSize:12,color:C.text,cursor:"pointer",marginTop:5}}>
           <input type="checkbox" checked={dryRun} onChange={e=>setDryRun(e.target.checked)}/>
@@ -1329,7 +1331,7 @@ function DiagnosticsPanel({t,lang}){
         <Field label={t.cod4xVersion}><select style={selectStyle} value={cod4x} onChange={e=>setCod4x(e.target.value)}>{COD4X_VERSIONS.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
         <Field label={t.fpsVersion}><select style={selectStyle} value={fps} onChange={e=>setFps(e.target.value)}>{FPS_PROMOD_VERSIONS.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
         <Field label={lang==="de"?"Mod":"Mod"}><select style={selectStyle} value={mod} onChange={e=>setMod(e.target.value)}><option value="">{t.vanilla}</option>{MODS.filter(m=>m.id).map(m=><option key={m.id} value={m.folder}>{m.name}</option>)}</select></Field>
-        <Field label={lang==="de"?"Server-Verzeichnis":"Server directory"}><input style={inputStyle} value={path} onChange={e=>setPath(e.target.value)} placeholder="./server" /></Field>
+        <Field label={lang==="de"?"Server-Verzeichnis":"Server directory"}><PathPicker request={pickerRequest} de={lang==="de"} label={lang==="de"?"Server-Verzeichnis":"Server directory"} kind="dir" value={path} onChange={setPath}/></Field>
         <Field label="RCON Host"><input style={inputStyle} value={rconHost} onChange={e=>setRconHost(e.target.value)} /></Field>
         <Field label="RCON Port"><input style={inputStyle} value={rconPort} onChange={e=>setRconPort(e.target.value)} inputMode="numeric" /></Field>
       </div>
@@ -1422,8 +1424,6 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
   async function saveConfig(nextPath=path,nextExecutable=executablePath,nextPlatform=platform,nextCod4x=cod4x){setBusy(true);setError("");try{const r=await apiFetch(apiUrl("/api/runtime/config"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:nextPath,executablePath:nextExecutable,platform:nextPlatform,cod4x:nextCod4x,baseGamePath})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error||`HTTP ${r.status}`);setRuntime(d.runtime);setMessage(de?"Runtime-Konfiguration gespeichert.":"Runtime configuration saved.");await load()}catch(e){setError(e.message)}finally{setBusy(false)}}
   async function action(kind){setBusy(true);setError("");setMessage("");try{const r=await apiFetch(apiUrl(`/api/runtime/${kind}`),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path,executablePath,platform,cod4x,baseGamePath})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error||`HTTP ${r.status}`);setRuntime(d.runtime);setMessage(kind==="start"?(de?"Runtime gestartet.":"Runtime started."):kind==="stop"?(de?"Runtime gestoppt.":"Runtime stopped."):(de?"Runtime neu gestartet.":"Runtime restarted."));await load()}catch(e){setError(e.message);await load()}finally{setBusy(false)}}
   async function adopt(){setBusy(true);setError("");setMessage("");try{const r=await apiFetch(apiUrl("/api/runtime/adopt"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path,executablePath,platform,cod4x,baseGamePath})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error||`HTTP ${r.status}`);if(d.runtime?.executablePath)setExecutablePath(d.runtime.executablePath);setRuntime(d.runtime);setMessage(de?"Dedicated-Server-Core übernommen und verifiziert.":"Dedicated server core adopted and verified.");await load()}catch(e){setError(e.message);await load()}finally{setBusy(false)}}
-  async function chooseFolder(){if(state==="RUNNING")return;try{const selected=window.cod4xControl?.selectFolder?await window.cod4xControl.selectFolder():null;if(selected){setPath(selected);setMessage(de?"Server-Verzeichnis übernommen.":"Server directory selected.")}}catch(e){setError(e.message||String(e))}}
-  async function chooseExecutable(){if(state==="RUNNING")return;try{const selected=window.cod4xControl?.selectExecutable?await window.cod4xControl.selectExecutable():null;if(selected){setExecutablePath(selected);setMessage(de?"Dedicated-Server-Core ausgewählt.":"Dedicated server core selected.")}}catch(e){setError(e.message||String(e))}}
   async function useCandidate(candidate){const candidatePlatform=candidate.platform||platform;setExecutablePath(candidate.executable);setPlatform(candidatePlatform);setCandidates([]);setMessage(de?"Gefundener Dedicated-Core ausgewählt und gespeichert.":"Selected and saved dedicated server core.");try{await saveConfig(path,candidate.executable,candidatePlatform,cod4x)}catch{}}
   async function searchCores(){setSearching(true);setError("");setMessage("");setCandidates([]);try{const r=await apiFetch(apiUrl("/api/runtime/search"));const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error||`HTTP ${r.status}`);setCandidates(d.candidates||[]);setMessage((d.candidates||[]).length?(de?`${d.candidates.length} Dedicated-Core(s) gefunden.`:`${d.candidates.length} dedicated server core(s) found.`):(de?"Kein CoD4X Dedicated Server Core gefunden.":"No CoD4X dedicated server core found."))}catch(e){setError(e.message)}finally{setSearching(false)}}
   const state=runtime?.status||"UNKNOWN",stateColor=state==="RUNNING"?C.success:state==="FAILED"?C.danger:C.muted,coreOk=preflight?.core?.verified===true,baseGameOk=preflight?.baseGame?.valid===true;
@@ -1451,18 +1451,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
           label={de ? "Server-Verzeichnis" : "Server directory"}
           help={de ? "Instanz-Datenverzeichnis (fs_homepath); das OS-Arbeitsverzeichnis ist das Core-Verzeichnis." : "Instance data directory (fs_homepath); the OS working directory is the Core directory."}
         >
-          <div style={{display:"flex",gap:7}}>
-            <input
-              style={{...inputStyle,flex:1}}
-              value={path}
-              onChange={e=>setPath(e.target.value)}
-              disabled={state==="RUNNING"}
-              placeholder={de ? "z.B. C:\\Games\\CoD4X\\Server" : "e.g. C:\\Games\\CoD4X\\Server"}
-            />
-            <button onClick={chooseFolder} disabled={busy || state==="RUNNING"} style={buttonStyle}>
-              {de ? "Durchsuchen" : "Browse"}
-            </button>
-          </div>
+          <PathPicker request={pickerRequest} de={de} label={de?"Server-Verzeichnis":"Server directory"} kind="dir" value={path} onChange={setPath} disabled={state==="RUNNING"}/>
         </Field>
 
         <Field label={de ? "Server-Plattform" : "Server platform"}>
@@ -1480,7 +1469,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
       </div>
 
       <Field label={de ? "BaseGame-Verzeichnis" : "BaseGame directory"} help={de ? "Gemeinsamer Spielbestand mit main/*.iwd und zone/*; wird nur gelesen." : "Shared game assets with main/*.iwd and zone/*; read-only source."}>
-        <input style={inputStyle} value={baseGamePath} onChange={e=>setBaseGamePath(e.target.value)} disabled={busy || ["STARTING","RUNNING","STOPPING"].includes(state)} placeholder={platform==="linux"?"/opt/cod4":"C:\\Games\\Call of Duty 4"} />
+        <PathPicker request={pickerRequest} de={de} label={de?"BaseGame-Verzeichnis":"BaseGame directory"} kind="dir" value={baseGamePath} onChange={setBaseGamePath} disabled={busy || ["STARTING","RUNNING","STOPPING"].includes(state)}/>
         {preflight?.baseGame && <div style={{fontSize:10,color:baseGameOk?C.success:C.danger,marginTop:5}}>{baseGameOk ? (de?"BaseGame geprüft.":"BaseGame checked.") : (preflight.baseGame.reasons||[]).map(item=>item.message).join(" · ")}</div>}
       </Field>
 
@@ -1489,16 +1478,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
         help={de ? "Der erkannte oder ausgewählte Dedicated-Server-Core. Client-EXEs wie iw3mp.exe werden hier nicht akzeptiert." : "The discovered or selected dedicated server core. Client executables such as iw3mp.exe are not accepted here."}
       >
         <div style={{display:"flex",gap:7}}>
-          <input
-            style={{...inputStyle,flex:1}}
-            value={executablePath}
-            onChange={e=>setExecutablePath(e.target.value)}
-            disabled={state==="RUNNING"}
-            placeholder={platform==="windows"?"C:\\CoD4X\\cod4x18_dedrun.exe":"/opt/cod4x/cod4x18_dedrun"}
-          />
-          <button onClick={chooseExecutable} disabled={busy || state==="RUNNING"} style={buttonStyle}>
-            {de ? "Core auswählen" : "Select core"}
-          </button>
+          <PathPicker request={pickerRequest} de={de} label={de?"CoD4X Dedicated Server Core":"CoD4X dedicated server core"} kind="core" value={executablePath} onChange={setExecutablePath} disabled={state==="RUNNING"}/>
           <button
             onClick={()=>saveConfig()}
             disabled={busy || state==="RUNNING" || !executablePath}
@@ -2311,7 +2291,7 @@ function SecurityPanel({t,lang}){
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 2fr",gap:10}}>
         <Field label="CoD4x"><select style={selectStyle} value={securityCod4x} onChange={e=>setSecurityCod4x(e.target.value)}>{COD4X_SERVER_VERSIONS.map(v=><option key={v} value={v}>{v}</option>)}</select></Field>
         <Field label={lang==="de"?"Ziel":"Target"}><select style={selectStyle} value={securityTarget} onChange={e=>setSecurityTarget(e.target.value)}><option value="server">Server</option><option value="client">Client</option></select></Field>
-        <Field label={lang==="de"?"Installationspfad":"Installation path"}><input style={inputStyle} value={securityPath} onChange={e=>setSecurityPath(e.target.value)} placeholder="./server"/></Field>
+        <Field label={lang==="de"?"Installationspfad":"Installation path"}><PathPicker request={pickerRequest} de={lang==="de"} label={lang==="de"?"Installationspfad":"Installation path"} kind="dir" value={securityPath} onChange={setSecurityPath}/></Field>
       </div>
       <button style={buttonStyle} disabled={securityBusy} onClick={runSecurityCheck}>{securityBusy?(lang==="de"?"Prüfe…":"Checking…"):(lang==="de"?"Security-Prüfung starten":"Run security check")}</button>
       {securityCheck&&<div style={{marginTop:12,padding:10,background:C.code,border:`1px solid ${securityCheck.ok?C.success:C.danger}55`,borderRadius:6}}>

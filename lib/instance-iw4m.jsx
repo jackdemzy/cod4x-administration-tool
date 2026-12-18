@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PathPicker } from './path-picker.jsx';
 import { useSelectedInstance } from './instance-context.mjs';
 import { iw4mMessage } from './iw4m-messages.mjs';
 
@@ -83,7 +84,7 @@ export function Iw4mOverview({ status, points = [], de, busy = false, error = nu
   </div>;
 }
 
-export function Iw4mSettings({ status, environment, de, busy = false, error = null, onSave = () => {}, onSaveAccount = () => {}, onSaveEnvironment = () => {}, initial = {} }) {
+export function Iw4mSettings({ request, status, environment, de, busy = false, error = null, onSave = () => {}, onSaveAccount = () => {}, onSaveEnvironment = () => {}, initial = {} }) {
   const settings = status?.settings || { enabled: false, port: 1624, whitelist: [] }, perm = status?.permissions || {};
   const [enabled, setEnabled] = useState(initial.enabled ?? settings.enabled);
   const [port, setPort] = useState(String(initial.port ?? settings.port));
@@ -110,7 +111,7 @@ export function Iw4mSettings({ status, environment, de, busy = false, error = nu
     </fieldset>}
     {perm.code && <fieldset style={{ marginTop: 14, border: `1px solid ${T.border}` }}>
       <legend>.NET</legend>
-      <label>{de ? 'Pfad zu dotnet (leer = automatisch)' : 'Path to dotnet (empty = automatic)'} <input type="text" value={dotnetPath} onChange={event => setDotnetPath(event.target.value)}/></label>
+      <div><div>{de ? 'Pfad zu dotnet (leer = automatisch)' : 'Path to dotnet (empty = automatic)'}</div><PathPicker request={request} de={de} kind="file" label={de ? 'Pfad zu dotnet' : 'Path to dotnet'} value={dotnetPath} onChange={setDotnetPath} placeholder={de ? 'Automatisch' : 'Automatic'}/>{dotnetPath && <button type="button" onClick={() => setDotnetPath('')}>{de ? 'Zurücksetzen (automatisch)' : 'Reset (automatic)'}</button>}</div>
       <button type="button" disabled={busy} onClick={() => onSaveEnvironment({ dotnetPath })}>{de ? '.NET-Pfad speichern' : 'Save .NET path'}</button>
     </fieldset>}
     {!canEdit && <p role="note" style={{ color: T.muted }}>{de ? 'Zum Ändern fehlt die Berechtigung „config.manage“.' : 'Changing settings needs the “config.manage” permission.'}</p>}
@@ -184,7 +185,7 @@ export function Iw4mInstance({ instance, request, de, section }) {
   if (section === 'overview') return <Iw4mOverview status={status} points={points} de={de} busy={busy} error={error} onAction={action} onRollback={pointId => guarded(async () => { await call(`${base}/rollback`, json('POST', { pointId })); await refresh(); })}/>;
   // The form keeps its own state, so it is built only once the saved values have arrived and is rebuilt when they change.
   if (section === 'settings' && !status) return error ? <div><p role="alert" style={{ color: T.danger }}>{say(error, de)}</p><button type="button" disabled={busy} onClick={() => action('refresh')}>{de ? 'Erneut versuchen' : 'Retry'}</button></div> : <p role="status" style={{ color: T.muted }}>{de ? 'Einstellungen werden gelesen …' : 'Reading settings …'}</p>;
-  if (section === 'settings') return <Iw4mSettings key={JSON.stringify([status.settings, perm.config === true ? 'rw' : 'ro'])} status={status} environment={environment} de={de} busy={busy} error={error}
+  if (section === 'settings') return <Iw4mSettings request={request} key={JSON.stringify([status.settings, perm.config === true ? 'rw' : 'ro'])} status={status} environment={environment} de={de} busy={busy} error={error}
     onSave={settings => guarded(async () => { await call(`${base}/settings`, json('PUT', settings)); await refresh(); })}
     onSaveAccount={account => guarded(async () => { await call(`${base}/account`, json('PUT', { account, expectedSha256: status?.vaultSha256 ?? null })); await refresh(); })}
     onSaveEnvironment={value => guarded(async () => { await call('/api/iw4m/environment', json('PUT', value)); await refresh(); })}/>;

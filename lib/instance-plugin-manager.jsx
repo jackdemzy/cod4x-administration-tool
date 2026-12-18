@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PathPicker } from './path-picker.jsx';
 import { KNOWN_B3HIDE_HASHES } from './b3-integration-constants.mjs';
 
 const RELEASE_HASHES = new Set(Object.values(KNOWN_B3HIDE_HASHES));
@@ -91,8 +92,8 @@ export function InstancePluginManager({ instance, request, de }) {
     {data && <>
       <PluginTable plugins={data.plugins} de={de} busy={busy || running} onAction={action}/>
       {data.plugins.filter(plugin => plugin.catalog?.configSchema && plugin.pinnedSha256).map(plugin => <PluginConfigEditor key={plugin.name} plugin={plugin} de={de} busy={busy || running} controlled={controlled && plugin.name.toLowerCase() === 'b3hide'} onSave={(value, config) => run(() => call(`/${encodeURIComponent(value.name)}/config`, { config }), de ? 'Plugin-Konfiguration gespeichert.' : 'Plugin configuration saved.')}/>)}
-      <label>{de ? 'Plugin aus lokaler Datei installieren (absoluter Pfad, .dll/.so passend zur Plattform)' : 'Install plugin from local file (absolute path, .dll/.so matching the platform)'}
-        <input type="text" value={sourcePath} disabled={busy || running} onChange={event => setSourcePath(event.target.value)}/></label>
+      <div><div>{de ? 'Plugin aus lokaler Datei installieren (.dll/.so passend zur Plattform)' : 'Install plugin from local file (.dll/.so matching the platform)'}</div>
+        <PathPicker request={request} de={de} kind="file" label={de ? 'Plugin-Datei' : 'Plugin file'} value={sourcePath} onChange={setSourcePath} disabled={busy || running}/></div>
       <button disabled={busy || running || !sourcePath.trim()} onClick={() => run(() => call('/install', { sourcePath: sourcePath.trim() }), de ? 'Installiert und Hash festgelegt (deaktiviert).' : 'Installed and hash pinned (disabled).')}>{de ? 'Installieren' : 'Install'}</button>
     </>}
   </details>;
