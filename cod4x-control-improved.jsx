@@ -1626,7 +1626,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
 
 }
 
-const TABS=[["overview","⌂"],["runtime","▶"],["config","⚙"],["versions","⇩"],["monitor","◷"],["diagnostics","◉"],["security","✓"],["b3","β"],["iw4madmin","◆"],["rcon","⌘"],["remote","⇄"],["audit","≡"],["tools","•"]];
+const TABS=[["overview","⌂"],["runtime","▶"],["config","⚙"],["versions","⇩"],["monitor","◷"],["diagnostics","◉"],["b3","β"],["iw4madmin","◆"],["rcon","⌘"],["remote","⇄"],["audit","≡"],["tools","•"]];
 
 
 // Debug phase (4.18.31): the backend describes permissions in German only; the panel shows them in
@@ -2576,8 +2576,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab}/>}
         {tab==="monitor"&&<><Header title="Monitoring" sub={lang==="de"?"Status, Spieler, Verlauf und Ausfälle aller Serverinstanzen":"Status, players, history and outages of all server instances"}/><MonitorDashboard de={lang==="de"} request={monitorRequest}/><RemoteAccessPanel de={lang==="de"} request={remoteRequest} isAdmin={user?.role==="admin"} canAlerts={["admin","operator"].includes(user?.role)}/></>}
         {tab==="config"&&<><ConfigBuilder t={t} lang={lang}/><MapRotationBuilder t={t}/></>}
-        {tab==="security"&&<SecurityPanel t={t} lang={lang}/>}
-        {tab==="diagnostics"&&<DiagnosticsPanel t={t} lang={lang}/>}
+        {tab==="diagnostics"&&<PageTabs de={de} tabs={[{id:"diagnostics",label:["Diagnose","Diagnostics"],node:<DiagnosticsPanel t={t} lang={lang}/>},{id:"security",label:["Sicherheit","Security"],node:<SecurityPanel t={t} lang={lang}/>}]}/>}
         {tab==="runtime"&&<ProductionRuntimePanel lang={lang} onOpenTab={openTab}/>}
         {tab==="b3"&&<><Header title="B3" sub={de?"eBc-B3 pro Serverinstanz: Manager, Plugins, CoD4x-Verbindung, Datenbank und Administration":"eBc-B3 per server instance: manager, plugins, CoD4x connection, database and administration"}/><B3Workspace de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab} initialInstanceId={b3Instance}/></>}
         {tab==="iw4madmin"&&<><Header title="IW4MAdmin" sub={de?"IW4MAdmin pro Serverinstanz: Installation, Einstellungen, Spieler, Admins, Bans und Logs":"IW4MAdmin per server instance: installation, settings, players, admins, bans and logs"}/><Iw4mPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} initialInstanceId={iw4mInstance}/></>}
