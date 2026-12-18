@@ -118,7 +118,11 @@
 - [ ] **Step 3:** Replace each typed path input listed above with `PathPicker`; keep each existing state variable and validation (`preflight` messages for BaseGame stay).
 - [ ] **Step 4:** Add a test that scans `cod4x-control-improved.jsx` and `lib/*.jsx` for `placeholder="C:\\`, `placeholder="/` and `placeholder="./` on `<input>` (no typed path placeholders remain); expect PASS.
 - [ ] **Step 5:** Run `node --test test/path-picker.test.mjs test/electron-app-menu.test.mjs test/ui-language.test.mjs test/a11y.test.mjs`; expect PASS. Commit `feat(ui): choose all paths with Browse buttons, no typed paths`.
-- Open question (decided before this task starts): paths on a remote Linux host or in the browser/phone web app cannot use a desktop dialog; see decision card.
+- [ ] **Step 6 (decided by Rafiki, 2026-12-18): server-side folder browser** for places without a desktop dialog (remote Linux hosts, browser):
+  - Create `lib/fs-browse.mjs` exporting `listDirectory(dir, { roots, kind }) -> { path, parent, entries: [{name, type}] }`; refuses any path outside `roots` (allow-list from configured instance root, base game parent, home), resolves symlinks before checking, never returns file contents.
+  - Route `GET /api/fs/browse?path=&kind=folder|file` with permission `server.code`; for remote hosts the same call goes through the existing SSH layer (`lib/remote-*.mjs`) and lists only the chosen host.
+  - `PathPicker` falls back to a modal listing (breadcrumb, folders, "Select this folder") when `window.cod4xControl` is missing; no typed path anywhere.
+  - Test `test/fs-browse.test.mjs`: path outside roots refused (including `..` and a symlink pointing out), file entries only when `kind=file`, hidden system folders skipped, empty directory returns `entries: []`; a security review of this route is part of the task (new file-system read surface).
 
 ### Task 7: "New server" wizard (create folder and download everything)
 
