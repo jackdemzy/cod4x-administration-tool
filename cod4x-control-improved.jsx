@@ -982,7 +982,7 @@ function MapRotationBuilder({t}) {
     <SectionHeader sub={t.rotationSub}>{t.rotationTitle}</SectionHeader>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(300px,1fr))",gap:24}}>
       <div><div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:10}}>{t.maps} ({t.addHint})</div>
-        <div style={{display:"flex",gap:8,marginBottom:10}}><input aria-label={t.search} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.search} style={{...inputStyle,flex:1}}/><select value={defMode} onChange={e=>setDefMode(e.target.value)} style={{...selectStyle,width:95}}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}</select></div>
+        <div style={{display:"flex",gap:8,marginBottom:10}}><input aria-label={t.search} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.search} style={{...inputStyle,flex:1}}/><select aria-label={t.mode} value={defMode} onChange={e=>setDefMode(e.target.value)} style={{...selectStyle,width:95}}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}</select></div>
         <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,maxHeight:390,overflow:"auto"}}>{filtered.map(m=>{const count=rotation.filter(x=>x.map===m.id).length;return <button key={m.id} onClick={()=>addMap(m)} style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"center",padding:"9px 12px",background:"transparent",border:0,borderBottom:`1px solid ${C.border}`,color:C.text,cursor:"pointer",textAlign:"left"}}><span><span style={{display:"block",fontSize:13}}>{m.name}</span><span style={{color:C.muted,fontSize:10,fontFamily:"monospace"}}>{m.id}</span></span><span style={{display:"flex",gap:6,alignItems:"center"}}>{count>0&&<Tag color={C.accent}>{count}×</Tag>}<b style={{color:C.accent,fontSize:18}}>+</b></span></button>})}</div>
       </div>
       <div><div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:10}}>{t.rotation} — {rotation.length} {t.entries}</div>
@@ -1625,7 +1625,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
 
 }
 
-const TABS=[["overview","⌂"],["runtime","▶"],["config","⚙"],["mods","▣"],["versions","⇩"],["monitor","◷"],["diagnostics","◉"],["security","✓"],["b3","β"],["iw4madmin","◆"],["rcon","⌘"],["remote","⇄"],["audit","≡"],["tools","•"]];
+const TABS=[["overview","⌂"],["runtime","▶"],["config","⚙"],["versions","⇩"],["monitor","◷"],["diagnostics","◉"],["security","✓"],["b3","β"],["iw4madmin","◆"],["rcon","⌘"],["remote","⇄"],["audit","≡"],["tools","•"]];
 
 
 // Debug phase (4.18.31): the backend describes permissions in German only; the panel shows them in
@@ -2550,7 +2550,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
   const openTab=(id,instanceId)=>{if(id==="b3")setB3Instance(instanceId||"");if(id==="iw4madmin")setIw4mInstance(instanceId||"");setTab(id)};
   const t=I18N[lang];
   const de=lang==="de";
-  const labels={rotation:t.rotation,...Object.fromEntries(Object.entries(MENU_LABELS).map(([id,pair])=>[id,pick(de,pair)]))};
+  const labels={...Object.fromEntries(Object.entries(MENU_LABELS).map(([id,pair])=>[id,pick(de,pair)]))};
   const currentLabel=labels[tab]||"COD4X CONTROL";
   return <div className="app-shell" style={{display:"flex",background:C.bg,minHeight:"100vh",fontFamily:"Inter,Segoe UI,system-ui,sans-serif",color:C.text}}>
     <aside className="app-sidebar" style={{width:228,height:"100vh",position:"sticky",top:0,background:C.surface,borderRight:`1px solid ${C.border}`,display:"flex",flexDirection:"column",flexShrink:0}}>
@@ -2574,9 +2574,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
       <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab}/>}
         {tab==="monitor"&&<><Header title="Monitoring" sub={lang==="de"?"Status, Spieler, Verlauf und Ausfälle aller Serverinstanzen":"Status, players, history and outages of all server instances"}/><MonitorDashboard de={lang==="de"} request={monitorRequest}/><RemoteAccessPanel de={lang==="de"} request={remoteRequest} isAdmin={user?.role==="admin"} canAlerts={["admin","operator"].includes(user?.role)}/></>}
-        {tab==="config"&&<ConfigBuilder t={t} lang={lang}/>}
-        {tab==="rotation"&&<MapRotationBuilder t={t}/>}
-        {tab==="mods"&&<VersionManager t={t} lang={lang}/>}
+        {tab==="config"&&<><ConfigBuilder t={t} lang={lang}/><MapRotationBuilder t={t}/></>}
         {tab==="security"&&<SecurityPanel t={t} lang={lang}/>}
         {tab==="diagnostics"&&<DiagnosticsPanel t={t} lang={lang}/>}
         {tab==="runtime"&&<ProductionRuntimePanel lang={lang} onOpenTab={openTab}/>}
