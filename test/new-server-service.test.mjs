@@ -65,3 +65,12 @@ test('a failed download removes the new folder and nothing else', async () => {
   assert.deepEqual(await fs.readdir(fx.parent), []);
   await assert.rejects(createServerFromScratch(input(fx, { name: '../evil' }), deps()), e => e instanceof NewServerError && e.code === 'NEWSERVER_NAME');
 });
+
+test('names, ports, UNC paths and the managed folder are refused before anything is touched', async () => {
+  const fx = await fixture();
+  for (const [over, code] of [[{ name: '1abc' }, 'NEWSERVER_NAME'], [{ name: 'a_b' }, 'NEWSERVER_NAME'], [{ port: 28960.5 }, 'NEWSERVER_PORT'], [{ parentFolder: '\\\\host\\share' }, 'NEWSERVER_NETWORK_PATH']]) {
+    await assert.rejects(createServerFromScratch(input(fx, over), deps()), e => e.code === code, JSON.stringify(over));
+  }
+  await assert.rejects(createServerFromScratch(input(fx), deps({ managedRoot: fx.parent })), e => e.code === 'NEWSERVER_PARENT');
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+});

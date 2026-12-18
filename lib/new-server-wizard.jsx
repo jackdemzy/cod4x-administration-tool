@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PathPicker } from './path-picker.jsx';
 
 // 4 steps: where, name/version/port, your CoD4 installation (game files are copied, never downloaded), progress.
-const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
+const NAME = /^[A-Za-z][A-Za-z0-9-]{0,47}$/;
 const box = { border: '1px solid #2a3a4d', borderRadius: 8, padding: 14, marginBottom: 12 };
 const btn = { background: 'transparent', color: 'inherit', border: '1px solid #2a3a4d', borderRadius: 5, padding: '7px 12px', cursor: 'pointer', fontSize: 13 };
 const field = { background: '#0b1118', color: 'inherit', border: '1px solid #2a3a4d', borderRadius: 5, padding: '7px 9px', fontSize: 13 };
@@ -21,7 +21,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const L = (a, b) => (de ? a : b);
-  const nameOk = NAME.test(name), portOk = Number(port) >= 1024 && Number(port) <= 65535;
+  const nameOk = NAME.test(name), portOk = Number.isInteger(Number(port)) && Number(port) >= 1024 && Number(port) <= 65535;
   const canNext = step === 1 ? Boolean(parentFolder) : step === 2 ? nameOk && portOk && Boolean(version) : step === 3 ? Boolean(source) : false;
   async function create() {
     setStep(4); setBusy(true); setError(''); setLog([]);
@@ -39,7 +39,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
       <PathPicker request={request} de={de} kind="dir" label={L('Übergeordneter Ordner', 'Parent folder')} value={parentFolder} onChange={setParent}/></div>}
     {step === 2 && <div style={{ display: 'grid', gap: 10 }}>
       <label>{L('Name (Ordner und Server-ID)', 'Name (folder and server ID)')} <input style={field} value={name} onChange={e => setName(e.target.value)} aria-invalid={!nameOk}/></label>
-      {!nameOk && <div role="alert" style={{ color: '#e5484d', fontSize: 12 }}>{L('Nur Buchstaben, Ziffern, - und _ (1-32 Zeichen).', 'Letters, digits, - and _ only (1-32 characters).')}</div>}
+      {!nameOk && <div role="alert" style={{ color: '#e5484d', fontSize: 12 }}>{L('Mit Buchstabe beginnen, dann Buchstaben, Ziffern und - (max. 48 Zeichen).', 'Start with a letter, then letters, digits and - only (max 48 characters).')}</div>}
       <label>CoD4x <select style={field} value={version} onChange={e => setVersion(e.target.value)}>{[...versions].reverse().map(v => <option key={v}>{v}</option>)}</select></label>
       <label>{L('UDP-Port', 'UDP port')} <input style={field} type="number" min="1024" max="65535" value={port} onChange={e => setPort(e.target.value)}/></label></div>}
     {step === 3 && <div style={{ display: 'grid', gap: 10 }}>
