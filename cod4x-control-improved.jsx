@@ -966,6 +966,7 @@ set g_log "${cfg.g_log}"
       </div>
     </div>
       </details>
+    </div>
 
     <div style={{display:"flex",gap:10,marginTop:8,alignItems:"center",flexWrap:"wrap"}}>
       <button onClick={()=>cfgValid && setOpen(x=>!x)} disabled={!cfgValid} style={{background:C.accentDim,border:`1px solid ${C.accent}55`,color:C.accent,borderRadius:6,padding:"8px 15px",cursor:cfgValid?"pointer":"not-allowed",opacity:cfgValid?1:.45,fontSize:13}}>
@@ -975,7 +976,6 @@ set g_log "${cfg.g_log}"
       <span style={{color:cfgValid?C.muted:C.danger,fontSize:11}}>{cfgValid?t.generated:"CFG blockiert – Eingaben korrigieren"}</span>
     </div>
     {open && <pre style={{marginTop:14,background:C.code,border:`1px solid ${C.border}`,borderRadius:8,padding:"14px 18px",overflow:"auto",fontSize:12,color:"#9fc5e8",fontFamily:"monospace",lineHeight:1.7,maxHeight:420}}>{generated}</pre>}
-  </div>
   </div>;
 }
 
