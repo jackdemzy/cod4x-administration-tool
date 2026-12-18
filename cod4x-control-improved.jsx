@@ -1,6 +1,6 @@
-import { Component, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
+import { Component, Fragment, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
 import { RuntimePersistenceWarning } from "./lib/runtime-persistence-warning.mjs";
-import { MENU_LABELS, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
+import { MENU_LABELS, MENU_GROUPS, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FPS_PROMOD_RELEASES, DEFAULT_FPS_PROMOD_VERSION, FPSAC_VERSION, normalizeCod4xVersion } from "./lib/component-versions.mjs";
 // Block 24 phase G: the panels of the runtime, monitoring and Remote Linux pages load with their
 // page (own chunks), so the overview opens without them. Suspense fallbacks have role="status".
@@ -1625,7 +1625,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
 
 }
 
-const TABS=[["overview","⌂"],["monitor","◷"],["config","⚙"],["mods","▣"],["security","✓"],["diagnostics","◉"],["runtime","▶"],["b3","β"],["iw4madmin","◆"],["remote","⇄"],["audit","≡"],["rcon","⌘"],["versions","⇩"],["tools","•"]];
+const TABS=[["overview","⌂"],["runtime","▶"],["config","⚙"],["mods","▣"],["versions","⇩"],["monitor","◷"],["diagnostics","◉"],["security","✓"],["b3","β"],["iw4madmin","◆"],["rcon","⌘"],["remote","⇄"],["audit","≡"],["tools","•"]];
 
 
 // Debug phase (4.18.31): the backend describes permissions in German only; the panel shows them in
@@ -2559,7 +2559,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         <div className="brand-meta"><span>COD4X {DEFAULT_COD4X_VERSION}</span><span className="status-dot"></span><span>READY</span></div>
       </div>
       <div className="sidebar-caption">CONTROL PANEL</div>
-      <nav style={{flex:1}}>{TABS.map(([id,icon])=>{const active=tab===id;return <button className={`nav-item ${active?"active":""}`} key={id} onClick={()=>setTab(id)} aria-current={active?"page":undefined} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"11px 16px",cursor:"pointer",background:active?C.accentDim:"transparent",border:0,borderLeft:`3px solid ${active?C.accent:"transparent"}`,color:active?C.accent:C.muted,fontSize:13,textAlign:"left"}}><span className="nav-icon" style={{fontFamily:"monospace",fontSize:15,minWidth:20}}>{icon}</span><span>{labels[id]}</span>{active&&<span className="nav-arrow">›</span>}</button>})}</nav>
+      <nav style={{flex:1}}>{TABS.map(([id,icon])=>{const active=tab===id;return <Fragment key={id}>{MENU_GROUPS[id]&&<div className="sidebar-caption">{pick(de,MENU_GROUPS[id])}</div>}<button className={`nav-item ${active?"active":""}`} onClick={()=>setTab(id)} aria-current={active?"page":undefined} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"11px 16px",cursor:"pointer",background:active?C.accentDim:"transparent",border:0,borderLeft:`3px solid ${active?C.accent:"transparent"}`,color:active?C.accent:C.muted,fontSize:13,textAlign:"left"}}><span className="nav-icon" style={{fontFamily:"monospace",fontSize:15,minWidth:20}}>{icon}</span><span>{labels[id]}</span>{active&&<span className="nav-arrow">›</span>}</button></Fragment>})}</nav>
       <div className="sidebar-footer" style={{padding:"12px 14px",borderTop:`1px solid ${C.border}`}}>
         <div className="sidebar-caption" style={{padding:"0 0 6px"}}>{de?"SPRACHE":"LANGUAGE"}</div>
         <div role="group" aria-label={de?"Sprache":"Language"} style={{display:"flex",gap:5,marginBottom:9}}><button onClick={()=>setLang("en")} aria-pressed={!de} style={langBtn(!de)}>EN · English</button><button onClick={()=>setLang("de")} aria-pressed={de} style={langBtn(de)}>DE · Deutsch</button></div>
