@@ -1252,7 +1252,7 @@ dry_run=${dryRun ? "true" : "false"}`;
           </select>
         </Field>
         <Field label={lang==="de"?"Server-Verzeichnis":"Server directory"}>
-          <PathPicker request={pickerRequest} de={lang==="de"} label={lang==="de"?"Server-Verzeichnis":"Server directory"} kind="dir" value={path} onChange={setPath}/>
+          <input style={inputStyle} aria-label={lang==="de"?"Server-Verzeichnis":"Server directory"} value={path} onChange={e=>setPath(e.target.value)} placeholder="./server"/>
         </Field>
         <label style={{display:"flex",gap:8,alignItems:"center",fontSize:12,color:C.text,cursor:"pointer",marginTop:5}}>
           <input type="checkbox" checked={dryRun} onChange={e=>setDryRun(e.target.checked)}/>
@@ -1331,7 +1331,7 @@ function DiagnosticsPanel({t,lang}){
         <Field label={t.cod4xVersion}><select style={selectStyle} value={cod4x} onChange={e=>setCod4x(e.target.value)}>{COD4X_VERSIONS.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
         <Field label={t.fpsVersion}><select style={selectStyle} value={fps} onChange={e=>setFps(e.target.value)}>{FPS_PROMOD_VERSIONS.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
         <Field label={lang==="de"?"Mod":"Mod"}><select style={selectStyle} value={mod} onChange={e=>setMod(e.target.value)}><option value="">{t.vanilla}</option>{MODS.filter(m=>m.id).map(m=><option key={m.id} value={m.folder}>{m.name}</option>)}</select></Field>
-        <Field label={lang==="de"?"Server-Verzeichnis":"Server directory"}><PathPicker request={pickerRequest} de={lang==="de"} label={lang==="de"?"Server-Verzeichnis":"Server directory"} kind="dir" value={path} onChange={setPath}/></Field>
+        <Field label={lang==="de"?"Server-Verzeichnis":"Server directory"}><input style={inputStyle} aria-label={lang==="de"?"Server-Verzeichnis":"Server directory"} value={path} onChange={e=>setPath(e.target.value)} placeholder="./server"/></Field>
         <Field label="RCON Host"><input style={inputStyle} value={rconHost} onChange={e=>setRconHost(e.target.value)} /></Field>
         <Field label="RCON Port"><input style={inputStyle} value={rconPort} onChange={e=>setRconPort(e.target.value)} inputMode="numeric" /></Field>
       </div>
@@ -2291,7 +2291,7 @@ function SecurityPanel({t,lang}){
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 2fr",gap:10}}>
         <Field label="CoD4x"><select style={selectStyle} value={securityCod4x} onChange={e=>setSecurityCod4x(e.target.value)}>{COD4X_SERVER_VERSIONS.map(v=><option key={v} value={v}>{v}</option>)}</select></Field>
         <Field label={lang==="de"?"Ziel":"Target"}><select style={selectStyle} value={securityTarget} onChange={e=>setSecurityTarget(e.target.value)}><option value="server">Server</option><option value="client">Client</option></select></Field>
-        <Field label={lang==="de"?"Installationspfad":"Installation path"}><PathPicker request={pickerRequest} de={lang==="de"} label={lang==="de"?"Installationspfad":"Installation path"} kind="dir" value={securityPath} onChange={setSecurityPath}/></Field>
+        <Field label={lang==="de"?"Installationspfad":"Installation path"}><input style={inputStyle} aria-label={lang==="de"?"Installationspfad":"Installation path"} value={securityPath} onChange={e=>setSecurityPath(e.target.value)} placeholder="./server"/></Field>
       </div>
       <button style={buttonStyle} disabled={securityBusy} onClick={runSecurityCheck}>{securityBusy?(lang==="de"?"Prüfe…":"Checking…"):(lang==="de"?"Security-Prüfung starten":"Run security check")}</button>
       {securityCheck&&<div style={{marginTop:12,padding:10,background:C.code,border:`1px solid ${securityCheck.ok?C.success:C.danger}55`,borderRadius:6}}>
