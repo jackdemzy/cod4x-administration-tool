@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSelectedInstance } from './instance-context.mjs';
 import { iw4mMessage } from './iw4m-messages.mjs';
 
 // Block 25 (4.19.0): the IW4MAdmin main tab. Pure views take their data as props (tests render them
@@ -201,7 +202,8 @@ export function Iw4mInstance({ instance, request, de, section }) {
 
 // Main tab: instance selector, sub-item bar, one panel per instance and sub-item.
 export function Iw4mPanel({ de, request, initialInstances = null, initialSection = 'overview', initialInstanceId = '' }) {
-  const [instances, setInstances] = useState(initialInstances), [selected, setSelected] = useState(initialInstanceId || initialInstances?.[0]?.id || '');
+  const [instances, setInstances] = useState(initialInstances), [stored, setStored] = useSelectedInstance(), [preset, setPreset] = useState(initialInstanceId);
+  const selected = preset || stored, setSelected = id => { setPreset(''); setStored(id); };
   const [section, setSection] = useState(initialSection), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (initialInstances) return undefined;
