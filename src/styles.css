@@ -10,7 +10,7 @@ body{background:#070b09;letter-spacing:.01em;}
 .brand-sub{font:9px monospace;letter-spacing:.14em;color:#708279;margin-top:3px;}
 .brand-meta{display:flex;align-items:center;gap:7px;margin-top:13px;color:#718279;font:10px monospace;letter-spacing:.08em;}
 .status-dot{width:6px;height:6px;border-radius:50%;background:#6bc47b;box-shadow:0 0 7px rgba(107,196,123,.7);}
-.sidebar-caption{padding:13px 16px 7px;color:#82938a;font:9px monospace;letter-spacing:.16em;}
+.sidebar-caption{padding:11px 16px 5px;color:#82938a;font:9px monospace;letter-spacing:.16em;}
 .nav-item{transition:background .12s ease,color .12s ease,border-color .12s ease;}
 .nav-item:hover{background:#0f1b15!important;color:#c6d8cc!important;}
 .nav-item.active{box-shadow:inset -18px 0 35px rgba(107,196,123,.03);} .nav-arrow{margin-left:auto;color:#52785d;font-size:17px;}
