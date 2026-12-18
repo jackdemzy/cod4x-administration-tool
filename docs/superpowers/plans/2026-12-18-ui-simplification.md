@@ -120,6 +120,23 @@
 - [ ] **Step 5:** Run `node --test test/path-picker.test.mjs test/electron-app-menu.test.mjs test/ui-language.test.mjs test/a11y.test.mjs`; expect PASS. Commit `feat(ui): choose all paths with Browse buttons, no typed paths`.
 - Open question (decided before this task starts): paths on a remote Linux host or in the browser/phone web app cannot use a desktop dialog; see decision card.
 
+### Task 7: "New server" wizard (create folder and download everything)
+
+**Files:**
+- Create: `lib/new-server-wizard.jsx` (UI, 4 steps), `lib/new-server-service.mjs` (orchestration, reuses the existing installer download/verify code in `installer-server.mjs` and `POST /api/instances`)
+- Modify: `installer-server.mjs` (route `POST /api/instances/new-from-scratch`), Runtime page (button "Create new server")
+- Test: `test/new-server-service.test.mjs`, `test/new-server-wizard.test.mjs`
+
+**Interfaces:**
+- Produces: `createServerFromScratch({ parentFolder, name, cod4xVersion, baseGameSource, extras }) -> { instanceId, folder }`: creates `<parentFolder>/<name>` with `main`, `zone`, `mods`, `plugins`, `usermaps`, `players`, `logs`; downloads and verifies the chosen CoD4x core (SHA-256 as the existing installer does); links or copies the base game files from `baseGameSource`; registers the instance; every step writes to the install log and rolls back the new folder on failure.
+- Constraint: the CoD4 base game (`main/*.iwd`, `zone/*`) is copyrighted and is NOT downloaded; the user picks their own CoD4 installation with a Browse button (Task 6), the wizard validates it with `assertValidBaseGame` and links/copies it.
+
+- [ ] **Step 1:** Write `test/new-server-service.test.mjs` with injected download and filesystem stubs: success creates all folders and registers the instance; a failed download removes the new folder and leaves existing folders untouched; an invalid base game stops before anything is written; a name that exists already is refused (no overwrite).
+- [ ] **Step 2:** Implement `createServerFromScratch` using the existing download helpers (`downloadArtifact`, checksum verification, size and time limits) and `server-instance-store` for registration.
+- [ ] **Step 3:** Add the route with permission `server.code` (same as instance creation) and the wizard: step 1 parent folder (Browse), step 2 name, version and port, step 3 base game source (Browse) with validation message, step 4 progress with log and a final "Open instance" button.
+- [ ] **Step 4:** Run the new tests, `test/ui-language.test.mjs`, `test/a11y.test.mjs`; expect PASS. Commit `feat: wizard to create a complete new server folder`.
+- [ ] **Step 5:** Native check on Rafiki's PC (real download, real base game) before release; cloud tests use stubs only.
+
 ### Final: full verification
 
 - [ ] Run the full suite as non-root with `umask 022` and the preflight of the current version once; fix what fails (re-run only failed tests while fixing).
