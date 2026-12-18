@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { B3Section } from './b3-section.jsx';
+import { PathPicker } from './path-picker.jsx';
 
 const STATUS_TEXT = {
   OK: ['erfüllt', 'satisfied'], MISSING: ['fehlt', 'missing'], INCOMPATIBLE: ['inkompatibel', 'incompatible'],
