@@ -63,7 +63,7 @@ import { InstanceB3AdminService } from "./lib/instance-b3-admin-service.mjs";
 import { InstanceB3PluginService } from "./lib/instance-b3-plugin-service.mjs";
 import { RconClient } from "./lib/rcon-client.mjs";
 import { RestorePointStore } from "./lib/restore-points.mjs";
-import { installArtifacts, artifactUrl, restoreFilesPoint, snapshotFiles, assertSafeChildPath as assertInsideRoot, DEFAULT_RUNTIME_SUBJECT } from "./lib/archive-install.mjs";
+import { installArtifacts, extractArchive, artifactUrl, restoreFilesPoint, snapshotFiles, assertSafeChildPath as assertInsideRoot, DEFAULT_RUNTIME_SUBJECT } from "./lib/archive-install.mjs";
 import { guardedChange } from "./lib/restore-guard.mjs";
 import { MonitorStore, monitorRange } from "./lib/monitor-store.mjs";
 import { MonitorCollector } from "./lib/monitor-collector.mjs";
@@ -1053,7 +1053,16 @@ const allowedArtifact = artifactUrl; // https only (security audit 4.18.26, A1-7
 
 // maxBytes/timeoutMs (Codex review of audit 4.18.31): a download handed out through the API is bounded.
 async function downloadTo(url, target, { maxBytes = 0, timeoutMs = 0 } = {}) {
-  const response = await fetch(url, { redirect: "error", ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
+  // Redirects by hand (GitHub release assets always redirect): https only, max 5 hops, same host or GitHub's asset hosts.
+  const origin = new URL(url).hostname;
+  let current = String(url), response;
+  for (let hop = 0; ; hop++) {
+    response = await fetch(current, { redirect: "manual", ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const next = new URL(response.headers.get("location") || "", current);
+    if (hop >= 5 || next.protocol !== "https:" || !(next.hostname === origin || /(^|\.)(github\.com|githubusercontent\.com)$/.test(next.hostname))) throw new Error("Download refused: redirect to a host that is not allowed");
+    current = next.href;
+  }
   if (!response.ok || !response.body) throw new Error(`Download failed: HTTP ${response.status}`);
   if (maxBytes && Number(response.headers.get("content-length") || 0) > maxBytes) throw new Error(`Download refused: larger than ${maxBytes} bytes`);
   let received = 0;
@@ -1071,6 +1080,14 @@ async function verifyArtifact(file, entry) {
 
 // Block 21: downloads and checks one artifact into a private directory; installArtifacts then writes
 // all of them into the target through a restore point (lib/archive-install.mjs).
+// Bot Warfare for CoD4 (official ineedbots/iw3_bot_warfare release, latest as of 2026-12-19). The SHA-256 is of the GitHub asset.
+// shortcut: pinned by hand, bump url and hash together when a newer release appears.
+// Official CoD4x 21.2 server packages (cod4x.ovh, linked from the project's start page); only the package files are used from them.
+const SUPPORT_PACKAGES = Object.freeze({
+  windows: { url: "https://cod4x.ovh/uploads/short-url/kDLPuAqzAQvrQHSbLtCnl9EE9Ec.zip", sha256: "c37fda821103adecfbe7ce4da4c0b702d27eb6fc0f9760ddcf04f0a6284fdff5", fileName: "cod4x_server-windows_21.2.zip" },
+  linux: { url: "https://cod4x.ovh/uploads/short-url/59kvOM9hBabZjPJRlLX029BcskI.zip", sha256: "feae346d6b4a2cc9e861e170e9072a2b72ae1afa9c3be6771515ad6a4d732451", fileName: "cod4x_server-linux_21.2.zip" }
+});
+const BOT_WARFARE_RELEASE = Object.freeze({ url: "https://github.com/ineedbots/iw3_bot_warfare/releases/download/v2.2.0/iw3bw220.zip", sha256: "7b4a65add11b63dd53cad57a51f32efeb48141e314506543909e813f290796ba", version: "v2.2.0" });
 async function downloadArtifact(entry, directory, index, log) {
   const format = String(entry.format || "zip").toLowerCase();
   const extension = format === "tar.gz" || format === "tgz" ? ".tar.gz" : format === "tar" ? ".tar" : format === "bin" ? ".bin" : ".zip";
@@ -2965,10 +2982,10 @@ function auditMasterToken(req, removed, credential) {
 }
 app.post("/api/instances/:id/credentials/:kind", requirePermission("config.manage"), credentialRoute(async req => ({ credential: auditMasterToken(req, false, await instanceManager.changeCredential(req.params.id, req.params.kind, req.body)) })));
 app.post("/api/instances/:id/credentials/:kind/remove", requirePermission("config.manage"), credentialRoute(async req => ({ credential: auditMasterToken(req, true, await instanceManager.changeCredential(req.params.id, req.params.kind, req.body, true)) })));
-app.get("/api/new-server/detect",requirePermission("server.code"),async(_req,res)=>{try{const instances=await instanceManager.list();res.json({ok:true,installations:await detectCod4Installations({platform:process.platform,inspect:inspectBaseGame,instanceBasePaths:instances.map(item=>item.basePath).filter(Boolean)})})}catch{res.status(500).json({ok:false,code:"NEWSERVER_DETECT_FAILED",error:"Detection failed"})}});
+app.get("/api/new-server/detect",requirePermission("server.code"),async(_req,res)=>{try{const instances=await instanceManager.list();res.json({ok:true,coreDownload:Object.fromEntries(Object.entries(DOWNLOADS.cod4x).map(([version,item])=>[version,Boolean(item.url&&item.sha256)])),installations:await detectCod4Installations({platform:process.platform,inspect:inspectBaseGame,instanceBasePaths:instances.map(item=>item.basePath).filter(Boolean)})})}catch{res.status(500).json({ok:false,code:"NEWSERVER_DETECT_FAILED",error:"Detection failed"})}});
 // "New server" wizard: the core is downloaded and verified like a normal install; the CoD4 game files are only copied from the user's own installation.
 app.post("/api/instances/new-from-scratch",requirePermission("server.code"),async(req,res)=>{const log=[];try{const body=req.body||{};const platform=normalizeServerPlatform(body.platform||(process.platform==="win32"?"windows":"linux")),cod4xVersion=normalizeCod4xVersion(body.cod4x||DEFAULT_COD4X_VERSION);const entry=DOWNLOADS.cod4x[cod4xVersion];if(!entry||!policyState.security.allowedCod4xVersions.includes(cod4xVersion))throw new NewServerError("NEWSERVER_VERSION","No allowlisted core for this version");
-const result=await createServerFromScratch({parentFolder:body.parentFolder,name:body.name,port:Number(body.port)||28960,platform,cod4xVersion,baseGameSource:body.baseGameSource,copyMods:body.copyMods!==false,copyUsermaps:body.copyUsermaps!==false},{log:line=>log.push(line),managedRoot:instanceRoot,instanceExists:async id=>(await instanceManager.list()).some(item=>item.id===id),inspect:inspectBaseGame,freeBytes:async dir=>{const s=await fs.statfs(dir);return Number(s.bavail)*Number(s.bsize)},
+const result=await createServerFromScratch({parentFolder:body.parentFolder,name:body.name,port:Number(body.port)||28960,platform,cod4xVersion,baseGameSource:body.baseGameSource,coreSource:body.coreSource?String(body.coreSource):"",packageSource:body.packageSource?String(body.packageSource):"",botWarfare:body.botWarfare===true,botPrefix:body.botPrefix!==false,modSources:Array.isArray(body.modSources)?body.modSources.map(String):[],copyMods:body.copyMods!==false,copyUsermaps:body.copyUsermaps!==false},{log:line=>log.push(line),managedRoot:instanceRoot,downloadSupportPackage:async({platform:target})=>{const entry=SUPPORT_PACKAGES[target];const dir=await fs.mkdtemp(path.join(os.tmpdir(),"cod4x-control-"));const file=await downloadArtifact(entry,dir,0,log);return{file,cleanup:()=>fs.rm(dir,{recursive:true,force:true})}},installBotWarfare:async({folder})=>{const downloads=await fs.mkdtemp(path.join(os.tmpdir(),"cod4x-control-"));try{const artifact=await downloadArtifact(BOT_WARFARE_RELEASE,downloads,0,log);const extracted=path.join(downloads,"bw");await extractArchive(artifact,extracted);const root=path.join(extracted,"Add to root of CoD4x server");await fs.cp(root,folder,{recursive:true,force:false,errorOnExist:false});log.push(`Bot Warfare ${BOT_WARFARE_RELEASE.version} installed`)}finally{await fs.rm(downloads,{recursive:true,force:true})}},checkCoreBuild:async({executablePath,cod4xVersion:wanted})=>{try{await assertCoreBuildMatches(executablePath,wanted)}catch(error){throw new NewServerError("NEWSERVER_CORE_VERSION",String(error?.message||"The core does not match the chosen version"),400)}},adoptCore:async({executablePath,cod4xVersion:wanted,platform:target})=>{await adoptExistingRuntimeExecutable({executablePath,cod4x:wanted,platform:target})},coreExecutable:SERVER_CORE_DEFINITIONS[platform].executable,preflightCore:async()=>{if(!entry.url||!entry.sha256)throw new NewServerError("NEWSERVER_CORE_UNAVAILABLE","No core download is configured on this server. Choose an existing core folder instead.")},instanceExists:async id=>(await instanceManager.list()).some(item=>item.id===id),inspect:inspectBaseGame,freeBytes:async dir=>{const s=await fs.statfs(dir);return Number(s.bavail)*Number(s.bsize)},
 installCore:async({folder})=>{const downloads=await fs.mkdtemp(path.join(os.tmpdir(),"cod4x-control-"));try{const artifact=await downloadArtifact(entry,downloads,0,log);await withRuntimeConfiguration(()=>installArtifacts({artifacts:[artifact],target:folder,store:restorePoints,actor:req.auth?.username||null,audit}))}finally{await fs.rm(downloads,{recursive:true,force:true})}return{executablePath:path.join(folder,SERVER_CORE_DEFINITIONS[platform].executable)}},
 createInstance:definition=>instanceManager.create(definition)});audit("info","instance.new-from-scratch",{instanceId:result.instanceId,cod4x:cod4xVersion});res.json({ok:true,...result,log})}catch(error){const known=error instanceof NewServerError;audit("error","instance.new-from-scratch.failed",{code:error.code||"NEWSERVER_FAILED"});res.status(known?error.status:500).json({ok:false,code:known?error.code:"NEWSERVER_FAILED",error:known?error.message:"The new server could not be created; nothing was left behind",log})}});
 app.get("/api/instances", requirePermission("diagnostics.read", { quietAllowed: true }), instanceRoute(async () => ({ instances: await instanceManager.list(), root: instanceRoot, hostPlatform: process.platform === "win32" ? "windows" : process.platform === "linux" ? "linux" : "unsupported" })));

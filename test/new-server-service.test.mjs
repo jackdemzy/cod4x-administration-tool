@@ -82,3 +82,113 @@ test('folders outside the allowed roots are refused', async () => {
   await assert.rejects(createServerFromScratch(input(fx), deps({ roots: [fx.parent] })), e => e.code === 'NEWSERVER_BASEGAME');
   assert.deepEqual(await fs.readdir(fx.parent), []);
 });
+
+test('an unavailable core download is refused before any game file is copied', async () => {
+  const fx = await fixture();
+  const preflightCore = async () => { throw new NewServerError('NEWSERVER_CORE_UNAVAILABLE', 'none', 400); };
+  await assert.rejects(createServerFromScratch(input(fx), deps({ preflightCore })), e => e.code === 'NEWSERVER_CORE_UNAVAILABLE');
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+});
+
+test('an existing core folder is copied instead of downloading, without touching game files', async () => {
+  const fx = await fixture();
+  const coreDir = path.join(fx.base, 'core');
+  await fs.mkdir(path.join(coreDir, 'main'), { recursive: true });
+  await fs.writeFile(path.join(coreDir, 'cod4x18_dedrun.exe'), 'exe');
+  await fs.writeFile(path.join(coreDir, 'main', 'xbase_00.iwd'), 'x');
+  let downloaded = false;
+  const result = await createServerFromScratch(input(fx, { coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe', installCore: async () => { downloaded = true; } }));
+  assert.equal(downloaded, false);
+  assert.equal(await fs.readFile(path.join(result.folder, 'cod4x18_dedrun.exe'), 'utf8'), 'exe');
+  assert.equal(await fs.readFile(path.join(result.folder, 'main', 'xbase_00.iwd'), 'utf8'), 'x');
+  assert.equal(await fs.readFile(path.join(result.folder, 'main', 'iw_00.iwd'), 'utf8'), 'aaaa');
+  await assert.rejects(createServerFromScratch(input(fx, { name: 'Other', coreSource: path.join(fx.base, 'nocore') }), deps()), e => e.code === 'NEWSERVER_CORE_SOURCE');
+});
+
+test('package files and mod folders are copied from chosen folders; missing support files are reported', async () => {
+  const fx = await fixture();
+  const coreDir = path.join(fx.base, 'core2');
+  await fs.mkdir(coreDir);
+  await fs.writeFile(path.join(coreDir, 'cod4x18_dedrun.exe'), 'exe');
+  const pkg = path.join(fx.base, 'pkg');
+  await fs.mkdir(path.join(pkg, 'main'), { recursive: true });
+  await fs.mkdir(path.join(pkg, 'zone'), { recursive: true });
+  await fs.writeFile(path.join(pkg, 'main', 'xbase_00.iwd'), 'x');
+  await fs.writeFile(path.join(pkg, 'main', 'jcod4x_00.iwd'), 'j');
+  await fs.writeFile(path.join(pkg, 'zone', 'cod4x_patchv2.ff'), 'p');
+  await fs.writeFile(path.join(pkg, 'steam_api.dll'), 's');
+  const bots = path.join(fx.base, 'mp_bots');
+  await fs.mkdir(bots);
+  await fs.writeFile(path.join(bots, 'mod.ff'), 'b');
+  const result = await createServerFromScratch(input(fx, { platform: 'windows', coreSource: coreDir, packageSource: pkg, modSources: [bots] }), deps({ coreExecutable: 'cod4x18_dedrun.exe' }));
+  assert.equal(await fs.readFile(path.join(result.folder, 'mods', 'mp_bots', 'mod.ff'), 'utf8'), 'b');
+  assert.equal(await fs.readFile(path.join(result.folder, 'main', 'xbase_00.iwd'), 'utf8'), 'x');
+  assert.ok(result.missingSupportFiles.every(item => !/xbase_00|jcod4x_00|patchv2/.test(item)));
+  const bare = await createServerFromScratch(input(fx, { name: 'Bare', platform: 'windows', coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe' }));
+  assert.ok(bare.missingSupportFiles.includes('main/xbase_00.iwd'));
+  await assert.rejects(createServerFromScratch(input(fx, { name: 'Bad', coreSource: coreDir, modSources: ['/etc'] }), deps({ coreExecutable: 'cod4x18_dedrun.exe' })), e => e.code === 'NEWSERVER_MOD_SOURCE');
+});
+
+test('Bot Warfare is installed through the injected downloader after the game files and before registration', async () => {
+  const fx = await fixture();
+  const order = [];
+  const result = await createServerFromScratch(input(fx, { botWarfare: true }), deps({ installBotWarfare: async ({ folder }) => { order.push('bw'); await fs.mkdir(path.join(folder, 'mods', 'mp_bots'), { recursive: true }); }, createInstance: async def => { order.push('create'); order.push(def.fsGame); return { id: def.id }; } }));
+  assert.deepEqual(order, ['bw', 'create', 'mods/mp_bots']);
+  assert.ok((await fs.stat(path.join(result.folder, 'mods', 'mp_bots'))).isDirectory());
+  await assert.rejects(createServerFromScratch(input(fx, { name: 'NoBw', botWarfare: true }), deps()), e => e.code === 'NEWSERVER_BOTWARFARE');
+  assert.deepEqual((await fs.readdir(fx.parent)).sort(), ['Public01']);
+});
+
+test('the core build is checked before copying and the core proof is written after it', async () => {
+  const fx = await fixture();
+  const coreDir = path.join(fx.base, 'core3');
+  await fs.mkdir(coreDir);
+  await fs.writeFile(path.join(coreDir, 'cod4x18_dedrun.exe'), 'exe');
+  const adopted = [];
+  const checkCoreBuild = async () => { throw new NewServerError('NEWSERVER_CORE_VERSION', 'is 21.2, not 21.3'); };
+  await assert.rejects(createServerFromScratch(input(fx, { coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe', checkCoreBuild })), e => e.code === 'NEWSERVER_CORE_VERSION');
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+  await createServerFromScratch(input(fx, { coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe', adoptCore: async args => adopted.push(args) }));
+  assert.equal(adopted.length, 1);
+  assert.match(adopted[0].executablePath, /cod4x18_dedrun\.exe$/);
+});
+
+test('missing package files are fetched through the injected official-package downloader', async () => {
+  const fx = await fixture();
+  const coreDir = path.join(fx.base, 'core3');
+  await fs.mkdir(coreDir);
+  await fs.writeFile(path.join(coreDir, 'cod4x18_dedrun.exe'), 'exe');
+  const pkg = path.join(fx.base, 'dl', 'pkg');
+  await fs.mkdir(path.join(pkg, 'main'), { recursive: true });
+  await fs.mkdir(path.join(pkg, 'zone'), { recursive: true });
+  await fs.writeFile(path.join(pkg, 'main', 'xbase_00.iwd'), 'x');
+  await fs.writeFile(path.join(pkg, 'main', 'jcod4x_00.iwd'), 'j');
+  await fs.writeFile(path.join(pkg, 'zone', 'cod4x_patchv2.ff'), 'p');
+  await fs.writeFile(path.join(pkg, 'steam_api.dll'), 's');
+  let cleaned = false;
+  const result = await createServerFromScratch(input(fx, { platform: 'windows', coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe', downloadSupportPackage: async () => ({ file: pkg, cleanup: async () => { cleaned = true; } }) }));
+  assert.equal(cleaned, true);
+  assert.equal(await fs.readFile(path.join(result.folder, 'zone', 'cod4x_patchv2.ff'), 'utf8').catch(() => 'none'), 'p');
+  assert.ok(result.missingSupportFiles.every(item => !/xbase_00|jcod4x_00|patchv2/.test(item)));
+});
+
+test('Bot Warfare is not downloaded when mods/mp_bots already exists; bot names get the [BOT] prefix', async () => {
+  const fx = await fixture();
+  const bots = path.join(fx.base, 'mp_bots');
+  await fs.mkdir(path.join(bots, 'scriptdata'), { recursive: true });
+  await fs.writeFile(path.join(bots, 'mod.ff'), 'b');
+  await fs.writeFile(path.join(bots, 'scriptdata', 'botnames.txt'), 'bota\r\n[BOT]botb\r\n');
+  let called = false;
+  const r = await createServerFromScratch(input(fx, { botWarfare: true, modSources: [bots] }), deps({ installBotWarfare: async () => { called = true; } }));
+  assert.equal(called, false);
+  assert.equal(await fs.readFile(path.join(r.folder, 'mods', 'mp_bots', 'scriptdata', 'botnames.txt'), 'utf8'), '[BOT]bota\r\n[BOT]botb\r\n');
+});
+
+test('the [BOT] prefix can be switched off', async () => {
+  const fx = await fixture();
+  const bots = path.join(fx.base, 'mp_bots2');
+  await fs.mkdir(path.join(bots, 'scriptdata'), { recursive: true });
+  await fs.writeFile(path.join(bots, 'scriptdata', 'botnames.txt'), 'bota\r\n');
+  const r = await createServerFromScratch(input(fx, { botPrefix: false, modSources: [bots] }), deps());
+  assert.equal(await fs.readFile(path.join(r.folder, 'mods', 'mp_bots2', 'scriptdata', 'botnames.txt'), 'utf8'), 'bota\r\n');
+});
