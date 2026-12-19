@@ -5,6 +5,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # All codeql-action steps must run the same version, so they are bumped together in one PR.
+    groups:
+      codeql-action:
+        patterns: ["github/codeql-action/*"]
   # npm: security updates are on in the repository settings; version updates come in one grouped
   # weekly PR so the lock file is reviewed and tested as a whole.
   - package-ecosystem: npm
