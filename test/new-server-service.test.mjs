@@ -138,3 +138,17 @@ test('Bot Warfare is installed through the injected downloader after the game fi
   await assert.rejects(createServerFromScratch(input(fx, { name: 'NoBw', botWarfare: true }), deps()), e => e.code === 'NEWSERVER_BOTWARFARE');
   assert.deepEqual((await fs.readdir(fx.parent)).sort(), ['Public01']);
 });
+
+test('the core build is checked before copying and the core proof is written after it', async () => {
+  const fx = await fixture();
+  const coreDir = path.join(fx.base, 'core3');
+  await fs.mkdir(coreDir);
+  await fs.writeFile(path.join(coreDir, 'cod4x18_dedrun.exe'), 'exe');
+  const adopted = [];
+  const checkCoreBuild = async () => { throw new NewServerError('NEWSERVER_CORE_VERSION', 'is 21.2, not 21.3'); };
+  await assert.rejects(createServerFromScratch(input(fx, { coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe', checkCoreBuild })), e => e.code === 'NEWSERVER_CORE_VERSION');
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+  await createServerFromScratch(input(fx, { coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe', adoptCore: async args => adopted.push(args) }));
+  assert.equal(adopted.length, 1);
+  assert.match(adopted[0].executablePath, /cod4x18_dedrun\.exe$/);
+});
