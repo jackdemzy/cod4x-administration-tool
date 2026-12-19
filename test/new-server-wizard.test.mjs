@@ -26,3 +26,9 @@ test('wizard step 2 offers the versions newest first and validates the name', ()
   const html = render({ ...props, de: false, initialStep: 2 });
   assert.ok(html.indexOf('21.4') < html.indexOf('21.3'));
 });
+
+test('wizard step 2 offers an existing core folder when no download is configured', () => {
+  const html = render({ ...props, de: false, initialStep: 2 });
+  assert.match(html, /Use an existing core folder/);
+  assert.match(html, /not configured on this server/);
+});

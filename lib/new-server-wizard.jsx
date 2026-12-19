@@ -11,22 +11,22 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
   const [step, setStep] = useState(initialStep);
   const [parentFolder, setParent] = useState(''), [name, setName] = useState('public-02'), [port, setPort] = useState(28960);
   const [version, setVersion] = useState(versions[versions.length - 1] || ''), [source, setSource] = useState('');
-  const [found, setFound] = useState([]), [mods, setMods] = useState(true), [maps, setMaps] = useState(true);
+  const [found, setFound] = useState([]), [coreDownload, setCoreDownload] = useState({}), [coreSource, setCoreSource] = useState(''), [coreMode, setCoreMode] = useState('folder'), [mods, setMods] = useState(true), [maps, setMaps] = useState(true);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [result, setResult] = useState(null), [log, setLog] = useState([]);
   useEffect(() => {
     let live = true;
     (async () => {
-      try { const r = await request('/api/new-server/detect'), d = await r.json(); if (live && r.ok) { setFound(d.installations || []); if (d.installations?.[0]) setSource(prev => prev || d.installations[0].path); } } catch { /* optional */ }
+      try { const r = await request('/api/new-server/detect'), d = await r.json(); if (live && r.ok) { setFound(d.installations || []); setCoreDownload(d.coreDownload || {}); if (Object.values(d.coreDownload || {}).some(Boolean)) setCoreMode('download'); if (d.installations?.[0]) setSource(prev => prev || d.installations[0].path); } } catch { /* optional */ }
     })();
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const L = (a, b) => (de ? a : b);
   const nameOk = NAME.test(name), portOk = Number.isInteger(Number(port)) && Number(port) >= 1024 && Number(port) <= 65535;
-  const canNext = step === 1 ? Boolean(parentFolder) : step === 2 ? nameOk && portOk && Boolean(version) : step === 3 ? Boolean(source) : false;
+  const canNext = step === 1 ? Boolean(parentFolder) : step === 2 ? nameOk && portOk && Boolean(version) && (coreMode === 'download' ? Boolean(coreDownload[version]) : Boolean(coreSource)) : step === 3 ? Boolean(source) : false;
   async function create() {
     setStep(4); setBusy(true); setError(''); setLog([]);
     try {
-      const r = await request('/api/instances/new-from-scratch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parentFolder, name, port: Number(port), cod4x: version, baseGameSource: source, copyMods: mods, copyUsermaps: maps }) });
+      const r = await request('/api/instances/new-from-scratch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parentFolder, name, port: Number(port), cod4x: version, coreSource: coreMode === 'folder' ? coreSource : '', baseGameSource: source, copyMods: mods, copyUsermaps: maps }) });
       const d = await r.json();
       setLog(d.log || []);
       if (!r.ok) throw new Error(d.error || d.code || `HTTP ${r.status}`);
@@ -41,6 +41,10 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
       <label>{L('Name (Ordner und Server-ID)', 'Name (folder and server ID)')} <input style={field} value={name} onChange={e => setName(e.target.value)} aria-invalid={!nameOk}/></label>
       {!nameOk && <div role="alert" style={{ color: '#e5484d', fontSize: 12 }}>{L('Mit Buchstabe beginnen, dann Buchstaben, Ziffern und - (max. 48 Zeichen).', 'Start with a letter, then letters, digits and - only (max 48 characters).')}</div>}
       <label>CoD4x <select style={field} value={version} onChange={e => setVersion(e.target.value)}>{[...versions].reverse().map(v => <option key={v}>{v}</option>)}</select></label>
+      <div role="group" aria-label={L('Core-Quelle', 'Core source')} style={{ display: 'grid', gap: 6 }}>
+        <label><input type="radio" name="core-source" disabled={!coreDownload[version]} checked={coreMode === 'download'} onChange={() => setCoreMode('download')}/> {L('Core herunterladen', 'Download the core')}{!coreDownload[version] && <small> ({L('auf diesem Server nicht eingerichtet', 'not configured on this server')})</small>}</label>
+        <label><input type="radio" name="core-source" checked={coreMode === 'folder'} onChange={() => setCoreMode('folder')}/> {L('Vorhandenen Core-Ordner verwenden (wird kopiert)', 'Use an existing core folder (copied)')}</label>
+        {coreMode === 'folder' && <PathPicker request={request} de={de} kind="dir" label={L('Core-Ordner', 'Core folder')} value={coreSource} onChange={setCoreSource}/>}</div>
       <label>{L('UDP-Port', 'UDP port')} <input style={field} type="number" min="1024" max="65535" value={port} onChange={e => setPort(e.target.value)}/></label></div>}
     {step === 3 && <div style={{ display: 'grid', gap: 10 }}>
       <p>{L('Die CoD4-Spieldateien werden aus deiner eigenen Installation kopiert (nie heruntergeladen, die Quelle bleibt unverändert).', 'The CoD4 game files are copied from your own installation (never downloaded; the source is left unchanged).')}</p>
@@ -50,7 +54,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
       <label><input type="checkbox" checked={mods} onChange={e => setMods(e.target.checked)}/> {L('Installierte Mods mitkopieren', 'Copy installed mods')}</label>
       <label><input type="checkbox" checked={maps} onChange={e => setMaps(e.target.checked)}/> {L('Eigene Karten (usermaps) mitkopieren', 'Copy custom maps (usermaps)')}</label></div>}
     {step === 4 && <div>
-      {busy && <div role="status">{L('Erstelle den Server: Ordner, Spieldateien kopieren, Core herunterladen … Das kann einige Minuten dauern.', 'Creating the server: folders, copying game files, downloading the core … this can take a few minutes.')}</div>}
+      {busy && <div role="status">{L('Erstelle den Server: Ordner, Spieldateien kopieren, Core bereitstellen … Das kann einige Minuten dauern.', 'Creating the server: folders, copying game files, setting up the core … this can take a few minutes.')}</div>}
       {error && <div role="alert" style={{ color: '#e5484d' }}>{error} {L('Es wurde nichts zurückgelassen.', 'Nothing was left behind.')}</div>}
       {result && <div role="status" style={{ color: '#3dd68c' }}>{L('Fertig', 'Done')}: {result.folder} · {result.copiedFiles} {L('Dateien kopiert', 'files copied')}</div>}
       {log.length > 0 && <pre style={{ maxHeight: 160, overflow: 'auto', fontSize: 11 }}>{log.join('\n')}</pre>}</div>}

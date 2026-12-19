@@ -82,3 +82,25 @@ test('folders outside the allowed roots are refused', async () => {
   await assert.rejects(createServerFromScratch(input(fx), deps({ roots: [fx.parent] })), e => e.code === 'NEWSERVER_BASEGAME');
   assert.deepEqual(await fs.readdir(fx.parent), []);
 });
+
+test('an unavailable core download is refused before any game file is copied', async () => {
+  const fx = await fixture();
+  const preflightCore = async () => { throw new NewServerError('NEWSERVER_CORE_UNAVAILABLE', 'none', 400); };
+  await assert.rejects(createServerFromScratch(input(fx), deps({ preflightCore })), e => e.code === 'NEWSERVER_CORE_UNAVAILABLE');
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+});
+
+test('an existing core folder is copied instead of downloading, without touching game files', async () => {
+  const fx = await fixture();
+  const coreDir = path.join(fx.base, 'core');
+  await fs.mkdir(path.join(coreDir, 'main'), { recursive: true });
+  await fs.writeFile(path.join(coreDir, 'cod4x18_dedrun.exe'), 'exe');
+  await fs.writeFile(path.join(coreDir, 'main', 'xbase_00.iwd'), 'x');
+  let downloaded = false;
+  const result = await createServerFromScratch(input(fx, { coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe', installCore: async () => { downloaded = true; } }));
+  assert.equal(downloaded, false);
+  assert.equal(await fs.readFile(path.join(result.folder, 'cod4x18_dedrun.exe'), 'utf8'), 'exe');
+  assert.equal(await fs.readFile(path.join(result.folder, 'main', 'xbase_00.iwd'), 'utf8'), 'x');
+  assert.equal(await fs.readFile(path.join(result.folder, 'main', 'iw_00.iwd'), 'utf8'), 'aaaa');
+  await assert.rejects(createServerFromScratch(input(fx, { name: 'Other', coreSource: path.join(fx.base, 'nocore') }), deps()), e => e.code === 'NEWSERVER_CORE_SOURCE');
+});

@@ -59,7 +59,7 @@ app.on('web-contents-created',(_event,contents)=>{
 });
 handle('select-runtime-folder', async () => {
   const result = await dialog.showOpenDialog({
-    title: 'Select the CoD4x runtime directory',
+    title: 'Select a folder',
     properties: ['openDirectory'],
     buttonLabel: 'Select',
   });
