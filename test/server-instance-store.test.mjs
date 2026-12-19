@@ -231,3 +231,10 @@ test('a busy UDP port names its holder and hints at the game client', async t =>
   assert.equal(describePortOwners([{ pid: 7, name: 'cod4x18_dedrun' }, { pid: 8, name: null }]), ' Held by cod4x18_dedrun.exe (PID 7), unknown process (PID 8).');
   assert.equal(describePortOwners(null), '');
 });
+test('fsGame is kept only for a plain mods/<name> folder', async t => {
+  const { store, input } = await fixture(t);
+  const a = await store.create({ ...input, fsGame: 'mods/mp_bots' });
+  const b = await store.create({ ...input, id: 'public-02', port: 28961, fsGame: '../evil+quit' });
+  assert.equal(a.fsGame, 'mods/mp_bots');
+  assert.equal(b.fsGame, '');
+});
