@@ -183,3 +183,12 @@ test('Bot Warfare is not downloaded when mods/mp_bots already exists; bot names 
   assert.equal(called, false);
   assert.equal(await fs.readFile(path.join(r.folder, 'mods', 'mp_bots', 'scriptdata', 'botnames.txt'), 'utf8'), '[BOT]bota\r\n[BOT]botb\r\n');
 });
+
+test('the [BOT] prefix can be switched off', async () => {
+  const fx = await fixture();
+  const bots = path.join(fx.base, 'mp_bots2');
+  await fs.mkdir(path.join(bots, 'scriptdata'), { recursive: true });
+  await fs.writeFile(path.join(bots, 'scriptdata', 'botnames.txt'), 'bota\r\n');
+  const r = await createServerFromScratch(input(fx, { botPrefix: false, modSources: [bots] }), deps());
+  assert.equal(await fs.readFile(path.join(r.folder, 'mods', 'mp_bots2', 'scriptdata', 'botnames.txt'), 'utf8'), 'bota\r\n');
+});

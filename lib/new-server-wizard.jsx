@@ -11,7 +11,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
   const [step, setStep] = useState(initialStep);
   const [parentFolder, setParent] = useState(''), [name, setName] = useState('public-02'), [port, setPort] = useState(28960);
   const [version, setVersion] = useState(versions[versions.length - 1] || ''), [source, setSource] = useState('');
-  const [found, setFound] = useState([]), [coreDownload, setCoreDownload] = useState({}), [coreSource, setCoreSource] = useState(''), [coreMode, setCoreMode] = useState('folder'), [packageSource, setPackageSource] = useState(''), [modSources, setModSources] = useState([]), [modPick, setModPick] = useState(''), [botWarfare, setBotWarfare] = useState(false), [mods, setMods] = useState(true), [maps, setMaps] = useState(true);
+  const [found, setFound] = useState([]), [coreDownload, setCoreDownload] = useState({}), [coreSource, setCoreSource] = useState(''), [coreMode, setCoreMode] = useState('folder'), [packageSource, setPackageSource] = useState(''), [modSources, setModSources] = useState([]), [modPick, setModPick] = useState(''), [botWarfare, setBotWarfare] = useState(false), [botPrefix, setBotPrefix] = useState(true), [mods, setMods] = useState(true), [maps, setMaps] = useState(true);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [result, setResult] = useState(null), [log, setLog] = useState([]);
   useEffect(() => {
     let live = true;
@@ -26,7 +26,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
   async function create() {
     setStep(4); setBusy(true); setError(''); setLog([]);
     try {
-      const r = await request('/api/instances/new-from-scratch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parentFolder, name, port: Number(port), cod4x: version, coreSource: coreMode === 'folder' ? coreSource : '', packageSource, modSources, botWarfare, baseGameSource: source, copyMods: mods, copyUsermaps: maps }) });
+      const r = await request('/api/instances/new-from-scratch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parentFolder, name, port: Number(port), cod4x: version, coreSource: coreMode === 'folder' ? coreSource : '', packageSource, modSources, botWarfare, botPrefix, baseGameSource: source, copyMods: mods, copyUsermaps: maps }) });
       const d = await r.json();
       setLog(d.log || []);
       if (!r.ok) throw new Error(d.error || d.code || `HTTP ${r.status}`);
@@ -47,6 +47,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
         {coreMode === 'folder' && <PathPicker request={request} de={de} kind="dir" label={L('Core-Ordner', 'Core folder')} value={coreSource} onChange={setCoreSource}/>}</div>
       <PathPicker request={request} de={de} kind="dir" label={L('Paketdateien (optional, Ordner mit main und zone des CoD4x-Serverpakets)', 'Package files (optional, folder with main and zone of the CoD4x server package)')} value={packageSource} onChange={setPackageSource}/>
       <label><input type="checkbox" checked={botWarfare} onChange={e => setBotWarfare(e.target.checked)}/> {L('Bot Warfare v2.2.0 herunterladen (offizielles Release, SHA-256 geprüft)', 'Download Bot Warfare v2.2.0 (official release, SHA-256 verified)')}</label>
+      {botWarfare || modSources.length ? <label><input type="checkbox" checked={botPrefix} onChange={e => setBotPrefix(e.target.checked)}/> {L('Bot-Namen mit [BOT] versehen (CoD4x-Regel für Master-Server)', 'Prefix bot names with [BOT] (CoD4x master-server rule)')}</label> : null}
       <div role="group" aria-label={L('Mods', 'Mods')} style={{ display: 'grid', gap: 6 }}>
         {modSources.map(item => <div key={item}>{item} <button type="button" style={btn} onClick={() => setModSources(modSources.filter(entry => entry !== item))}>{L('Entfernen', 'Remove')}</button></div>)}
         <div style={{ display: 'flex', gap: 6 }}><PathPicker request={request} de={de} kind="dir" label={L('Mod-Ordner hinzufügen (z. B. mp_bots für Bot Warfare)', 'Add a mod folder (e.g. mp_bots for Bot Warfare)')} value={modPick} onChange={setModPick}/>
