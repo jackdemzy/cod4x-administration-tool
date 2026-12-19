@@ -4,7 +4,7 @@ import { buildInfoPacket, buildRconPacket, classifyRconResponse, normalizeRconCo
 import { redactProcessInfo, redactRuntimeArguments, redactRuntimeOutput } from '../lib/runtime-secret-redaction.mjs';
 
 test('allowlist accepts only controlled admin commands in normalized form', () => {
-  assert.deepEqual(RCON_COMMANDS.map(entry => entry.name), ['status', 'serverinfo', 'systeminfo', 'map_rotate', 'map', 'plugins', 'plugininfo']);
+  assert.deepEqual(RCON_COMMANDS.map(entry => entry.name), ['status', 'serverinfo', 'systeminfo', 'map_rotate', 'map', 'set', 'plugins', 'plugininfo']);
   // Read-only plugin handler commands (4.18.8); loading/unloading stays blocked.
   assert.equal(normalizeRconCommand('PLUGINS'), 'plugins');
   assert.equal(normalizeRconCommand('pluginInfo b3hide'), 'pluginInfo b3hide');
@@ -77,4 +77,12 @@ test('Block 24: statusResponse parser skips garbage lines and strips colour code
   assert.deepEqual([parsed.hostname, parsed.mapname, parsed.maxClients], ['My Server', 'mp_crash', 24]);
   assert.deepEqual(parsed.players, [{ name: 'A', score: 5, ping: 30 }, { name: 'B c', score: -1, ping: 999 }]);
   assert.throws(() => buildStatusPacket('x y'), { code: 'RCON_CHALLENGE_INVALID' });
+});
+
+test('only Bot Warfare dvars can be set from the console', async () => {
+  const { normalizeRconCommand } = await import('../lib/rcon-protocol.mjs');
+  assert.equal(normalizeRconCommand('set bots_manage_add 3'), 'set bots_manage_add 3');
+  assert.equal(normalizeRconCommand('SET Bots_Skill 5'), 'set bots_skill 5');
+  for (const bad of ['set rcon_password x', 'set bots_manage_add x', 'set bots_manage_add 3;quit', 'set sv_hostname 1', 'set bots_main 1', 'set bots_manage_add 1 2'])
+    assert.throws(() => normalizeRconCommand(bad), e => e.code === 'RCON_COMMAND_BLOCKED');
 });
