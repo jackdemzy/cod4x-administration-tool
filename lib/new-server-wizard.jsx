@@ -11,7 +11,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
   const [step, setStep] = useState(initialStep);
   const [parentFolder, setParent] = useState(''), [name, setName] = useState('public-02'), [port, setPort] = useState(28960);
   const [version, setVersion] = useState(versions[versions.length - 1] || ''), [source, setSource] = useState('');
-  const [found, setFound] = useState([]), [coreDownload, setCoreDownload] = useState({}), [coreSource, setCoreSource] = useState(''), [coreMode, setCoreMode] = useState('folder'), [mods, setMods] = useState(true), [maps, setMaps] = useState(true);
+  const [found, setFound] = useState([]), [coreDownload, setCoreDownload] = useState({}), [coreSource, setCoreSource] = useState(''), [coreMode, setCoreMode] = useState('folder'), [packageSource, setPackageSource] = useState(''), [modSources, setModSources] = useState([]), [modPick, setModPick] = useState(''), [mods, setMods] = useState(true), [maps, setMaps] = useState(true);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [result, setResult] = useState(null), [log, setLog] = useState([]);
   useEffect(() => {
     let live = true;
@@ -26,7 +26,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
   async function create() {
     setStep(4); setBusy(true); setError(''); setLog([]);
     try {
-      const r = await request('/api/instances/new-from-scratch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parentFolder, name, port: Number(port), cod4x: version, coreSource: coreMode === 'folder' ? coreSource : '', baseGameSource: source, copyMods: mods, copyUsermaps: maps }) });
+      const r = await request('/api/instances/new-from-scratch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parentFolder, name, port: Number(port), cod4x: version, coreSource: coreMode === 'folder' ? coreSource : '', packageSource, modSources, baseGameSource: source, copyMods: mods, copyUsermaps: maps }) });
       const d = await r.json();
       setLog(d.log || []);
       if (!r.ok) throw new Error(d.error || d.code || `HTTP ${r.status}`);
@@ -45,6 +45,11 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
         <label><input type="radio" name="core-source" disabled={!coreDownload[version]} checked={coreMode === 'download'} onChange={() => setCoreMode('download')}/> {L('Core herunterladen', 'Download the core')}{!coreDownload[version] && <small> ({L('auf diesem Server nicht eingerichtet', 'not configured on this server')})</small>}</label>
         <label><input type="radio" name="core-source" checked={coreMode === 'folder'} onChange={() => setCoreMode('folder')}/> {L('Vorhandenen Core-Ordner verwenden (wird kopiert)', 'Use an existing core folder (copied)')}</label>
         {coreMode === 'folder' && <PathPicker request={request} de={de} kind="dir" label={L('Core-Ordner', 'Core folder')} value={coreSource} onChange={setCoreSource}/>}</div>
+      <PathPicker request={request} de={de} kind="dir" label={L('Paketdateien (optional, Ordner mit main und zone des CoD4x-Serverpakets)', 'Package files (optional, folder with main and zone of the CoD4x server package)')} value={packageSource} onChange={setPackageSource}/>
+      <div role="group" aria-label={L('Mods', 'Mods')} style={{ display: 'grid', gap: 6 }}>
+        {modSources.map(item => <div key={item}>{item} <button type="button" style={btn} onClick={() => setModSources(modSources.filter(entry => entry !== item))}>{L('Entfernen', 'Remove')}</button></div>)}
+        <div style={{ display: 'flex', gap: 6 }}><PathPicker request={request} de={de} kind="dir" label={L('Mod-Ordner hinzufügen (z. B. mp_bots für Bot Warfare)', 'Add a mod folder (e.g. mp_bots for Bot Warfare)')} value={modPick} onChange={setModPick}/>
+        <button type="button" style={btn} disabled={!modPick || modSources.includes(modPick)} onClick={() => { setModSources([...modSources, modPick]); setModPick(''); }}>{L('Hinzufügen', 'Add')}</button></div></div>
       <label>{L('UDP-Port', 'UDP port')} <input style={field} type="number" min="1024" max="65535" value={port} onChange={e => setPort(e.target.value)}/></label></div>}
     {step === 3 && <div style={{ display: 'grid', gap: 10 }}>
       <p>{L('Die CoD4-Spieldateien werden aus deiner eigenen Installation kopiert (nie heruntergeladen, die Quelle bleibt unverändert).', 'The CoD4 game files are copied from your own installation (never downloaded; the source is left unchanged).')}</p>
@@ -56,7 +61,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
     {step === 4 && <div>
       {busy && <div role="status">{L('Erstelle den Server: Ordner, Spieldateien kopieren, Core bereitstellen … Das kann einige Minuten dauern.', 'Creating the server: folders, copying game files, setting up the core … this can take a few minutes.')}</div>}
       {error && <div role="alert" style={{ color: '#e5484d' }}>{error} {L('Es wurde nichts zurückgelassen.', 'Nothing was left behind.')}</div>}
-      {result && <div role="status" style={{ color: '#3dd68c' }}>{L('Fertig', 'Done')}: {result.folder} · {result.copiedFiles} {L('Dateien kopiert', 'files copied')}</div>}
+      {result && <div role="status" style={{ color: '#3dd68c' }}>{L('Fertig', 'Done')}: {result.folder} · {result.copiedFiles} {L('Dateien kopiert', 'files copied')}{result.missingSupportFiles?.length > 0 && <div role="alert" style={{ color: '#e5a50a' }}>{L('Im Core-Ordner fehlen noch Paketdateien: ', 'Package files still missing: ')}{result.missingSupportFiles.join(', ')}</div>}</div>}
       {log.length > 0 && <pre style={{ maxHeight: 160, overflow: 'auto', fontSize: 11 }}>{log.join('\n')}</pre>}</div>}
     <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
       {step > 1 && step < 4 && <button type="button" style={btn} onClick={() => setStep(step - 1)}>{L('Zurück', 'Back')}</button>}

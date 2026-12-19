@@ -104,3 +104,27 @@ test('an existing core folder is copied instead of downloading, without touching
   assert.equal(await fs.readFile(path.join(result.folder, 'main', 'iw_00.iwd'), 'utf8'), 'aaaa');
   await assert.rejects(createServerFromScratch(input(fx, { name: 'Other', coreSource: path.join(fx.base, 'nocore') }), deps()), e => e.code === 'NEWSERVER_CORE_SOURCE');
 });
+
+test('package files and mod folders are copied from chosen folders; missing support files are reported', async () => {
+  const fx = await fixture();
+  const coreDir = path.join(fx.base, 'core2');
+  await fs.mkdir(coreDir);
+  await fs.writeFile(path.join(coreDir, 'cod4x18_dedrun.exe'), 'exe');
+  const pkg = path.join(fx.base, 'pkg');
+  await fs.mkdir(path.join(pkg, 'main'), { recursive: true });
+  await fs.mkdir(path.join(pkg, 'zone'), { recursive: true });
+  await fs.writeFile(path.join(pkg, 'main', 'xbase_00.iwd'), 'x');
+  await fs.writeFile(path.join(pkg, 'main', 'jcod4x_00.iwd'), 'j');
+  await fs.writeFile(path.join(pkg, 'zone', 'cod4x_patchv2.ff'), 'p');
+  await fs.writeFile(path.join(pkg, 'steam_api.dll'), 's');
+  const bots = path.join(fx.base, 'mp_bots');
+  await fs.mkdir(bots);
+  await fs.writeFile(path.join(bots, 'mod.ff'), 'b');
+  const result = await createServerFromScratch(input(fx, { platform: 'windows', coreSource: coreDir, packageSource: pkg, modSources: [bots] }), deps({ coreExecutable: 'cod4x18_dedrun.exe' }));
+  assert.equal(await fs.readFile(path.join(result.folder, 'mods', 'mp_bots', 'mod.ff'), 'utf8'), 'b');
+  assert.equal(await fs.readFile(path.join(result.folder, 'main', 'xbase_00.iwd'), 'utf8'), 'x');
+  assert.ok(result.missingSupportFiles.every(item => !/xbase_00|jcod4x_00|patchv2/.test(item)));
+  const bare = await createServerFromScratch(input(fx, { name: 'Bare', platform: 'windows', coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe' }));
+  assert.ok(bare.missingSupportFiles.includes('main/xbase_00.iwd'));
+  await assert.rejects(createServerFromScratch(input(fx, { name: 'Bad', coreSource: coreDir, modSources: ['/etc'] }), deps({ coreExecutable: 'cod4x18_dedrun.exe' })), e => e.code === 'NEWSERVER_MOD_SOURCE');
+});
