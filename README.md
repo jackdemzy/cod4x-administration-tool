@@ -6,9 +6,19 @@ Version 4.19.0 · release candidate (development source; releases are drafted by
 - Install, configure, run and monitor CoD4x dedicated servers
 - Backend local only (`127.0.0.1:8787`); optional remote gateway
 
+## Menu
+
+- **Set up**: Overview, Runtime, Server Config, Versions & Mods
+- **Operate**: Monitoring, Checks (tabs Diagnostics, Security)
+- **Players & admin**: B3, IW4MAdmin, RCON Reference
+- **System**: Remote Linux, Audit (tabs Log, Users & roles, Backup, Config policy), Tools (tabs DVARs, GSC assistant)
+
 ## Servers
 
-- **Version Manager**
+- **New server wizard** (Runtime): builds a complete server folder from your CoD4 installation,
+  optionally with Bot Warfare
+
+- **Versions & Mods**
   - CoD4x **server**: official releases 21.2 (May 2022) and 21.3 (November 2026)
   - CoD4x **client**: latest release 21.8 (players only, not needed for the server)
   - Only the official server releases are selectable
