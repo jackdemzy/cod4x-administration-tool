@@ -52,6 +52,7 @@ test('invalid base game, existing name and low disk space stop before anything i
   const fx = await fixture();
   await assert.rejects(createServerFromScratch(input(fx, { baseGameSource: path.join(fx.base, 'none') }), deps()), e => e.code === 'NEWSERVER_BASEGAME');
   await assert.rejects(createServerFromScratch(input(fx), deps({ freeBytes: async () => 1 })), e => e.code === 'NEWSERVER_DISK');
+  await assert.rejects(createServerFromScratch(input(fx), deps({ instanceExists: async id => id === 'public01' })), e => e.code === 'NEWSERVER_EXISTS' && e.status === 409);
   assert.deepEqual(await fs.readdir(fx.parent), []);
   await fs.mkdir(path.join(fx.parent, 'Public01'));
   await fs.writeFile(path.join(fx.parent, 'Public01', 'keep'), '1');
