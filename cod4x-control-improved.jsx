@@ -1,4 +1,5 @@
 import { Component, Fragment, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
+import { PageTabs } from "./lib/page-tabs.jsx";
 import { RuntimePersistenceWarning } from "./lib/runtime-persistence-warning.mjs";
 import { MENU_LABELS, MENU_GROUPS, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FPS_PROMOD_RELEASES, DEFAULT_FPS_PROMOD_VERSION, FPSAC_VERSION, normalizeCod4xVersion } from "./lib/component-versions.mjs";
@@ -2581,10 +2582,15 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="b3"&&<><Header title="B3" sub={de?"eBc-B3 pro Serverinstanz: Manager, Plugins, CoD4x-Verbindung, Datenbank und Administration":"eBc-B3 per server instance: manager, plugins, CoD4x connection, database and administration"}/><B3Workspace de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab} initialInstanceId={b3Instance}/></>}
         {tab==="iw4madmin"&&<><Header title="IW4MAdmin" sub={de?"IW4MAdmin pro Serverinstanz: Installation, Einstellungen, Spieler, Admins, Bans und Logs":"IW4MAdmin per server instance: installation, settings, players, admins, bans and logs"}/><Iw4mPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} initialInstanceId={iw4mInstance}/></>}
         {tab==="remote"&&<><Header title="Remote Linux" sub={de?"Linux-Server über SSH verwalten":"Manage Linux servers over SSH"}/><div className="remote-linux"><RemoteHostsPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></div></>}
-        {tab==="audit"&&<><RBACPanel lang={lang}/><UserAdministrationPanel lang={lang} user={user}/><SessionManagementPanel lang={lang} user={user}/><BackupRecoveryPanel lang={lang}/>{/* Debug pass 4.18.31 (B8): only roles with audit.read see the audit panels (operator got three 403 panels). */}{["admin","auditor","viewer"].includes(user?.role)&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>}<ConfigurationPolicyPanel lang={lang}/><ConfigurationProfilesPanel lang={lang}/></>}
+        {tab==="audit"&&<PageTabs de={de} tabs={[
+          {id:"log",label:["Protokoll","Log"],node:["admin","auditor","viewer"].includes(user?.role)&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>},
+          {id:"users",label:["Benutzer & Rollen","Users & roles"],node:<><RBACPanel lang={lang}/><UserAdministrationPanel lang={lang} user={user}/><SessionManagementPanel lang={lang} user={user}/></>},
+          {id:"backup",label:["Backup","Backup"],node:<BackupRecoveryPanel lang={lang}/>},
+          {id:"policy",label:["Config-Richtlinien","Config policy"],node:<><ConfigurationPolicyPanel lang={lang}/><ConfigurationProfilesPanel lang={lang}/></>}
+        ]}/>}
         {tab==="rcon"&&<RCONCommands t={t}/>}
         {tab==="versions"&&<VersionManager t={t} lang={lang}/>}
-        {tab==="tools"&&<><DvarBrowser t={t}/><GSCAssistant t={t} lang={lang}/></>}
+        {tab==="tools"&&<PageTabs de={de} tabs={[{id:"dvars",label:["DVARs","DVARs"],node:<DvarBrowser t={t}/>},{id:"gsc",label:["GSC-Assistent","GSC assistant"],node:<GSCAssistant t={t} lang={lang}/>}]}/>}
       </Suspense></TabErrorBoundary></div>
       <footer className="app-footer"><span>COD4X CONTROL 4.19.0</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
     </main>
