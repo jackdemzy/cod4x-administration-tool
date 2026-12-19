@@ -6,7 +6,7 @@ import { IW4M_MESSAGES } from "../lib/iw4m-messages.mjs";
 // Block 25 gate (4.19.0): the pinned downloads, the texts, the heartbeat promise and the test registration.
 const root = process.cwd();
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
-const preflight = read("scripts/preflight-4.19.0.mjs");
+const preflight = read("scripts/preflight-4.20.0.mjs");
 const tests = fs.readdirSync(path.join(root, "test")).filter(file => /^(iw4m-.*|instance-iw4m.*|process-identity|release-download|safe-file)\.test\.mjs$/.test(file));
 const hex = /^[0-9a-f]{64}$/;
 const checks = [
