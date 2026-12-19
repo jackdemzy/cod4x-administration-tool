@@ -9,6 +9,7 @@ import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FP
 // page (own chunks), so the overview opens without them. Suspense fallbacks have role="status".
 const pickerRequest=(route,options)=>apiFetch(apiUrl(route),options);
 const lazyPanel = (load, name) => lazy(() => load().then(module => ({ default: module[name] })));
+const NewServerWizard = lazyPanel(() => import("./lib/new-server-wizard.jsx"), "NewServerWizard");
 const InstanceConfigEditor = lazyPanel(() => import("./lib/instance-config-editor.jsx"), "InstanceConfigEditor");
 const InstanceCredentialEditor = lazyPanel(() => import("./lib/instance-credential-editor.jsx"), "InstanceCredentialEditor");
 const RemoteHostsPanel = lazyPanel(() => import("./lib/remote-hosts.jsx"), "RemoteHostsPanel");
@@ -1356,6 +1357,7 @@ function DiagnosticsPanel({t,lang}){
 function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x,onOpenTab=()=>{}}){
   const de=lang==="de";
   const [hostPlatform,setHostPlatform]=useState(null);
+  const [wizardOpen,setWizardOpen]=useState(false);
   const [instances,setInstances]=useState([]),[id,setId]=useState("public-01"),[name,setName]=useState("Public 01"),[port,setPort]=useState(28960),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
   const generation=useRef(0);
   async function load(){const request=++generation.current;try{const r=await apiFetch(apiUrl("/api/instances"));const data=await r.json();if(request!==generation.current)return;if(!r.ok)throw new Error(data.error||`HTTP ${r.status}`);setInstances(data.instances||[]);setHostPlatform(data.hostPlatform||null)}catch(e){if(request===generation.current)setError(e.message)}}
@@ -1372,6 +1374,10 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x,o
     <div style={{color:C.muted,fontSize:11,marginBottom:10}}>{de?"Neue Instanzen verwenden den unten ausgewählten Core und die BaseGame. Jede Instanz erhält eigene Konfiguration, Logs und einen eigenen UDP-Port. Lokale Starts binden an 127.0.0.1; bestandene isolierte Tests sind keine vollständige Releasefreigabe.":"New instances use the Core and BaseGame selected below. Each instance has separate configuration, logs and a UDP port. Local starts bind to 127.0.0.1; passing isolated tests does not constitute a full release approval."}</div>
     {error&&<div role="alert" style={{color:C.danger,marginBottom:8}}>{error}</div>}
     {message&&<div role="status" style={{color:C.success,marginBottom:8}}>{message}</div>}
+    <div style={{marginBottom:12}}>
+      <button style={buttonStyle} onClick={()=>setWizardOpen(x=>!x)} aria-expanded={wizardOpen}>{wizardOpen?(de?"Assistent schließen":"Close wizard"):(de?"Neuen Server erstellen (Assistent)":"Create new server (wizard)")}</button>
+      {wizardOpen&&<Suspense fallback={<div role="status" style={{color:C.muted,fontSize:11}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}><NewServerWizard request={pickerRequest} de={de} versions={COD4X_SERVER_VERSIONS} onDone={()=>load()} onClose={()=>setWizardOpen(false)}/></Suspense>}
+    </div>
     <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
       <label>{de?"Server-ID":"Server ID"}<input style={inputStyle} value={id} onChange={e=>setId(e.target.value)} disabled={busy}/></label>
       <label>{de?"Name":"Name"}<input style={inputStyle} value={name} onChange={e=>setName(e.target.value)} disabled={busy}/></label>

@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createServerFromScratch, detectCod4Installations, NewServerError } from '../lib/new-server-service.mjs';
+
+async function fixture({ withMods = true } = {}) {
+  const base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ns-')));
+  const cod = path.join(base, 'cod4'), parent = path.join(base, 'servers');
+  await fs.mkdir(path.join(cod, 'main'), { recursive: true });
+  await fs.mkdir(path.join(cod, 'zone', 'english'), { recursive: true });
+  await fs.mkdir(parent);
+  await fs.writeFile(path.join(cod, 'main', 'iw_00.iwd'), 'aaaa');
+  await fs.writeFile(path.join(cod, 'main', 'readme.txt'), 'skip me');
+  await fs.writeFile(path.join(cod, 'zone', 'english', 'common.ff'), 'bb');
+  if (withMods) { await fs.mkdir(path.join(cod, 'mods', 'promod'), { recursive: true }); await fs.writeFile(path.join(cod, 'mods', 'promod', 'x.iwd'), 'm'); }
+  return { base, cod, parent };
+}
+const inspect = async p => ({ valid: (await fs.stat(path.join(p, 'main')).catch(() => null)) !== null, baseGamePath: p, reasons: [{ message: 'no main' }] });
+const deps = (over = {}) => ({
+  inspect, freeBytes: async () => 1e9, log() {}, roots: [os.tmpdir(), '/tmp'],
+  installCore: async ({ folder }) => { await fs.writeFile(path.join(folder, 'core.bin'), 'core'); return { executablePath: path.join(folder, 'core.bin') }; },
+  createInstance: async def => ({ id: def.id }),
+  ...over,
+});
+const input = (fx, over = {}) => ({ parentFolder: fx.parent, name: 'Public01', port: 28960, platform: 'linux', cod4xVersion: '21.4', baseGameSource: fx.cod, ...over });
+
+test('detection keeps only valid candidates, defaults first, no duplicates', async () => {
+  const fx = await fixture();
+  const found = await detectCod4Installations({ platform: 'linux', inspect, candidates: [fx.cod, '/nope'], instanceBasePaths: [fx.cod, path.join(fx.base, 'servers')] });
+  assert.deepEqual(found.map(f => f.source), ['default']);
+});
+
+test('success: folders, game files (iwd only), mods copied, source untouched, instance registered', async () => {
+  const fx = await fixture();
+  const result = await createServerFromScratch(input(fx), deps());
+  const folder = path.join(fx.parent, 'Public01');
+  assert.equal(result.instanceId, 'public01');
+  for (const rel of ['main/iw_00.iwd', 'zone/english/common.ff', 'mods/promod/x.iwd', 'usermaps', 'logs', 'core.bin']) await fs.access(path.join(folder, rel));
+  await assert.rejects(fs.access(path.join(folder, 'main', 'readme.txt')));
+  assert.equal(await fs.readFile(path.join(fx.cod, 'main', 'iw_00.iwd'), 'utf8'), 'aaaa');
+});
+
+test('mods are copied only when selected', async () => {
+  const fx = await fixture();
+  await createServerFromScratch(input(fx, { copyMods: false }), deps());
+  assert.deepEqual(await fs.readdir(path.join(fx.parent, 'Public01', 'mods')), []);
+});
+
+test('invalid base game, existing name and low disk space stop before anything is written', async () => {
+  const fx = await fixture();
+  await assert.rejects(createServerFromScratch(input(fx, { baseGameSource: path.join(fx.base, 'none') }), deps()), e => e.code === 'NEWSERVER_BASEGAME');
+  await assert.rejects(createServerFromScratch(input(fx), deps({ freeBytes: async () => 1 })), e => e.code === 'NEWSERVER_DISK');
+  await assert.rejects(createServerFromScratch(input(fx), deps({ instanceExists: async id => id === 'public01' })), e => e.code === 'NEWSERVER_EXISTS' && e.status === 409);
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+  await fs.mkdir(path.join(fx.parent, 'Public01'));
+  await fs.writeFile(path.join(fx.parent, 'Public01', 'keep'), '1');
+  await assert.rejects(createServerFromScratch(input(fx), deps()), e => e.code === 'NEWSERVER_EXISTS');
+  assert.equal(await fs.readFile(path.join(fx.parent, 'Public01', 'keep'), 'utf8'), '1');
+});
+
+test('a failed download removes the new folder and nothing else', async () => {
+  const fx = await fixture();
+  await assert.rejects(createServerFromScratch(input(fx), deps({ installCore: async () => { throw new Error('download failed'); } })), /download failed/);
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+  await assert.rejects(createServerFromScratch(input(fx, { name: '../evil' }), deps()), e => e instanceof NewServerError && e.code === 'NEWSERVER_NAME');
+});
+
+test('names, ports, UNC paths and the managed folder are refused before anything is touched', async () => {
+  const fx = await fixture();
+  for (const [over, code] of [[{ name: '1abc' }, 'NEWSERVER_NAME'], [{ name: 'a_b' }, 'NEWSERVER_NAME'], [{ port: 28960.5 }, 'NEWSERVER_PORT'], [{ parentFolder: '\\\\host\\share' }, 'NEWSERVER_NETWORK_PATH']]) {
+    await assert.rejects(createServerFromScratch(input(fx, over), deps()), e => e.code === code, JSON.stringify(over));
+  }
+  await assert.rejects(createServerFromScratch(input(fx), deps({ managedRoot: fx.parent })), e => e.code === 'NEWSERVER_PARENT');
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+});
+
+test('folders outside the allowed roots are refused', async () => {
+  const fx = await fixture();
+  await assert.rejects(createServerFromScratch(input(fx), deps({ roots: ['/nonexistent-root'] })), e => e.code === 'NEWSERVER_PARENT');
+  await assert.rejects(createServerFromScratch(input(fx), deps({ roots: [fx.parent] })), e => e.code === 'NEWSERVER_BASEGAME');
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+});
