@@ -471,7 +471,7 @@ const QUICK_PROMPTS = [
 const I18N = {
   de: {
     code:"de", all:"Alle", dvarCatalogNote:"COD4 Stock-DVAR-Katalog: dokumentierte Legacy-CoD4-DVARs sind enthalten. Client-, Developer- und Server-DVARs werden getrennt gekennzeichnet; nicht jede Legacy-DVAR ist in CoD4x serverseitig verfügbar.",
-    config:"Server Config", rotation:"Map Rotation", rcon:"RCON Referenz", dvars:"Dvar Browser", gsc:"GSC Assistent", versionManager:"Version Manager", antiCheat:"Anti-Cheat",
+    config:"Server Config", rotation:"Map Rotation", rcon:"RCON Referenz", dvars:"Dvar Browser", gsc:"GSC Assistent", versionManager:"Versionen & Mods", antiCheat:"Anti-Cheat",
     subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Erzeugt eine server.cfg aus validierten Eingaben",
     identity:"Server Identity", network:"Netzwerk", gameplay:"Gameplay", security:"Sicherheit", logging:"Logging",
     hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"sv_password", rconPassword:"RCON-Passwort",
@@ -510,7 +510,7 @@ const I18N = {
   },
   en: {
     code:"en", all:"All", dvarCatalogNote:"COD4 stock dvar catalog: documented legacy CoD4 dvars are included. Client, developer and server dvars are marked separately; not every legacy dvar is available server-side in CoD4x.",
-    config:"Server Config", rotation:"Map Rotation", rcon:"RCON Reference", dvars:"Dvar Browser", gsc:"GSC Assistant", versionManager:"Version Manager", antiCheat:"Anti-Cheat",
+    config:"Server Config", rotation:"Map Rotation", rcon:"RCON Reference", dvars:"Dvar Browser", gsc:"GSC Assistant", versionManager:"Versions & Mods", antiCheat:"Anti-Cheat",
     subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Generate a server.cfg from validated inputs",
     identity:"Server Identity", network:"Network", gameplay:"Gameplay", security:"Security", logging:"Logging",
     hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"sv_password", rconPassword:"RCON password",
