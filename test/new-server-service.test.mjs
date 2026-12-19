@@ -128,3 +128,13 @@ test('package files and mod folders are copied from chosen folders; missing supp
   assert.ok(bare.missingSupportFiles.includes('main/xbase_00.iwd'));
   await assert.rejects(createServerFromScratch(input(fx, { name: 'Bad', coreSource: coreDir, modSources: ['/etc'] }), deps({ coreExecutable: 'cod4x18_dedrun.exe' })), e => e.code === 'NEWSERVER_MOD_SOURCE');
 });
+
+test('Bot Warfare is installed through the injected downloader after the game files and before registration', async () => {
+  const fx = await fixture();
+  const order = [];
+  const result = await createServerFromScratch(input(fx, { botWarfare: true }), deps({ installBotWarfare: async ({ folder }) => { order.push('bw'); await fs.mkdir(path.join(folder, 'mods', 'mp_bots'), { recursive: true }); }, createInstance: async def => { order.push('create'); return { id: def.id }; } }));
+  assert.deepEqual(order, ['bw', 'create']);
+  assert.ok((await fs.stat(path.join(result.folder, 'mods', 'mp_bots'))).isDirectory());
+  await assert.rejects(createServerFromScratch(input(fx, { name: 'NoBw', botWarfare: true }), deps()), e => e.code === 'NEWSERVER_BOTWARFARE');
+  assert.deepEqual((await fs.readdir(fx.parent)).sort(), ['Public01']);
+});
