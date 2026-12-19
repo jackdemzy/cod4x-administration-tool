@@ -17,6 +17,9 @@ Version 4.19.0 · release candidate (development source; releases are drafted by
 
 - **New server wizard** (Runtime): builds a complete server folder from your CoD4 installation,
   optionally with Bot Warfare
+  - missing CoD4x package files (`xbase_00.iwd`, `jcod4x_00.iwd`, `cod4x_patchv2.ff`) are downloaded from the official 21.2 server package, SHA-256 verified
+  - Bot Warfare v2.2.0 comes from its official release (SHA-256 verified); bot names get the `[BOT]` prefix the CoD4x master server requires (switchable)
+  - CoD4 game files themselves are never downloaded
 
 - **Versions & Mods**
   - CoD4x **server**: official releases 21.2 (May 2022) and 21.3 (November 2026)
