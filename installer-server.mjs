@@ -1053,7 +1053,16 @@ const allowedArtifact = artifactUrl; // https only (security audit 4.18.26, A1-7
 
 // maxBytes/timeoutMs (Codex review of audit 4.18.31): a download handed out through the API is bounded.
 async function downloadTo(url, target, { maxBytes = 0, timeoutMs = 0 } = {}) {
-  const response = await fetch(url, { redirect: "error", ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
+  // Redirects by hand (GitHub release assets always redirect): https only, max 5 hops, same host or GitHub's asset hosts.
+  const origin = new URL(url).hostname;
+  let current = String(url), response;
+  for (let hop = 0; ; hop++) {
+    response = await fetch(current, { redirect: "manual", ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const next = new URL(response.headers.get("location") || "", current);
+    if (hop >= 5 || next.protocol !== "https:" || !(next.hostname === origin || /(^|\.)(github\.com|githubusercontent\.com)$/.test(next.hostname))) throw new Error("Download refused: redirect to a host that is not allowed");
+    current = next.href;
+  }
   if (!response.ok || !response.body) throw new Error(`Download failed: HTTP ${response.status}`);
   if (maxBytes && Number(response.headers.get("content-length") || 0) > maxBytes) throw new Error(`Download refused: larger than ${maxBytes} bytes`);
   let received = 0;
