@@ -19,7 +19,7 @@ async function fixture({ withMods = true } = {}) {
 }
 const inspect = async p => ({ valid: (await fs.stat(path.join(p, 'main')).catch(() => null)) !== null, baseGamePath: p, reasons: [{ message: 'no main' }] });
 const deps = (over = {}) => ({
-  inspect, freeBytes: async () => 1e9, log() {},
+  inspect, freeBytes: async () => 1e9, log() {}, roots: [os.tmpdir(), '/tmp'],
   installCore: async ({ folder }) => { await fs.writeFile(path.join(folder, 'core.bin'), 'core'); return { executablePath: path.join(folder, 'core.bin') }; },
   createInstance: async def => ({ id: def.id }),
   ...over,
@@ -72,5 +72,12 @@ test('names, ports, UNC paths and the managed folder are refused before anything
     await assert.rejects(createServerFromScratch(input(fx, over), deps()), e => e.code === code, JSON.stringify(over));
   }
   await assert.rejects(createServerFromScratch(input(fx), deps({ managedRoot: fx.parent })), e => e.code === 'NEWSERVER_PARENT');
+  assert.deepEqual(await fs.readdir(fx.parent), []);
+});
+
+test('folders outside the allowed roots are refused', async () => {
+  const fx = await fixture();
+  await assert.rejects(createServerFromScratch(input(fx), deps({ roots: ['/nonexistent-root'] })), e => e.code === 'NEWSERVER_PARENT');
+  await assert.rejects(createServerFromScratch(input(fx), deps({ roots: [fx.parent] })), e => e.code === 'NEWSERVER_BASEGAME');
   assert.deepEqual(await fs.readdir(fx.parent), []);
 });
