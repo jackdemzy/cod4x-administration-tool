@@ -41,3 +41,10 @@ test('config sections cover every roadmap Block 6 area and every schema setting 
   // Credentials stay delegated to the vault, never plain configuration fields.
   for (const id of ['rcon', 'master']) assert.equal(CONFIG_SECTIONS.find(section => section.id === id).managedBy, 'credential-vault');
 });
+
+test('Bot Warfare settings are accepted as plain integers only', () => {
+  const instance = { port: 28960 };
+  validateConfigModel(parseConfigAssignments('set bots_manage_add "3"\nset bots_skill "5"\n'), instance);
+  for (const bad of ['set bots_manage_add "x"\n', 'set bots_manage_add "99"\n', 'set bots_main "1"\n'])
+    assert.throws(() => validateConfigModel(parseConfigAssignments(bad), instance), { code: 'CONFIG_SCHEMA_INVALID' });
+});
