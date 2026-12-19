@@ -1,5 +1,6 @@
 import { Component, Fragment, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
 import { PageTabs } from "./lib/page-tabs.jsx";
+import { setSelectedInstance } from "./lib/instance-context.mjs";
 import { RuntimePersistenceWarning } from "./lib/runtime-persistence-warning.mjs";
 import { MENU_LABELS, MENU_GROUPS, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FPS_PROMOD_RELEASES, DEFAULT_FPS_PROMOD_VERSION, FPSAC_VERSION, normalizeCod4xVersion } from "./lib/component-versions.mjs";
@@ -2551,9 +2552,7 @@ function App(){ return <AuthGate/>; }
 export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
   const [tab,setTab]=useState("overview");
   // "Open B3" on an instance card opens the B3 page with that instance selected (Codex review of #125).
-  const [b3Instance,setB3Instance]=useState("");
-  const [iw4mInstance,setIw4mInstance]=useState("");
-  const openTab=(id,instanceId)=>{if(id==="b3")setB3Instance(instanceId||"");if(id==="iw4madmin")setIw4mInstance(instanceId||"");setTab(id)};
+  const openTab=(id,instanceId)=>{if(instanceId)setSelectedInstance(instanceId);setTab(id)};
   const t=I18N[lang];
   const de=lang==="de";
   const labels={...Object.fromEntries(Object.entries(MENU_LABELS).map(([id,pair])=>[id,pick(de,pair)]))};
@@ -2583,8 +2582,8 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="config"&&<><ConfigBuilder t={t} lang={lang}/><MapRotationBuilder t={t}/></>}
         {tab==="diagnostics"&&<PageTabs de={de} tabs={[{id:"diagnostics",label:["Diagnose","Diagnostics"],node:<DiagnosticsPanel t={t} lang={lang}/>},{id:"security",label:["Sicherheit","Security"],node:<SecurityPanel t={t} lang={lang}/>}]}/>}
         {tab==="runtime"&&<ProductionRuntimePanel lang={lang} onOpenTab={openTab}/>}
-        {tab==="b3"&&<><Header title="B3" sub={de?"eBc-B3 pro Serverinstanz: Manager, Plugins, CoD4x-Verbindung, Datenbank und Administration":"eBc-B3 per server instance: manager, plugins, CoD4x connection, database and administration"}/><B3Workspace de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab} initialInstanceId={b3Instance}/></>}
-        {tab==="iw4madmin"&&<><Header title="IW4MAdmin" sub={de?"IW4MAdmin pro Serverinstanz: Installation, Einstellungen, Spieler, Admins, Bans und Logs":"IW4MAdmin per server instance: installation, settings, players, admins, bans and logs"}/><Iw4mPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} initialInstanceId={iw4mInstance}/></>}
+        {tab==="b3"&&<><Header title="B3" sub={de?"eBc-B3 pro Serverinstanz: Manager, Plugins, CoD4x-Verbindung, Datenbank und Administration":"eBc-B3 per server instance: manager, plugins, CoD4x connection, database and administration"}/><B3Workspace de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab}/></>}
+        {tab==="iw4madmin"&&<><Header title="IW4MAdmin" sub={de?"IW4MAdmin pro Serverinstanz: Installation, Einstellungen, Spieler, Admins, Bans und Logs":"IW4MAdmin per server instance: installation, settings, players, admins, bans and logs"}/><Iw4mPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></>}
         {tab==="remote"&&<><Header title="Remote Linux" sub={de?"Linux-Server über SSH verwalten":"Manage Linux servers over SSH"}/><div className="remote-linux"><RemoteHostsPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></div></>}
         {tab==="audit"&&<PageTabs de={de} tabs={[
           {id:"log",label:["Protokoll","Log"],node:["admin","auditor","viewer"].includes(user?.role)&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>},

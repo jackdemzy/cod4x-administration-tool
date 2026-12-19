@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { useSelectedInstance } from './instance-context.mjs';
 
 // B3 main menu item (2026-12-09): one page for everything B3, with an instance selector and
 // sub-items, instead of collapsed blocks in every instance card on the Runtime page.
@@ -76,7 +77,8 @@ export function B3Overview({ instance, request, de, onSection }) {
 }
 
 export function B3Workspace({ request, de, onOpenTab = () => {}, initialInstances = null, initialSection = 'overview', initialInstanceId = '' }) {
-  const [instances, setInstances] = useState(initialInstances), [selected, setSelected] = useState(initialInstanceId || initialInstances?.[0]?.id || '');
+  const [instances, setInstances] = useState(initialInstances), [stored, setStored] = useSelectedInstance(), [preset, setPreset] = useState(initialInstanceId);
+  const selected = preset || stored, setSelected = id => { setPreset(''); setStored(id); };
   const [section, setSection] = useState(initialSection), [error, setError] = useState('');
   const generation = useRef(0);
   async function load() {
