@@ -24,7 +24,8 @@ async function load(entry, exportsLine) {
 test('every menu item has a label and a description in German and English, and the quick start has both languages', () => {
   const tabLine = ui.match(/const TABS=\[(.*)\];/)[1];
   const ids = [...tabLine.matchAll(/\["([a-z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(ids.length, 13);
+  assert.equal(ids.length, 12);
+  assert.ok(!ids.includes('security'), 'Security is a tab of the Checks page');
   assert.ok(!ids.includes('mods'), 'Mods and Version Manager were the same page');
   assert.deepEqual(MENU_GUIDE.map(([id]) => id), ids, 'one description per menu item, in menu order');
   for (const id of ids) assert.ok(MENU_LABELS[id]?.[0] && MENU_LABELS[id]?.[1], `label ${id}`);
