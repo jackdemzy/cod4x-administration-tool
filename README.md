@@ -8,17 +8,20 @@ Version 4.19.0 · release candidate (development source; releases are drafted by
 
 ## Menu
 
-The sidebar has four groups: **Set up** (Overview, Server Config, Versions & Mods), **Operate** (Monitoring, Runtime), **Players & admin** (B3, IW4MAdmin, RCON reference) and **System** (Checks, Remote Linux, Audit, Tools). Checks holds the Diagnostics and Security tabs, Audit holds users, backups and the log. Server Config has a Basic and an Advanced view. One instance selection applies across the pages, and folder fields use a Browse button instead of typed paths.
+- **Set up**: Overview, Runtime, Server Config, Versions & Mods
+- **Operate**: Monitoring, Checks (tabs Diagnostics, Security)
+- **Players & admin**: B3, IW4MAdmin, RCON Reference
+- **System**: Remote Linux, Audit (tabs Log, Users & roles, Backup, Config policy), Tools (tabs DVARs, GSC assistant)
 
 ## Servers
 
-- **New server wizard** (Runtime)
-  - creates a server folder with the CoD4 game files, a core and optional mods copied from folders you choose
+- **New server wizard** (Runtime): builds a complete server folder from your CoD4 installation,
+  optionally with Bot Warfare
   - missing CoD4x package files (`xbase_00.iwd`, `jcod4x_00.iwd`, `cod4x_patchv2.ff`) are downloaded from the official 21.2 server package, SHA-256 verified
-  - optional Bot Warfare v2.2.0 (official release, SHA-256 verified), bot names prefixed `[BOT]` as the CoD4x master server requires
-  - game files themselves are never downloaded
+  - Bot Warfare v2.2.0 comes from its official release (SHA-256 verified); bot names get the `[BOT]` prefix the CoD4x master server requires (switchable)
+  - CoD4 game files themselves are never downloaded
 
-- **Version Manager**
+- **Versions & Mods**
   - CoD4x **server**: official releases 21.2 (May 2022) and 21.3 (November 2026)
   - CoD4x **client**: latest release 21.8 (players only, not needed for the server)
   - Only the official server releases are selectable
