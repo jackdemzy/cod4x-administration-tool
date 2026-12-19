@@ -1,6 +1,6 @@
 # COD4X CONTROL – Features
 
-Version 4.19.0 · release candidate (development source; releases are drafted by the Release workflow)
+Version 4.20.0 · release candidate (development source; releases are drafted by the Release workflow)
 
 - Desktop app for Windows and Linux
 - Install, configure, run and monitor CoD4x dedicated servers
@@ -125,7 +125,7 @@ Version 4.19.0 · release candidate (development source; releases are drafted by
 
 - About 1,200 tests plus one gate per roadmap block (`npm run preflight`)
 - CI on Windows and Linux
-- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.19.0.md`)
+- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.20.0.md`)
 - License: AGPL-3.0-or-later
 
 <img width="2800" height="1800" alt="admin-start" src="https://github.com/user-attachments/assets/6e96a099-ad43-4db0-8950-f600e1f0a4cf" />
@@ -447,6 +447,10 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 ## 4.18.25 Docker deployment note
 
 4.18.25 implements roadmap Block 19. A server on an SSH host (Block 18) can run as a Docker container instead of a process: the instance gets the field `deployment` (`native` or `docker`). CONTROL builds one small runtime image on the host from a fixed Dockerfile (32-bit Debian, base pinned by digest, sent over stdin without a build context) and starts one container per instance. Nothing of the game is in the image: the base game and the uploaded, hash-checked core are mounted read-only, and the instance directory is the only writable mount, so `main`, `zone`, `mods`, `plugins` and `usermaps` stay ordinary directories on the host (bind mounts, no named volumes). The container has a read-only root file system, no capabilities, no new privileges, a process and memory limit, and Docker never restarts it. A restart, a stop followed by a start, and a switch between `native` and `docker` (only while the instance is stopped) keep every file. Reaching Docker through the `docker` group is equivalent to root on that host; CONTROL asks for a typed confirmation per host and prefers rootless Docker, where the server may not see the real source address of players. Ports published by Docker bypass `ufw`. Docker instances listen on IPv4 only. RCON, monitoring and phone actions work as for native remote servers. Since this release the core for a remote server is read only from the import folder `<data root>/remote-core-import` (shown in the panel); put `cod4x18_dedrun` there and name it relative to that folder. Not included: Docker on this PC, Docker Desktop, Compose. Checked in the cloud container with a scripted docker, a real Docker daemon and a real sshd, always with a stand-in core; the run with a real CoD4x core and base game (`scripts/verify-4.18.25-docker-native.mjs`) is still open. Details: `CHANGELOG-4.18.25.md`.
+
+## 4.20.0 release note
+
+4.20.0 is the UI release. The sidebar is grouped into four sections (Set up, Operate, Players & admin, System); the duplicate Mods page is gone, Audit and Tools are tabs, Diagnostics and Security are one Checks page, Server Config has a Basic and an Advanced view and shows the map rotation, and one server choice at the top applies to every page. Fields that took a typed path now have Browse buttons and a folder browser. The new-server wizard creates a complete server folder: it takes the core from a folder or the official CoD4x 21.2 package files from cod4x.ovh (pinned by SHA-256), can add Bot Warfare 2.2.0 with a bot switch and `fs_game`, and copies the CoD4 game files from an installation it finds (game files are never downloaded). B3 and IW4MAdmin read the game log from the `fs_game` folder. The Bot Warfare dvars are accepted in the server config and the RCON console. Dependabot updates (npm, CodeQL action) are included. Not tested natively yet: the wizard with a real core download and CoD4 copy, the folder browser in the packaged app, starting a server with `fs_game` from the app. See `CHANGELOG-4.20.0.md`.
 
 ## 4.19.0 release note
 
