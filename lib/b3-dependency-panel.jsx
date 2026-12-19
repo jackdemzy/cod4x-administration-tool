@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { B3Section } from './b3-section.jsx';
+import { PathPicker } from './path-picker.jsx';
 
 const STATUS_TEXT = {
   OK: ['erfüllt', 'satisfied'], MISSING: ['fehlt', 'missing'], INCOMPATIBLE: ['inkompatibel', 'incompatible'],
@@ -90,8 +91,8 @@ export function B3DependencyPanel({ request, de, embedded = false }) {
     {readOnly && <p role="note">{de ? 'Die B3-Abhängigkeiten kann nur eine Rolle mit Konfigurationsrecht (config.manage) ansehen und ändern.' : 'Only a role with the configuration permission (config.manage) can view and change the B3 dependencies.'}</p>}
     {!readOnly && <button disabled={busy} onClick={load}>{de ? 'Einstellungen laden' : 'Load settings'}</button>}
     {environment && <>
-      <label>{de ? 'Python-2.7-Interpreter (absoluter Pfad, z. B. C:\\Python27\\python.exe)' : 'Python 2.7 interpreter (absolute path, e.g. /usr/bin/python2.7)'} <input type="text" value={pythonPath} disabled={busy} onChange={event => setPythonPath(event.target.value)}/></label>
-      <label>{de ? 'eBc-B3-Verzeichnis (enthält b3_run.py)' : 'eBc-B3 directory (contains b3_run.py)'} <input type="text" value={b3Path} disabled={busy} onChange={event => setB3Path(event.target.value)}/></label>
+      <div><div>{de ? 'Python-2.7-Interpreter' : 'Python 2.7 interpreter'}</div><PathPicker request={request} de={de} kind="file" label={de ? 'Python-2.7-Interpreter' : 'Python 2.7 interpreter'} value={pythonPath} onChange={setPythonPath} disabled={busy}/></div>
+      <div><div>{de ? 'eBc-B3-Verzeichnis (enthält b3_run.py)' : 'eBc-B3 directory (contains b3_run.py)'}</div><PathPicker request={request} de={de} kind="dir" label={de ? 'eBc-B3-Verzeichnis' : 'eBc-B3 directory'} value={b3Path} onChange={setB3Path} disabled={busy}/></div>
       <button disabled={busy} onClick={save}>{de ? 'Speichern' : 'Save'}</button>
       <button disabled={busy} onClick={check}>{de ? 'Abhängigkeiten prüfen' : 'Check dependencies'}</button>
     </>}
