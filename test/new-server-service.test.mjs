@@ -152,3 +152,22 @@ test('the core build is checked before copying and the core proof is written aft
   assert.equal(adopted.length, 1);
   assert.match(adopted[0].executablePath, /cod4x18_dedrun\.exe$/);
 });
+
+test('missing package files are fetched through the injected official-package downloader', async () => {
+  const fx = await fixture();
+  const coreDir = path.join(fx.base, 'core3');
+  await fs.mkdir(coreDir);
+  await fs.writeFile(path.join(coreDir, 'cod4x18_dedrun.exe'), 'exe');
+  const pkg = path.join(fx.base, 'dl', 'pkg');
+  await fs.mkdir(path.join(pkg, 'main'), { recursive: true });
+  await fs.mkdir(path.join(pkg, 'zone'), { recursive: true });
+  await fs.writeFile(path.join(pkg, 'main', 'xbase_00.iwd'), 'x');
+  await fs.writeFile(path.join(pkg, 'main', 'jcod4x_00.iwd'), 'j');
+  await fs.writeFile(path.join(pkg, 'zone', 'cod4x_patchv2.ff'), 'p');
+  await fs.writeFile(path.join(pkg, 'steam_api.dll'), 's');
+  let cleaned = false;
+  const result = await createServerFromScratch(input(fx, { platform: 'windows', coreSource: coreDir }), deps({ coreExecutable: 'cod4x18_dedrun.exe', downloadSupportPackage: async () => ({ file: pkg, cleanup: async () => { cleaned = true; } }) }));
+  assert.equal(cleaned, true);
+  assert.equal(await fs.readFile(path.join(result.folder, 'zone', 'cod4x_patchv2.ff'), 'utf8').catch(() => 'none'), 'p');
+  assert.ok(result.missingSupportFiles.every(item => !/xbase_00|jcod4x_00|patchv2/.test(item)));
+});
