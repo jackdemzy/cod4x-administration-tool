@@ -171,3 +171,13 @@ test('missing package files are fetched through the injected official-package do
   assert.equal(await fs.readFile(path.join(result.folder, 'zone', 'cod4x_patchv2.ff'), 'utf8').catch(() => 'none'), 'p');
   assert.ok(result.missingSupportFiles.every(item => !/xbase_00|jcod4x_00|patchv2/.test(item)));
 });
+
+test('Bot Warfare is not downloaded when mods/mp_bots already exists', async () => {
+  const fx = await fixture();
+  const bots = path.join(fx.base, 'mp_bots');
+  await fs.mkdir(bots);
+  await fs.writeFile(path.join(bots, 'mod.ff'), 'b');
+  let called = false;
+  await createServerFromScratch(input(fx, { botWarfare: true, modSources: [bots] }), deps({ installBotWarfare: async () => { called = true; } }));
+  assert.equal(called, false);
+});
