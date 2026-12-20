@@ -45,7 +45,7 @@
     "tailwindcss": "^3.4.19",
     "vite": "^8.4.4",
     "vue": "^3.5.48",
-    "vue-i18n": "^9.14.5"
+    "vue-i18n": "^11.4.22"
   },
   "build": {
     "appId": "eu.cod4x.control",
