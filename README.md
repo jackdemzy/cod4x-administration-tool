@@ -10,7 +10,7 @@ Version 4.20.0 · release candidate (development source; releases are drafted by
 
 - **Set up**: Overview, Runtime, Server Config, Versions & Mods
 - **Operate**: Monitoring, Checks (tabs Diagnostics, Security)
-- **Players & admin**: B3, IW4MAdmin, RCON Reference
+- **Players & admin**: B3, IW4MAdmin, Demo Radar (2D replay of `.dm_1` demos, third-party code by sunspinx, AGPL-3.0, see `demo-radar/NOTICE.md`), RCON Reference
 - **System**: Remote Linux, Audit (tabs Log, Users & roles, Backup, Config policy), Tools (tabs DVARs, GSC assistant)
 
 ## Servers
