@@ -1,5 +1,5 @@
 import { inject, markRaw, provide, reactive, ref, shallowRef } from 'vue';
-import { buildMatch, parseOptions } from '../demo-radar/extract.js';
+import { buildMatch } from '../demo-radar/extract.js';
 import { decodeIWI } from '../demo-radar/iwi.js';
 import { densityImage, heatImage, heatPoints } from '../demo-radar/heat.js';
 import {
