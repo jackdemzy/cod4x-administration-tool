@@ -38,7 +38,6 @@ function makeState(nInts) {
   return { i: new Int32Array(buf), f: new Float32Array(buf), b: new Uint8Array(buf) };
 }
 
-const fieldIndex = (list, name) => list.findIndex((f) => f[0] === name);
 // entityState int indices (taken from EntityStateFields)
 const EF = {};
 for (const f of T.List[0]) EF[f[0]] = f[1];
@@ -210,7 +209,7 @@ function readDeltaField(msg, time, from, fb, to, tb, field, noXor) {
     case -96: {
       let v;
       if (msg.readBit() === 1) v = 1022;
-      else if (msg.readBit() === 1) v = 0;
+      else if (msg.readBit() > 0) v = 0; // a second bit, read after the first one
       else { v = msg.readBits(2); v |= msg.readByte() << 2; }
       TI[ti] = v; return;
     }
