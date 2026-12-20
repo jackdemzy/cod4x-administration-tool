@@ -77,7 +77,7 @@ function weaponClass(name) {
   if (/smoke/.test(name)) return 'smoke';
   if (/flash/.test(name)) return 'flash';
   if (/concussion/.test(name)) return 'stun';
-  if (/^gl_|_gl_/.test(name)) return 'gl';
+  if (/(?:^|_)gl_/.test(name)) return 'gl';
   if (/c4/.test(name)) return 'c4';
   if (/claymore/.test(name)) return 'claymore';
   return 'other';

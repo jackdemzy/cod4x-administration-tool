@@ -46,3 +46,5 @@ Vendored from https://github.com/sunspinx/cod-demo-radar at commit 9381b1e (2026
 and `src/demo-radar-app.js` imports the local stylesheet. `index.html`, `radar.css` and the build config
 (`vite.demo-radar.config.js`, `tailwind.demo-radar.config.cjs`) were added by CoD4x Control. The page is
 shown in an iframe of the desktop app; no data leaves the computer.
+The `?demo=<url>` test loader (`loadFromQuery` in `useDemoRadar.js`) was removed (CodeQL: request depends on a
+user-provided URL) and the pattern `/^gl_|_gl_/` in `extract.js` was written as `/(?:^|_)gl_/` (same meaning).

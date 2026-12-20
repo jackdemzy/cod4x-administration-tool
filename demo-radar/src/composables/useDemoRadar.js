@@ -638,68 +638,12 @@ const createDemoRadar = () => {
         }
     };
 
-    /** ?demo=<url>&t=<seconds>&round=<label>&heat=<type>&sel=<cn>&play=1&sync=1 - for testing only. */
-    const loadFromQuery = async () => {
-        const query = new URLSearchParams(window.location.search);
-        const url = query.get('demo');
-
-        if (!url) {
-            return;
-        }
-
-        parseOptions.sync = Boolean(query.get('sync'));
-
-        try {
-            const response = await fetch(url);
-
-            if (!response.ok) {
-                throw new Error(response.status + ' ' + response.statusText);
-            }
-
-            const blob = await response.blob();
-            await loadFiles([new File([blob], decodeURIComponent(url.split('/').pop()))]);
-            const m = match.value;
-
-            if (!m) {
-                return;
-            }
-
-            if (query.get('t')) {
-                seek(+query.get('t') * 1000);
-            }
-
-            if (query.get('round')) {
-                const index = m.rounds.findIndex((r) => r.label === query.get('round'));
-
-                if (index >= 0) {
-                    setRange(index);
-                }
-            }
-
-            if (query.get('heat')) {
-                setHeat(query.get('heat'));
-            }
-
-            if (query.get('sel')) {
-                selectPlayer(+query.get('sel'));
-            }
-
-            if (query.get('play')) {
-                togglePlay();
-            }
-        } catch (error) {
-            loading.error = 'urlFailed';
-            console.error(error);
-        }
-    };
-
     const start = (laneLabels) => {
         S.laneLabels = laneLabels;
         window.addEventListener('keydown', onKeydown);
         document.addEventListener('fullscreenchange', onFullscreenChange);
         lastFrame = performance.now();
         frameId = requestAnimationFrame(frame);
-        loadFromQuery();
     };
 
     const stop = () => {
