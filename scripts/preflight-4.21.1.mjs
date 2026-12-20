@@ -2,12 +2,12 @@ import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-if (pkg.version !== "4.21.0" || pkg.scripts?.preflight !== "node scripts/preflight-4.21.0.mjs") {
-  console.error("4.21.0 preflight FAIL: package metadata is inconsistent.");
+if (pkg.version !== "4.21.1" || pkg.scripts?.preflight !== "node scripts/preflight-4.21.1.mjs") {
+  console.error("4.21.1 preflight FAIL: package metadata is inconsistent.");
   process.exit(1);
 }
 
-for (const file of ["installer-server.mjs", "electron-main.cjs", "electron-preload.cjs", "scripts/verify-4.21.0-runtime.mjs", "scripts/verify-4.19.0-iw4m-gate.mjs", "scripts/verify-4.19.0-iw4m-native.mjs", "scripts/verify-4.18.32-quality-gate.mjs", "scripts/release.mjs", "scripts/release-lib.mjs", "scripts/release-verify.mjs", "scripts/verify-4.18.30-installer-gate.mjs", "scripts/verify-4.18.28-e2e-gate.mjs", "scripts/verify-4.18.28-e2e-native.mjs", "scripts/verify-4.18.27-recovery-gate.mjs", "scripts/verify-4.18.26-security-gate.mjs", "scripts/security-audit-report.mjs", "scripts/verify-4.18.25-docker-gate.mjs", "scripts/verify-4.18.25-docker-native.mjs", "scripts/verify-4.18.24-remote-rcon-gate.mjs", "scripts/verify-4.18.23-remote-linux-gate.mjs", "scripts/verify-4.18.23-remote-linux-native.mjs", "scripts/verify-4.18.22-multi-server-gate.mjs", "scripts/verify-4.18.22-multi-server-native.mjs", "scripts/verify-4.18.19-actions-gate.mjs", "scripts/verify-4.18.20-b3-integration-gate.mjs", "scripts/verify-4.18.20-b3-integration-native.mjs", "scripts/verify-4.18.21-b3-plugins-gate.mjs", "scripts/verify-4.18.21-b3-plugins-native.mjs", "scripts/generate-b3-plugin-catalog.mjs", "scripts/verify-4.18.18-alerts-gate.mjs", "scripts/verify-4.18.17-runtime-update-gate.mjs", "scripts/verify-4.18.16-remote-gate.mjs", "scripts/verify-4.18.15-monitor-gate.mjs", "scripts/verify-4.18.4-config-gate.mjs", "scripts/verify-4.18.5-rcon-gate.mjs", "scripts/verify-4.18.6-master-gate.mjs", "scripts/verify-4.18.7-listing-gate.mjs", "scripts/verify-4.18.8-plugin-gate.mjs", "scripts/verify-4.18.9-b3-audit-gate.mjs", "scripts/verify-4.18.10-b3-runtime-gate.mjs", "scripts/verify-4.18.10-b3-native.mjs", "scripts/verify-4.18.11-b3-dashboard-gate.mjs", "scripts/verify-4.18.11-b3-dashboard-native.mjs", ...fs.readdirSync("lib").filter(file => file.endsWith(".mjs")).map(file => `lib/${file}`)]) {
+for (const file of ["installer-server.mjs", "electron-main.cjs", "electron-preload.cjs", "scripts/verify-4.21.1-runtime.mjs", "scripts/verify-4.19.0-iw4m-gate.mjs", "scripts/verify-4.19.0-iw4m-native.mjs", "scripts/verify-4.18.32-quality-gate.mjs", "scripts/release.mjs", "scripts/release-lib.mjs", "scripts/release-verify.mjs", "scripts/verify-4.18.30-installer-gate.mjs", "scripts/verify-4.18.28-e2e-gate.mjs", "scripts/verify-4.18.28-e2e-native.mjs", "scripts/verify-4.18.27-recovery-gate.mjs", "scripts/verify-4.18.26-security-gate.mjs", "scripts/security-audit-report.mjs", "scripts/verify-4.18.25-docker-gate.mjs", "scripts/verify-4.18.25-docker-native.mjs", "scripts/verify-4.18.24-remote-rcon-gate.mjs", "scripts/verify-4.18.23-remote-linux-gate.mjs", "scripts/verify-4.18.23-remote-linux-native.mjs", "scripts/verify-4.18.22-multi-server-gate.mjs", "scripts/verify-4.18.22-multi-server-native.mjs", "scripts/verify-4.18.19-actions-gate.mjs", "scripts/verify-4.18.20-b3-integration-gate.mjs", "scripts/verify-4.18.20-b3-integration-native.mjs", "scripts/verify-4.18.21-b3-plugins-gate.mjs", "scripts/verify-4.18.21-b3-plugins-native.mjs", "scripts/generate-b3-plugin-catalog.mjs", "scripts/verify-4.18.18-alerts-gate.mjs", "scripts/verify-4.18.17-runtime-update-gate.mjs", "scripts/verify-4.18.16-remote-gate.mjs", "scripts/verify-4.18.15-monitor-gate.mjs", "scripts/verify-4.18.4-config-gate.mjs", "scripts/verify-4.18.5-rcon-gate.mjs", "scripts/verify-4.18.6-master-gate.mjs", "scripts/verify-4.18.7-listing-gate.mjs", "scripts/verify-4.18.8-plugin-gate.mjs", "scripts/verify-4.18.9-b3-audit-gate.mjs", "scripts/verify-4.18.10-b3-runtime-gate.mjs", "scripts/verify-4.18.10-b3-native.mjs", "scripts/verify-4.18.11-b3-dashboard-gate.mjs", "scripts/verify-4.18.11-b3-dashboard-native.mjs", ...fs.readdirSync("lib").filter(file => file.endsWith(".mjs")).map(file => `lib/${file}`)]) {
   const check = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
   if (check.status !== 0) {
     console.error(`Node syntax FAIL: ${file}`);
@@ -25,11 +25,11 @@ if (audit31.status !== 0) {
   console.error("4.18.31 security audit gate FAIL");
   process.exit(audit31.status || 1);
 }
-const regression = spawnSync(process.execPath, ["scripts/verify-4.21.0-runtime.mjs"], { encoding: "utf8" });
+const regression = spawnSync(process.execPath, ["scripts/verify-4.21.1-runtime.mjs"], { encoding: "utf8" });
 process.stdout.write(regression.stdout || "");
 process.stderr.write(regression.stderr || "");
 if (regression.status !== 0) {
-  console.error("4.21.0 runtime regression checks FAIL");
+  console.error("4.21.1 runtime regression checks FAIL");
   process.exit(regression.status || 1);
 }
 // 4.18.31: English is the default UI language, German stays selectable and is remembered; the
@@ -137,11 +137,11 @@ for (const [script, label] of [["scripts/verify-4.18.10-b3-runtime-gate.mjs", "4
   process.stderr.write(run.stderr || "");
   if (run.status !== 0) { console.error(`${label} FAIL`); process.exit(run.status || 1); }
 }
-const version = spawnSync(process.execPath, ["scripts/verify-4.21.0-version.mjs"], { encoding: "utf8" });
+const version = spawnSync(process.execPath, ["scripts/verify-4.21.1-version.mjs"], { encoding: "utf8" });
 process.stdout.write(version.stdout || "");
 process.stderr.write(version.stderr || "");
 if (version.status !== 0) {
-  console.error("4.21.0 version consistency FAIL");
+  console.error("4.21.1 version consistency FAIL");
   process.exit(version.status || 1);
 }
 // Block 24 (4.18.32): every new check of the block is present and wired (CI jobs, release checks, tests).
@@ -206,7 +206,7 @@ const iw4mGate = spawnSync(process.execPath, ["scripts/verify-4.19.0-iw4m-gate.m
 process.stdout.write(iw4mGate.stdout || "");
 process.stderr.write(iw4mGate.stderr || "");
 if (iw4mGate.status !== 0) {
-  console.error("4.21.0 IW4MAdmin gate FAIL");
+  console.error("4.21.1 IW4MAdmin gate FAIL");
   process.exit(iw4mGate.status || 1);
 }
 const iw4m = spawnSync(process.execPath, ["--test", "test/iw4m-api.test.mjs", "test/iw4m-config.test.mjs", "test/iw4m-dependencies.test.mjs", "test/iw4m-install.test.mjs", "test/iw4m-messages.test.mjs", "test/iw4m-routes.test.mjs", "test/iw4m-runtime.test.mjs", "test/iw4m-settings.test.mjs", "test/instance-iw4m-service.test.mjs", "test/instance-iw4m.test.mjs", "test/process-identity.test.mjs", "test/release-download.test.mjs", "test/safe-file.test.mjs"], { encoding: "utf8" });
@@ -216,4 +216,4 @@ if (iw4m.status !== 0) {
   console.error("IW4MAdmin behavior checks FAIL");
   process.exit(iw4m.status || 1);
 }
-console.log("4.21.0 source preflight PASS (release 4.21.0: Demo Radar menu item (demo-radar/, sunspinx, AGPL-3.0); release 4.20.0: grouped menu and UI simplification, new-server wizard with official package and Bot Warfare download, fs_game log path, bot dvars, path checks; release 4.19.0: IW4MAdmin integration (Block 25): pinned download, database bootstrap, runtime, API, UI tab, gate; release 4.18.34: fixes from the 4.18.33 security and debug check and their Codex reviews (#119 to #122); release 4.18.33: fixes and hardening after Block 24 (#111 to #117); testing and hardening 4.18.32: quality gate (zizmor, Scorecard, coverage and accessibility jobs; SBOM, provenance, CSP, Electron support window and size budget in release-verify; fuzz, upgrade, load and accessibility tests); full debug and security check 4.18.31: second audit, no open Critical/High/Medium finding, regression tests green; release checks: build targets, SHA-256 and app.asar policy, pipeline order, Release workflow; installer gate against a release build in CI; security Low findings A1 to A6 fixed (A1-5 via own child handle or pidfd) and covered by the security gate, write rate limit; E2E gate: roadmap flow, three servers and ten intentional failures against the real backend; recovery gate: six changes rolled back byte-identical, manual restore with the B3 confirmation, RECOVERY_REQUIRED; security audit gate: six areas reviewed, no open Critical/High/Medium finding, native Docker check against a real sshd, Docker daemon and core, native remote Linux check with RCON against a real sshd and core, native lifecycle and native core RCON / real master registration/listing / native plugin load / native B3-with-server gates remain separate; the native B3 plugins check runs when Python 2.7 and eBc-B3 are present; the native MySQL and B3 admin checks run when a test database is configured, the native live kick check when a CoD4x core is present)");
+console.log("4.21.1 source preflight PASS (release 4.21.1: Demo Radar starts again (vue-i18n 11, no eval under the CSP); release 4.21.0: Demo Radar menu item (demo-radar/, sunspinx, AGPL-3.0); release 4.20.0: grouped menu and UI simplification, new-server wizard with official package and Bot Warfare download, fs_game log path, bot dvars, path checks; release 4.19.0: IW4MAdmin integration (Block 25): pinned download, database bootstrap, runtime, API, UI tab, gate; release 4.18.34: fixes from the 4.18.33 security and debug check and their Codex reviews (#119 to #122); release 4.18.33: fixes and hardening after Block 24 (#111 to #117); testing and hardening 4.18.32: quality gate (zizmor, Scorecard, coverage and accessibility jobs; SBOM, provenance, CSP, Electron support window and size budget in release-verify; fuzz, upgrade, load and accessibility tests); full debug and security check 4.18.31: second audit, no open Critical/High/Medium finding, regression tests green; release checks: build targets, SHA-256 and app.asar policy, pipeline order, Release workflow; installer gate against a release build in CI; security Low findings A1 to A6 fixed (A1-5 via own child handle or pidfd) and covered by the security gate, write rate limit; E2E gate: roadmap flow, three servers and ten intentional failures against the real backend; recovery gate: six changes rolled back byte-identical, manual restore with the B3 confirmation, RECOVERY_REQUIRED; security audit gate: six areas reviewed, no open Critical/High/Medium finding, native Docker check against a real sshd, Docker daemon and core, native remote Linux check with RCON against a real sshd and core, native lifecycle and native core RCON / real master registration/listing / native plugin load / native B3-with-server gates remain separate; the native B3 plugins check runs when Python 2.7 and eBc-B3 are present; the native MySQL and B3 admin checks run when a test database is configured, the native live kick check when a CoD4x core is present)");
