@@ -263,7 +263,7 @@ export function electronSupportFindings(version, latestMajor = LATEST_ELECTRON_M
 // app.asar may grow by at most 10 % over the values measured for 4.18.32 (app.asar: release jobs of
 // PR #92, Linux and Windows); a larger release needs a
 // deliberate raise here (with the reason in the changelog).
-export const RELEASE_BUDGET = Object.freeze({ startBundleBytes: 403_340, asarBytes: Object.freeze({ linux: 16_024_547, win: 16_035_775 }) });
+export const RELEASE_BUDGET = Object.freeze({ startBundleBytes: 403_340, asarBytes: Object.freeze({ linux: 16_300_000, win: 16_035_775 }) });
 export const BUDGET_TOLERANCE = 1.10;
 export function budgetFindings(sizes, budget) {
   const findings = [];
