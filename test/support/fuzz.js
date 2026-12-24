@@ -4,7 +4,7 @@
 //   FUZZ_RUNS=20000 node --test test/fuzz-parsers.test.mjs   longer run
 //   FUZZ_SEED=<n>                                             repeat a reported run
 // (This file is .js on purpose: OpenSSF Scorecard looks for fast-check imports in .js files.)
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 // User plus system CPU time of this process in milliseconds.
 const cpuMs = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
@@ -135,7 +135,7 @@ function explain(name, seed, error) {
 }
 
 // Runs `check` on generated inputs. Errors for which `allowed(error)` is true are expected
-// rejections; anything else, a slow input or a prototype change fails the test.
+// rejections; anything else, a slow input or a prototype change fails the test. Always returns a promise (fast-check 5).
 export function fuzzProperty(name, arbitraries, check, { numRuns = FUZZ_RUNS, seed = FUZZ_SEED, timeLimitMs = FUZZ_TIME_LIMIT_MS, allowed = () => false } = {}) {
   const wrapped = guard(name, check, { allowed, timeLimitMs });
   const params = { numRuns, seed };
@@ -143,8 +143,7 @@ export function fuzzProperty(name, arbitraries, check, { numRuns = FUZZ_RUNS, se
     // fast-check's own watchdog fails an async run that does not settle in time. A sync check
     // that never returns cannot be stopped from inside the thread; the CI job timeout is the
     // backstop for that, and the time limit flags anything that returns late.
-    return fc.assert(fc.asyncProperty(...arbitraries, wrapped), { ...params, timeout: timeLimitMs }).catch(error => { throw explain(name, seed, error); });
+    return fc.assert(fc.asyncProperty(...arbitraries, wrapped), { ...params, plugins: [fc.timeout(timeLimitMs)] }).catch(error => { throw explain(name, seed, error); });
   }
-  try { fc.assert(fc.property(...arbitraries, wrapped), params); } catch (error) { throw explain(name, seed, error); }
-  return undefined;
+  return fc.assert(fc.property(...arbitraries, wrapped), params).catch(error => { throw explain(name, seed, error); });
 }
