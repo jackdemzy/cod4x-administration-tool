@@ -73,6 +73,12 @@ test('minimap is read from main and usermaps .iwd archives of a CoD4 folder', as
     assert.deepEqual(await find('compass_map_mp_custom'), custom);
     assert.equal(await find('compass_map_mp_none'), null);
     await assert.rejects(find('../main/iw_07'), { code: 'MINIMAP_NAME_INVALID' });
+    // many custom maps never push the stock archives out of the search
+    for (let i = 0; i < 401; i++) {
+      fs.mkdirSync(path.join(root, 'usermaps', `mp_u${i}`));
+      fs.writeFileSync(path.join(root, 'usermaps', `mp_u${i}`, `mp_u${i}.iwd`), zip([['images/compass_map_mp_crash.iwi', custom, false]]));
+    }
+    assert.deepEqual(await createMinimapFinder({ listRoots: async () => [root] })('compass_map_mp_crash'), stock);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

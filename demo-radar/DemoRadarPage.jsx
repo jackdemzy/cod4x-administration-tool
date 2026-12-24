@@ -66,7 +66,7 @@ export function DemoRadarPage({ de, request }) {
     useEffect(() => radar.setLaneLabels(laneLabels), [de]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
-        <div style={{ color: P.text, fontSize: 13 }}>
+        <div ref={radar.setRoot} style={{ color: P.text, fontSize: 13 }}>
             <p style={{ margin: '0 0 12px', color: P.muted, fontSize: 12, maxWidth: 820 }}>{t('intro')}</p>
             {radar.state.match ? <Viewer radar={radar} t={t} /> : <Library radar={radar} t={t} />}
             <a href="https://github.com/sunspinx/cod-demo-radar" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 14, fontSize: 11, color: P.muted }}>{t('sourceCode')}</a>

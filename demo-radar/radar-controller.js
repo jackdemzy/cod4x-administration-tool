@@ -62,7 +62,7 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
     const S = {
         t: 0, view: { s: 600, ox: 0, oy: 0 }, strokes: [], dirty: true, hover: null, drag: null,
         mapImage: null, background: null, heat: null, heatKey: '', panelKey: '', mapCanvas: null, timelineCanvas: null,
-        laneLabels: {}, shownSecond: -1,
+        laneLabels: {}, shownSecond: -1, imageToken: 0, root: null,
     };
 
     const listeners = new Set();
@@ -118,13 +118,16 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
     const loadMapImage = async (m) => {
         S.mapImage = null;
         S.background = null;
+        // a newer demo or an image the user picked meanwhile wins over this lookup
+        const token = ++S.imageToken;
+        const current = () => state.match === m && S.imageToken === token;
         const names = minimapCandidates(m.meta);
 
         for (const name of names) {
             try {
                 const bytes = await fetchMinimap(name);
 
-                if (state.match !== m) return;
+                if (!current()) return;
                 if (!bytes) continue;
                 const image = decodeIWI(bytes);
                 useImage(canvasFromRgba(image.rgba, image.width, image.height));
@@ -135,14 +138,18 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
             }
         }
 
-        if (state.match === m && m.meta.game !== 'cod1' && m.meta.game !== 'cod2' && !m.meta.minimap) {
+        if (!current()) return;
+
+        if (m.meta.game !== 'cod1' && m.meta.game !== 'cod2' && !m.meta.minimap) {
             set({ mapMessage: { key: 'noCalibration' } });
-        } else if (state.match === m) {
+        } else {
             set({ mapMessage: { key: 'noImage', name: m.meta.minimap ? m.meta.minimap.material : m.meta.map, game: m.meta.game } });
         }
     };
 
     const loadMapImageFile = async (file) => {
+        S.imageToken++;
+
         try {
             const data = new Uint8Array(await file.arrayBuffer());
 
@@ -378,7 +385,12 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
 
     // ---------- keyboard
     const onKeydown = (event) => {
-        if (!state.match || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+        // only while the radar (or nothing) has the focus, and never for the app's own shortcuts with modifiers
+        const active = document.activeElement;
+        if (!state.match || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (active && active !== document.body && !S.root?.contains(active)) return;
+        if (/INPUT|SELECT|TEXTAREA/.test(active?.tagName || '') || active?.isContentEditable) return;
+        if ((event.key === ' ' || event.key === 'Enter') && /^(BUTTON|A)$/.test(active?.tagName || '')) return;
         const actions = {
             ' ': () => togglePlay(),
             ArrowRight: () => seek(S.t + (event.shiftKey ? 30000 : 5000)),
@@ -566,6 +578,11 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
         invalidate();
     };
 
+    /** The page's root element: keyboard shortcuts only apply while the focus is inside it. */
+    const setRoot = (element) => {
+        S.root = element;
+    };
+
     const subscribe = (listener) => {
         listeners.add(listener);
 
@@ -579,6 +596,6 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
         selectPlayer, setHeat, updateHeat, toggleLayer, toggleGrenades, toggleDraw, clearDrawings,
         toggleKillFeed, openPopover, closePopover, heatForPlayer, toggleFullscreen,
         mapPointerDown, mapPointerMove, mapPointerUp, mapLeave, mapWheel, timelineSeek,
-        attachCanvas, detachCanvas, start, stop, setLaneLabels,
+        attachCanvas, detachCanvas, start, stop, setLaneLabels, setRoot,
     };
 };
