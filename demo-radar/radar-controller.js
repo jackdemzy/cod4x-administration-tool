@@ -62,7 +62,7 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
     const S = {
         t: 0, view: { s: 600, ox: 0, oy: 0 }, strokes: [], dirty: true, hover: null, drag: null,
         mapImage: null, background: null, heat: null, heatKey: '', panelKey: '', mapCanvas: null, timelineCanvas: null,
-        laneLabels: {}, shownSecond: -1, imageToken: 0, root: null,
+        laneLabels: {}, shownSecond: -1, imageToken: 0,
     };
 
     const listeners = new Set();
@@ -200,9 +200,7 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
     };
 
     const closeMatch = () => {
-        set({ playing: false, match: null, tooltip: null, popover: null });
-
-        if (document.fullscreenElement) document.exitFullscreen();
+        set({ playing: false, match: null, tooltip: null, popover: null, fullscreen: false });
     };
 
     const removeFromLibrary = (m) => set({ library: state.library.filter((item) => item !== m) });
@@ -388,7 +386,7 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
         // only while the radar (or nothing) has the focus, and never for the app's own shortcuts with modifiers
         const active = document.activeElement;
         if (!state.match || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (active && active !== document.body && !S.root?.contains(active)) return;
+        if (active && active !== document.body && !active.closest('[data-demo-radar]')) return;
         if (/INPUT|SELECT|TEXTAREA/.test(active?.tagName || '') || active?.isContentEditable) return;
         if ((event.key === ' ' || event.key === 'Enter') && /^(BUTTON|A)$/.test(active?.tagName || '')) return;
         const actions = {
@@ -408,6 +406,7 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
                 selectPlayer(-1);
                 closePopover();
                 if (state.drawMode) toggleDraw();
+                if (state.fullscreen) toggleFullscreen();
             },
         };
         const action = actions[event.key];
@@ -544,23 +543,18 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
         S[kind] = null;
     };
 
-    const onFullscreenChange = () => {
-        set({ fullscreen: Boolean(document.fullscreenElement) });
+    // The app window refuses the browser's Fullscreen API (security audit A6-3), so "fullscreen" fills the window instead.
+    const toggleFullscreen = () => {
+        set({ fullscreen: !state.fullscreen });
         requestAnimationFrame(() => {
             resize();
             fit();
         });
     };
 
-    const toggleFullscreen = (element) => {
-        if (document.fullscreenElement) document.exitFullscreen();
-        else if (element?.requestFullscreen) element.requestFullscreen();
-    };
-
     const start = (laneLabels) => {
         S.laneLabels = laneLabels;
         window.addEventListener('keydown', onKeydown);
-        document.addEventListener('fullscreenchange', onFullscreenChange);
         lastFrame = performance.now();
         frameId = requestAnimationFrame(frame);
     };
@@ -568,7 +562,6 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
     const stop = () => {
         cancelAnimationFrame(frameId);
         window.removeEventListener('keydown', onKeydown);
-        document.removeEventListener('fullscreenchange', onFullscreenChange);
         resizeObserver?.disconnect();
         resizeObserver = null;
     };
@@ -576,11 +569,6 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
     const setLaneLabels = (labels) => {
         S.laneLabels = labels;
         invalidate();
-    };
-
-    /** The page's root element: keyboard shortcuts only apply while the focus is inside it. */
-    const setRoot = (element) => {
-        S.root = element;
     };
 
     const subscribe = (listener) => {
@@ -596,6 +584,6 @@ export const createRadarController = ({ fetchMinimap = async () => null } = {}) 
         selectPlayer, setHeat, updateHeat, toggleLayer, toggleGrenades, toggleDraw, clearDrawings,
         toggleKillFeed, openPopover, closePopover, heatForPlayer, toggleFullscreen,
         mapPointerDown, mapPointerMove, mapPointerUp, mapLeave, mapWheel, timelineSeek,
-        attachCanvas, detachCanvas, start, stop, setLaneLabels, setRoot,
+        attachCanvas, detachCanvas, start, stop, setLaneLabels,
     };
 };

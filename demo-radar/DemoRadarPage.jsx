@@ -1,5 +1,6 @@
 // Demo Radar page of the desktop app (React port of the upstream Vue components of sunspinx/cod-demo-radar, AGPL-3.0).
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { createRadarController, SPEEDS } from './radar-controller.js';
 import { translator } from './messages.js';
 import { formatClock } from './engine/format.js';
@@ -66,7 +67,7 @@ export function DemoRadarPage({ de, request }) {
     useEffect(() => radar.setLaneLabels(laneLabels), [de]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
-        <div ref={radar.setRoot} style={{ color: P.text, fontSize: 13 }}>
+        <div data-demo-radar="" style={{ color: P.text, fontSize: 13 }}>
             <p style={{ margin: '0 0 12px', color: P.muted, fontSize: 12, maxWidth: 820 }}>{t('intro')}</p>
             {radar.state.match ? <Viewer radar={radar} t={t} /> : <Library radar={radar} t={t} />}
             <a href="https://github.com/sunspinx/cod-demo-radar" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 14, fontSize: 11, color: P.muted }}>{t('sourceCode')}</a>
@@ -135,9 +136,11 @@ function Viewer({ radar, t }) {
     const meta = match.meta;
     const modLabel = meta.modLabel || (meta.mod ? meta.mod.replace(/^mods\//, '') : t('stock'));
     const title = [meta.matchTitle || meta.hostname, meta.file, meta.startDate].filter(Boolean).join(' · ');
+    // drag and drop leaves the focus on the menu, where the radar's shortcuts do not apply
+    useEffect(() => { root.current?.focus({ preventScroll: true }); }, [match, fullscreen]);
 
-    return (
-        <div ref={root} style={{ display: 'grid', gap: 12, ...(fullscreen ? { background: P.bg, padding: 12, overflowY: 'auto' } : {}) }}>
+    const viewer = (
+        <div ref={root} tabIndex={-1} data-demo-radar="" style={{ display: 'flex', flexDirection: 'column', gap: 12, outline: 'none', ...(fullscreen ? { position: 'fixed', inset: 0, zIndex: 1000, background: P.bg, color: P.text, fontSize: 13, fontFamily: 'Inter,Segoe UI,system-ui,sans-serif', padding: 12, overflowY: 'auto' } : {}) }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                 <button type="button" style={plainButton} onClick={radar.closeMatch}>‹ {t('back')}</button>
                 <strong style={{ fontSize: 15 }}>{meta.map || t('unknownMap')}</strong>
@@ -145,14 +148,16 @@ function Viewer({ radar, t }) {
                 <span style={{ ...badge, color: P.amber }}>{t('local')} · {modLabel}</span>
                 <span style={{ fontSize: 12, color: P.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{title}</span>
             </div>
-            <div style={{ border: `1px solid ${P.border}`, borderRadius: 10, overflow: 'hidden' }}>
-                <MapView radar={radar} t={t} height={fullscreen ? 'calc(100vh - 270px)' : 'max(520px, min(70vh, 880px))'} />
-                <Controls radar={radar} t={t} onFullscreen={() => radar.toggleFullscreen(root.current)} />
+            <div style={{ border: `1px solid ${P.border}`, borderRadius: 10, overflow: 'hidden', flexShrink: 0 }}>
+                <MapView radar={radar} t={t} height={fullscreen ? 'calc(100vh - 300px)' : 'max(520px, min(70vh, 880px))'} />
+                <Controls radar={radar} t={t} onFullscreen={radar.toggleFullscreen} />
             </div>
             <Stats radar={radar} t={t} />
             <PlayerPopover radar={radar} t={t} />
         </div>
     );
+    // the app's main column is a stacking context under the sidebar, so the window-filling view lives on <body>
+    return fullscreen ? createPortal(viewer, document.body) : viewer;
 }
 
 function MapView({ radar, t, height }) {
