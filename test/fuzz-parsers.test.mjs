@@ -33,9 +33,9 @@ const CONFIG_SEEDS = [
 ];
 const INSTANCE = { port: 28960, network: { scope: 'LOOPBACK' } };
 
-test('fuzz parseStatus: never throws, players have numeric slots', () => {
+test('fuzz parseStatus: never throws, players have numeric slots', async () => {
   for (const format of ['core', 'b3hide']) {
-    fuzzProperty(`parseStatus ${format}`, [hostileText(STATUS_SEEDS, { maxLength: 4096 })], text => {
+    await fuzzProperty(`parseStatus ${format}`, [hostileText(STATUS_SEEDS, { maxLength: 4096 })], text => {
       const result = parseStatus(text, { format });
       assert.deepEqual(Object.keys(result).sort(), format === 'b3hide' ? ['format', 'header', 'limits', 'map', 'players'] : ['format', 'header', 'map', 'players']);
       assert.equal(typeof result.header, 'boolean');
@@ -46,32 +46,32 @@ test('fuzz parseStatus: never throws, players have numeric slots', () => {
   }
 });
 
-test('fuzz normalizeRconCommand: only allowlisted commands come out', () => {
+test('fuzz normalizeRconCommand: only allowlisted commands come out', async () => {
   const allowed = /^(status|serverinfo|systeminfo|map_rotate|plugins|pluginInfo [A-Za-z0-9_]{1,40}|map [a-z0-9_]{1,64})$/;
-  fuzzProperty('normalizeRconCommand', [hostileText(['status', 'map mp_crash', 'pluginInfo simplebanlist', 'rcon_password x', 'map mp_crash; quit'])], text => {
+  await fuzzProperty('normalizeRconCommand', [hostileText(['status', 'map mp_crash', 'pluginInfo simplebanlist', 'rcon_password x', 'map mp_crash; quit'])], text => {
     assert.match(normalizeRconCommand(text), allowed);
   }, { allowed: hasCode('RCON_COMMAND_BLOCKED') });
 });
 
-test('fuzz kick and say packets: nothing after the command can start a second command', () => {
+test('fuzz kick and say packets: nothing after the command can start a second command', async () => {
   const password = Buffer.from('Fuzzpassword1');
-  fuzzProperty('buildKickPacket', [fc.integer({ min: -2, max: 70 }), hostileText(['cheating', 'bye "x"; quit', ''])], (slot, reason) => {
+  await fuzzProperty('buildKickPacket', [fc.integer({ min: -2, max: 70 }), hostileText(['cheating', 'bye "x"; quit', ''])], (slot, reason) => {
     const tail = buildKickPacket(password, slot, reason).subarray(4 + 'rcon '.length + password.length).toString('latin1');
     assert.match(tail, /^ clientkick (\d|[1-5]\d|6[0-3])( [\x20-\x7e]+)?$/);
     assert.doesNotMatch(tail, /[";%/\\]/);
   }, { allowed: hasCode('RCON_KICK_INVALID') });
-  fuzzProperty('buildSayPacket', [hostileText(['hello all', 'gg; quit', 'x\ny'])], text => {
+  await fuzzProperty('buildSayPacket', [hostileText(['hello all', 'gg; quit', 'x\ny'])], text => {
     const tail = buildSayPacket(password, text).subarray(4 + 'rcon '.length + password.length).toString('latin1');
     assert.match(tail, /^ say [\x20-\x7e]{1,150}$/);
     assert.doesNotMatch(tail, /[";%/\\]/);
   }, { allowed: hasCode('RCON_SAY_INVALID') });
 });
 
-test('fuzz server answers: parsePacket, getinfo and getstatus never throw', () => {
+test('fuzz server answers: parsePacket, getinfo and getstatus never throw', async () => {
   const oob = text => Buffer.concat([Buffer.from([0xff, 0xff, 0xff, 0xff]), Buffer.from(text, 'latin1')]);
   const seeds = ['infoResponse\n\\challenge\\abc12345\\hostname\\Test\\mapname\\mp_crash', 'statusResponse\n\\sv_hostname\\^1Test\\mapname\\mp_crash\\sv_maxclients\\18\n5 48 "^2Player"\n0 0 "bot0"\n', 'print\nBad rcon'];
   const packets = fc.oneof(hostileText(seeds).map(oob), fc.uint8Array({ maxLength: 1500 }).map(bytes => Buffer.from(bytes)));
-  fuzzProperty('server packets', [packets], message => {
+  await fuzzProperty('server packets', [packets], message => {
     const packet = parsePacket(message);
     if (packet === null) return;
     assert.equal(typeof packet.type, 'string');
@@ -85,11 +85,11 @@ test('fuzz server answers: parsePacket, getinfo and getstatus never throw', () =
   });
 });
 
-test('fuzz config engine: parsed settings survive a write and a second parse', () => {
+test('fuzz config engine: parsed settings survive a write and a second parse', async () => {
   const MAX_CONFIG_BYTES = 256 * 1024;
   const MAX_COMMAND_BYTES = 4096;
   const boundary = [`set x ${'a'.repeat(4090)}`, `set x ${'a'.repeat(4088)}`, `set x "${'a'.repeat(4086)}"`];
-  fuzzProperty('parseConfigAssignments', [fc.oneof(hostileText(CONFIG_SEEDS, { hugeLength: 300_000 }), hostileText(boundary, { hugeLength: 0 }))], text => {
+  await fuzzProperty('parseConfigAssignments', [fc.oneof(hostileText(CONFIG_SEEDS, { hugeLength: 300_000 }), hostileText(boundary, { hugeLength: 0 }))], text => {
     let entries;
     try { entries = parseConfigAssignments(text); } catch (error) { if (error.code === 'CONFIG_PARSE_INVALID') return; throw error; }
     // The writer quotes every value, so a file or a command near its size limit can grow
@@ -111,30 +111,30 @@ test('fuzz config engine: parsed settings survive a write and a second parse', (
   assert.deepEqual(parseConfigAssignments(writeConfigAssignments(shorter)), shorter);
 });
 
-test('fuzz managed config text: only INSTANCE_CONFIG_INVALID, never a protected setting', () => {
-  fuzzProperty('validateManagedConfigText', [hostileText(CONFIG_SEEDS)], text => {
+test('fuzz managed config text: only INSTANCE_CONFIG_INVALID, never a protected setting', async () => {
+  await fuzzProperty('validateManagedConfigText', [hostileText(CONFIG_SEEDS)], text => {
     const { assignments } = validateManagedConfigText(text, INSTANCE);
     assert.ok(Number.isInteger(assignments) && assignments > 0);
   }, { allowed: hasCode('INSTANCE_CONFIG_INVALID') });
 });
 
-test('fuzz B3 plugin ini and xml: never throw, answer ok or a line', () => {
+test('fuzz B3 plugin ini and xml: never throw, answer ok or a line', async () => {
   const ini = [fixture('b3-plugin_admin.ini'), '[settings]\nkey: value\n  continued\n', 'rem x\n[a]\nb=c'];
   const xml = ['<configuration plugin="x">\n  <settings name="s">\n    <set name="a">1</set>\n  </settings>\n</configuration>\n', '<?xml version="1.0"?><!-- c --><configuration><![CDATA[x]]></configuration>', '<configuration>\n<a></b>\n</configuration>'];
   const shape = result => {
     assert.equal(typeof result.ok, 'boolean');
     if (!result.ok) assert.ok(Number.isInteger(result.line) && result.line >= 1, `line ${result.line}`);
   };
-  fuzzProperty('validateB3PluginIni', [hostileText(ini, { maxLength: 4096 })], text => shape(validateB3PluginIni(text)));
-  fuzzProperty('validateB3PluginXml', [hostileText(xml, { maxLength: 4096 })], text => shape(validateB3PluginXml(text)));
+  await fuzzProperty('validateB3PluginIni', [hostileText(ini, { maxLength: 4096 })], text => shape(validateB3PluginIni(text)));
+  await fuzzProperty('validateB3PluginXml', [hostileText(xml, { maxLength: 4096 })], text => shape(validateB3PluginXml(text)));
 });
 
-test('fuzz B3 plugin code and text gate: only the named errors, always an error over the limit', () => {
+test('fuzz B3 plugin code and text gate: only the named errors, always an error over the limit', async () => {
   const code = ['class MyplugPlugin(b3.plugin.Plugin):\n    pass\n', 'import b3\nclass MyplugPlugin:\n', 'class MyplugPluginX: pass'];
-  fuzzProperty('validateB3PluginCode', [hostileText(code)], text => {
+  await fuzzProperty('validateB3PluginCode', [hostileText(code)], text => {
     validateB3PluginCode('myplug', text); // may only throw the named error
   }, { allowed: hasCode('B3_PLUGIN_CODE_INVALID') });
-  fuzzProperty('checkB3PluginText', [hostileText(code), fc.boolean()], (text, asBytes) => {
+  await fuzzProperty('checkB3PluginText', [hostileText(code), fc.boolean()], (text, asBytes) => {
     checkB3PluginText(asBytes ? Buffer.from(text, 'utf8') : text); // may only throw the named error
   }, { allowed: hasCode('B3_PLUGIN_CONFIG_INVALID') });
   const over = 'a'.repeat(MAX_B3_PLUGIN_TEXT_BYTES + 1);
@@ -143,10 +143,10 @@ test('fuzz B3 plugin code and text gate: only the named errors, always an error 
   assert.throws(() => validateB3PluginCode('myplug', `class MyplugPlugin:\n${over}`), { code: 'B3_PLUGIN_CODE_INVALID' });
 });
 
-test('fuzz archive paths: a path is either rejected or stays inside the root', () => {
+test('fuzz archive paths: a path is either rejected or stays inside the root', async () => {
   const root = path.join(os.tmpdir(), 'cod4x-fuzz-root');
   const seeds = ['main/mod.ff', '../escape', '..\\escape', '/etc/passwd', 'C:\\Windows', 'a/../../b', 'a/./b', '\\\\server\\share', ''];
-  fuzzProperty('assertSafeChildPath', [hostileText(seeds, { maxLength: 512, hugeLength: 0 })], child => {
+  await fuzzProperty('assertSafeChildPath', [hostileText(seeds, { maxLength: 512, hugeLength: 0 })], child => {
     const resolved = assertSafeChildPath(root, child);
     // Independent of the implementation's own startsWith check.
     const relative = path.relative(root, resolved);
@@ -154,11 +154,11 @@ test('fuzz archive paths: a path is either rejected or stays inside the root', (
   }, { allowed: error => error instanceof Error && error.message === 'Unsafe path rejected' && error.code === undefined });
 });
 
-test('fuzz B3 log run section: starts at the last start line, or is the whole log', () => {
+test('fuzz B3 log run section: starts at the last start line, or is the whole log', async () => {
   const start = '100101 00:00:01\tBOT\tStarting Cod4xParser v1.2.3 for server';
   const seeds = [`${start}\nline\n`, `old\n${start}\nrun 1\n${start} 2\nrun 2\n`, 'no start line\n', ''];
   const START_LINE = /^.*Starting \w+Parser v[\w.]+ for server.*$/gm;
-  fuzzProperty('currentRunSection', [hostileText(seeds)], log => {
+  await fuzzProperty('currentRunSection', [hostileText(seeds)], log => {
     const section = currentRunSection(log);
     const starts = [...log.matchAll(START_LINE)];
     if (!starts.length) { assert.equal(section, log); return; }
@@ -186,11 +186,11 @@ test('fuzz credential vault: a changed envelope never opens, sealed data always 
       fc.constantFrom(...fields).map(key => { const copy = { ...envelope }; delete copy[key]; return copy; }),
       fc.string().map(key => ({ ...envelope, [key || 'extra']: 'x' })),
     ).filter(candidate => JSON.stringify(candidate) !== JSON.stringify(envelope));
-    fuzzProperty('vault session open', [mutated], candidate => {
+    await fuzzProperty('vault session open', [mutated], candidate => {
       session.open(candidate);
       assert.fail('a changed envelope opened');
     }, { allowed: hasCode('VAULT_INVALID', 'VAULT_UNLOCK_FAILED') });
-    fuzzProperty('vault round trip', [fc.uint8Array({ minLength: 1, maxLength: 4096 })], bytes => {
+    await fuzzProperty('vault round trip', [fc.uint8Array({ minLength: 1, maxLength: 4096 })], bytes => {
       assert.deepEqual(session.open(session.seal(Buffer.from(bytes))), Buffer.from(bytes));
     });
     // The full open with key derivation is slow (scrypt), so only a few changed salts.
