@@ -11,6 +11,9 @@
 - A restricted user cannot change anything that belongs to no server (every non-GET outside `/api/auth` and `/api/sessions`, e.g. default runtime, installer, config profiles). Gateway: only the per-server routes exist for writes.
 - The list is read per request, so a change applies at once. Admin sets it in Users & roles (`POST/PATCH /api/users` field `instances`, checkbox list in the UI).
 
+- Data that spans all servers (`/api/players`, `/api/bans`: player history and bans with scope all servers) is closed to restricted users: a ban there would act on every server.
+- `GET /api/metrics` (Prometheus) is a token credential of its own, not a user, so it is outside this list.
+
 ## Not covered (known limits)
 - Read-only global data a role may see anyway (audit log, alert settings, push alerts for all servers) is not filtered per server.
 - A deleted server's id stays in the list; a new server with the same id would be allowed again.

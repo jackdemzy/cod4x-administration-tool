@@ -57,6 +57,8 @@ test('scope: lists are filtered, global writes are refused only where asked', ()
   assert.deepEqual(run('none', 'GET', '/instances', { body }).body.instances, []);
   assert.equal(run('a', 'POST', '/runtime/start').denied, 'global');
   assert.equal(run('a', 'POST', '/instances').denied, 'global');
+  for (const [method, path] of [['GET', '/players'], ['GET', '/players/abc'], ['GET', '/bans'], ['POST', '/bans'], ['POST', '/bans/1/revoke']]) assert.equal(run('a', method, path).denied, 'global', `${method} ${path}`);
+  assert.equal(run('free', 'GET', '/players').nexted, true);
   assert.equal(run('a', 'POST', '/auth/logout').nexted, true);
   assert.equal(run('a', 'GET', '/runtime/status').nexted, true);
   assert.equal(run('a', 'POST', '/login', { globalWrites: false }).nexted, true);
