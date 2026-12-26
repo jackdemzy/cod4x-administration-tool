@@ -68,6 +68,9 @@ import { guardedChange } from "./lib/restore-guard.mjs";
 import { MonitorStore, monitorRange } from "./lib/monitor-store.mjs";
 import { renderMetrics, metricsTokenValid } from "./lib/monitor-metrics.mjs";
 import { MonitorCollector } from "./lib/monitor-collector.mjs";
+import { PlayerStore } from "./lib/player-store.mjs";
+import { PlayerTracker } from "./lib/player-tracker.mjs";
+import { PlayerService } from "./lib/player-service.mjs";
 import { MonitorHost } from "./lib/monitor-host.mjs";
 import { MonitorAlerts } from "./lib/monitor-alerts.mjs";
 import { AlertNotifier } from "./lib/alert-notifier.mjs";
@@ -2812,6 +2815,17 @@ const rconService = new InstanceRconService({ resolveInstance: id => instanceSto
     const launched = instanceManager.launchedWith(id);
     return launched?.b3hide && launched.runId === (await instanceManager.runtime(id)).state?.runId ? "b3hide" : "core";
   } });
+// Native player history and ban list (no B3). Bans are enforced by CONTROL kicking after the join, only while CONTROL runs.
+const playerStore = new PlayerStore({ file: dataPath("data", "players.json") });
+const playerTracker = new PlayerTracker({ store: playerStore, rcon: rconService, audit,
+  listInstances: () => { try { return instanceStore.list(); } catch { return []; } },
+  // A vault-free UDP probe first: a dead or hanging core must not hold the vault scope for a whole RCON timeout.
+  isRunning: async id => {
+    if ((await instanceManager.runtime(id)).state?.status !== "RUNNING") return false;
+    try { await new RconClient({ port: instanceStore.get(id).port, timeoutMs: 800 }).probe(); return true; } catch { return false; }
+  } });
+const playerService = new PlayerService({ store: playerStore, tracker: playerTracker, audit });
+playerStore.load().then(() => { if (process.env.COD4X_PLAYER_TRACKER !== "off") playerTracker.start(); }).catch(error => audit("warn", "players.load_failed", { code: error.code || "PLAYERS_LOAD_FAILED" }));
 // Master audit events carry instance, run and fixed codes only, never the token.
 const masterService = new InstanceMasterService({ resolveInstance: id => instanceStore.get(id), runtimeFor: id => instanceManager.runtime(id), credentialService, audit });
 // B3 runtime (Block 12): separate processes; events are audited, never the output.
@@ -3204,6 +3218,13 @@ app.post("/api/instances/:id/iw4m/stop", requirePermission("server.manage"), ins
 app.post("/api/instances/:id/iw4m/restart", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.restart(req.params.id, iw4mActor(req)) })));
 const iw4mQuery = (name, params) => instanceRoute(async req => ({ result: await iw4mService.query(req.params.id, name, params(req), { full: iw4mFull(req) }) }));
 const pageOf = req => ({ offset: queryInt(req.query.offset) ?? 0, limit: queryInt(req.query.limit) ?? 25 });
+// Native players and bans: read needs diagnostics.read, changes server.manage, full ids/IPs config.manage.
+const playersFull = req => hasPermission(req.auth.role, "config.manage");
+app.get("/api/players", requirePermission("diagnostics.read"), instanceRoute(async req => ({ players: playerService.list({ search: req.query.search, ...pageOf(req) }, playersFull(req)) })));
+app.get("/api/players/:id", requirePermission("diagnostics.read"), instanceRoute(async req => ({ player: playerService.get(req.params.id, playersFull(req)) })));
+app.get("/api/bans", requirePermission("diagnostics.read"), instanceRoute(async req => ({ bans: playerService.bans(pageOf(req), playersFull(req)) })));
+app.post("/api/bans", requirePermission("server.manage"), instanceRoute(async req => ({ result: await playerService.ban(req.body, req.auth.username) })));
+app.post("/api/bans/:id/revoke", requirePermission("server.manage"), instanceRoute(async req => ({ result: await playerService.revoke(req.params.id, req.auth.username) })));
 app.get("/api/instances/:id/iw4m/players", requirePermission("diagnostics.read"), iw4mQuery("players", req => ({ ...(req.query.search ? { search: String(req.query.search) } : {}), ...pageOf(req) })));
 app.get("/api/instances/:id/iw4m/players/:clientId", requirePermission("diagnostics.read"), iw4mQuery("player", req => ({ clientId: Number(req.params.clientId) })));
 app.get("/api/instances/:id/iw4m/privileged", requirePermission("diagnostics.read"), iw4mQuery("privileged", () => ({})));
