@@ -3402,7 +3402,7 @@ const monitorRead = requirePermission("monitor.read", { quietAllowed: true });
 // Prometheus scrape: off (404) unless COD4X_METRICS_TOKEN is set; the token is the only credential and reads nothing but the live numbers.
 app.get("/api/metrics", (req, res) => {
   if (!process.env.COD4X_METRICS_TOKEN) return res.status(404).json({ ok: false, code: "NOT_FOUND", error: "Not found." });
-  if (!metricsTokenValid(process.env.COD4X_METRICS_TOKEN, req.headers.authorization)) return res.status(401).json({ ok: false, code: "AUTH_REQUIRED", error: "Authentication required" });
+  if (!metricsTokenValid(process.env.COD4X_METRICS_TOKEN, req.headers.authorization)) return res.status(401).json({ ok: false, code: "METRICS_TOKEN_INVALID", error: "Metrics token required." });
   res.set("Cache-Control", "no-store").type("text/plain; version=0.0.4").send(renderMetrics(monitorCollector.overview()));
 });
 app.get("/api/monitor/overview", monitorRead, monitorRoute(async () => ({ monitor: monitorCollector.overview() })));
