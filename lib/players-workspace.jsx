@@ -42,8 +42,10 @@ export function PlayersWorkspace({ de, request, initialPlayers = null, initialBa
       {de ? 'Hinweis: Bans gelten nur, solange CONTROL läuft und die Instanz läuft. CONTROL kickt gebannte Spieler kurz nach dem Beitritt (alle 5 Sekunden geprüft); sie werden nicht im Spielserver eingetragen. Gilt für lokale Instanzen.'
         : 'Note: bans only work while CONTROL and the instance are running. CONTROL kicks banned players shortly after they join (checked every 5 seconds); bans are not written into the game server. Local instances only.'}
     </p>
-    <div role="tablist" style={{ display: 'flex', gap: 6, margin: '8px 0' }}>
+    <div style={{ display: 'flex', gap: 6, margin: '8px 0' }}>
+      <div role="tablist" style={{ display: 'flex', gap: 6 }}>
       {PLAYER_VIEWS.map(([id, german, english]) => <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} style={{ background: view === id ? T.accent : T.code, color: view === id ? '#07110b' : T.text, border: `1px solid ${T.border}`, borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>{de ? german : english}</button>)}
+      </div>
       <button type="button" disabled={busy} onClick={() => run(load)}>{say(['Aktualisieren', 'Refresh'])}</button>
     </div>
     {error && <p role="alert" style={{ color: T.danger }}>{error}</p>}
