@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ScheduleService } from '../lib/schedule-service.mjs';
+
+function setup(now = new Date(2026, 5, 10, 4, 0, 5), { running = true } = {}) {
+  const calls = [], file = { current: null }, clock = { now };
+  const actions = {
+    running: async () => running,
+    say: async (id, text) => calls.push(['say', id, text]),
+    execute: async (id, command) => calls.push(['execute', id, command]),
+    restart: async id => calls.push(['restart', id]),
+    backup: async id => calls.push(['backup', id]),
+  };
+  const events = [];
+  const service = new ScheduleService({ load: async () => file.current, save: async data => { file.current = structuredClone(data); }, actions, audit: (...args) => events.push(args), now: () => clock.now });
+  return { service, calls, file, clock, events };
+}
+const daily = { kind: 'daily', at: '04:00', days: [0, 1, 2, 3, 4, 5, 6] };
+
+test('a due backup job runs once and records its result', async () => {
+  const { service, calls, events } = setup();
+  await service.replace('a', [{ type: 'backup', trigger: daily }]);
+  await service.tick(); await service.tick();
+  assert.deepEqual(calls, [['backup', 'a']]);
+  const [job] = await service.list('a');
+  assert.equal(job.lastResult.ok, true);
+  assert.equal(events[0][1], 'schedule.run');
+});
+
+test('announce rotates through its lines', async () => {
+  const { service, calls, clock } = setup(new Date(2026, 5, 10, 12, 0));
+  await service.replace('a', [{ type: 'announce', lines: ['one', 'two'], trigger: { kind: 'interval', everyMin: 5 } }]);
+  for (let i = 0; i < 3; i++) { clock.now = new Date(clock.now.getTime() + 6 * 60_000); await service.tick(); }
+  assert.deepEqual(calls.map(call => call[2]), ['one', 'two', 'one']);
+});
+
+test('map job sends map or map_rotate; restart job warns, then restarts', async () => {
+  const { service, calls, clock } = setup(new Date(2026, 5, 10, 3, 55));
+  await service.replace('a', [{ type: 'restart', warnMin: 5, trigger: daily }]);
+  await service.tick();
+  assert.deepEqual(calls, [['say', 'a', 'Server restart in 5 minutes.']]);
+  clock.now = new Date(2026, 5, 10, 4, 0, 5);
+  await service.tick();
+  assert.deepEqual(calls[1], ['restart', 'a']);
+  await service.replace('b', [{ type: 'map', map: 'mp_crash', trigger: { kind: 'interval', everyMin: 5 } }, { type: 'map', trigger: { kind: 'interval', everyMin: 5 } }]);
+  const first = (await service.list('b'))[0];
+  await service.runNow('b', first.id);
+  assert.deepEqual(calls[2], ['execute', 'b', 'map mp_crash']);
+});
+
+test('jobs on a stopped server are skipped and reported, not run', async () => {
+  const { service, calls } = setup(undefined, { running: false });
+  await service.replace('a', [{ type: 'backup', trigger: daily }]);
+  await service.tick();
+  assert.deepEqual(calls, []);
+  assert.equal((await service.list('a'))[0].lastResult.code, 'SCHEDULE_SERVER_NOT_RUNNING');
+});
+
+test('a failing action is recorded with a safe code', async () => {
+  const { service, events } = setup();
+  service.actions.backup = async () => { throw Object.assign(new Error('boom C:\\secret'), { code: 'RESTORE_POINT_FAILED' }); };
+  await service.replace('a', [{ type: 'backup', trigger: daily }]);
+  await service.tick();
+  assert.equal((await service.list('a'))[0].lastResult.code, 'RESTORE_POINT_FAILED');
+  assert.equal(events[0][0], 'warn');
+});
+
+test('replace keeps ids, caps the list and rejects bad jobs', async () => {
+  const { service } = setup();
+  const [job] = await service.replace('a', [{ type: 'backup', trigger: daily }]);
+  const [again] = await service.replace('a', [{ id: job.id, type: 'backup', trigger: daily, enabled: false }]);
+  assert.equal(again.id, job.id); assert.equal(again.enabled, false);
+  await assert.rejects(service.replace('a', Array(21).fill({ type: 'backup', trigger: daily })), { code: 'SCHEDULE_JOB_INVALID' });
+  await assert.rejects(service.runNow('a', 'zzzzzz'), { code: 'SCHEDULE_JOB_NOT_FOUND' });
+});

@@ -27,6 +27,7 @@ import { promisify } from "node:util";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
 import { rotateGameLogs, capGameLogs, GAME_LOG_CAP_INTERVAL_MS } from "./lib/game-log-rotation.mjs";
+import { ScheduleService } from "./lib/schedule-service.mjs";
 import { renameWithRetry } from "./lib/atomic-rename.mjs";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -467,7 +468,7 @@ const cloneBringsCode = body => body.serverCore !== undefined || body.basePath !
 const RBAC_ENDPOINT_BINDINGS = Object.freeze([
   { area: "installation", permission: "install.execute", routes: ["POST /api/installer"] },
   { area: "updates", permission: "update.execute", routes: ["GET /api/fpschallenge/anticheat/download/:version"] },
-  { area: "server", permission: "server.manage", routes: ["POST /api/server/start", "POST /api/runtime/start", "POST /api/runtime/stop", "POST /api/runtime/restart", "POST /api/rcon/execute", "POST /api/instances/:id/rcon/connect", "POST /api/instances/:id/rcon/command", "POST /api/instances/:id/join-diagnosis", "POST /api/admin/test"] },
+  { area: "server", permission: "server.manage", routes: ["POST /api/server/start", "POST /api/runtime/start", "POST /api/runtime/stop", "POST /api/runtime/restart", "POST /api/rcon/execute", "POST /api/instances/:id/rcon/connect", "POST /api/instances/:id/rcon/command", "POST /api/instances/:id/join-diagnosis", "GET /api/instances/:id/schedules", "PUT /api/instances/:id/schedules", "POST /api/instances/:id/schedules/:jobId/run", "POST /api/admin/test"] },
   { area: "restore-points", permission: "config.manage", routes: ["GET /api/instances/:id/restore-points", "POST /api/instances/:id/restore-points", "GET /api/instances/:id/restore-points/:pointId/integrity", "POST /api/instances/:id/restore-points/:pointId/restore", "GET /api/runtime/restore-points", "POST /api/runtime/restore-points", "GET /api/runtime/restore-points/:pointId/integrity"] },
   { area: "configuration", permission: "config.manage", routes: ["GET /api/policy", "POST /api/policy/validate", "POST /api/policy/save", "GET /api/config/profiles", "POST /api/config/profiles/save", "POST /api/config/profiles/activate", "POST /api/config/profiles/delete"] },
   { area: "diagnostics", permission: "diagnostics.read", routes: ["GET /api/diagnostics", "GET /api/runtime/status"] },
@@ -2921,7 +2922,7 @@ function instanceRoute(action, status = 200) {
       res.status(status).json({ ok: true, correlationId, ...result });
     } catch (error) {
       audit("warn", "instance.operation.blocked", { correlationId, method: req.method, route: req.route.path, actor: req.auth.username, instanceId: req.params.id || null, code: error.code || "INSTANCE_OPERATION_FAILED", error: error.message });
-      const code = error.code === "VAULT_LOCKED" ? 423 : ["IW4M_SERVER_UNREACHABLE", "IW4M_API_FAILED", "IW4M_LOGIN_FAILED"].includes(error.code) ? 502 : error.code === "INSTANCE_NOT_FOUND" ? 404 : error.code === "INSTANCE_REGISTRY_UNAVAILABLE" ? 503 : ["CONFIG_CONFLICT", "CONFIG_OPERATION_BUSY", "INSTANCE_OPERATION_BUSY", "INSTANCE_RUNTIME_BUSY", "MASTER_VERIFY_BUSY", "INSTANCE_NETWORK_CONFIG_PINNED", "PLUGIN_EXISTS", "B3_RUNTIME_BUSY", "B3_ALREADY_RUNNING", "B3_RUNNING", "B3_DATABASE_BUSY", "B3_INTEGRATION_BUSY", "B3_PLUGIN_CONFLICT", "RECOVERY_REQUIRED", "IW4M_RUNTIME_BUSY", "IW4M_RUNNING", "IW4M_PORT_IN_USE", "IW4M_B3_CONFLICT", "B3_IW4M_CONFLICT", "IW4M_NOT_RUNNING"].includes(error.code) ? 409 : ["INSTANCE_NETWORK_CONFIRMATION_REQUIRED", "EBC_CONFIRMATION_REQUIRED", "RESTORE_POINT_CONFIRMATION_REQUIRED"].includes(error.code) ? 428 : error.code === "RESTORE_POINT_CODE_PERMISSION" ? 403 : error.code === "RESTORE_POINT_NOT_FOUND" ? 404 : 400;
+      const code = error.code === "VAULT_LOCKED" ? 423 : ["IW4M_SERVER_UNREACHABLE", "IW4M_API_FAILED", "IW4M_LOGIN_FAILED"].includes(error.code) ? 502 : error.code === "INSTANCE_NOT_FOUND" ? 404 : error.code === "INSTANCE_REGISTRY_UNAVAILABLE" ? 503 : ["CONFIG_CONFLICT", "CONFIG_OPERATION_BUSY", "INSTANCE_OPERATION_BUSY", "INSTANCE_RUNTIME_BUSY", "MASTER_VERIFY_BUSY", "INSTANCE_NETWORK_CONFIG_PINNED", "PLUGIN_EXISTS", "B3_RUNTIME_BUSY", "B3_ALREADY_RUNNING", "B3_RUNNING", "B3_DATABASE_BUSY", "B3_INTEGRATION_BUSY", "B3_PLUGIN_CONFLICT", "RECOVERY_REQUIRED", "IW4M_RUNTIME_BUSY", "IW4M_RUNNING", "IW4M_PORT_IN_USE", "IW4M_B3_CONFLICT", "B3_IW4M_CONFLICT", "IW4M_NOT_RUNNING", "SCHEDULE_BUSY"].includes(error.code) ? 409 : ["INSTANCE_NETWORK_CONFIRMATION_REQUIRED", "EBC_CONFIRMATION_REQUIRED", "RESTORE_POINT_CONFIRMATION_REQUIRED"].includes(error.code) ? 428 : ["RESTORE_POINT_CODE_PERMISSION", "SCHEDULE_BACKUP_PERMISSION"].includes(error.code) ? 403 : ["RESTORE_POINT_NOT_FOUND", "SCHEDULE_JOB_NOT_FOUND"].includes(error.code) ? 404 : 400;
       // Start blockers carry only their code and plugin name, so the UI can say which plugin blocks.
       const blockers = publicBlockers(error);
       res.status(code).json({ ok: false, correlationId, code: error.code || "INSTANCE_OPERATION_FAILED", error: error.message, ...(Number.isInteger(error.line) ? { line: error.line } : {}), ...(blockers ? { blockers } : {}), ...(typeof error.safetyPointId === "string" ? { safetyPointId: error.safetyPointId, rolledBack: error.rolledBack === true, recoveryRequired: error.recoveryRequired === true } : {}) });
@@ -3071,6 +3072,35 @@ app.post("/api/instances/:id/restore-points/:pointId/restore", requirePermission
     throw Object.assign(new Error("RESTORE_POINT_FAILED"), { code: "RESTORE_POINT_FAILED", safetyPointId: error.safetyPointId, rolledBack: error.rolledBack, recoveryRequired: error.recoveryRequired });
   });
 }));
+// Schedules per instance (restart, backup, announcements, map change). A backup job needs config.manage as well.
+const SCHEDULES_FILE = path.resolve(process.env.COD4X_SCHEDULES_FILE || dataPath("config", "schedules.json"));
+const scheduleService = new ScheduleService({
+  load: async () => { try { return JSON.parse(await fs.readFile(SCHEDULES_FILE, "utf8")); } catch (error) { if (error.code === "ENOENT") return null; throw error; } },
+  save: data => atomicWriteJson(SCHEDULES_FILE, data),
+  audit,
+  actions: {
+    running: id => instanceManager.status(id).then(status => status.runtime?.status === "RUNNING", () => false),
+    say: (id, text) => rconService.say(id, text, "schedule"),
+    execute: (id, command) => rconService.execute(id, command, "schedule"),
+    restart: id => instanceManager.launch(id, true),
+    backup: id => instanceManager.createRestorePoint(id, { actor: "schedule" }),
+  },
+});
+app.get("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => { instanceStore.get(req.params.id); return { schedules: await scheduleService.list(req.params.id) }; }));
+app.put("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => {
+  instanceStore.get(req.params.id);
+  const jobs = req.body?.jobs;
+  if (!req.body || typeof req.body !== "object" || Object.keys(req.body).join(",") !== "jobs" || !Array.isArray(jobs)) throw Object.assign(new Error("SCHEDULE_JOB_INVALID"), { code: "SCHEDULE_JOB_INVALID" });
+  if (jobs.some(job => job?.type === "backup") && !hasPermission(req.auth.role, "config.manage")) throw Object.assign(new Error("SCHEDULE_BACKUP_PERMISSION"), { code: "SCHEDULE_BACKUP_PERMISSION" });
+  return { schedules: await scheduleService.replace(req.params.id, jobs) };
+}));
+app.post("/api/instances/:id/schedules/:jobId/run", requirePermission("server.manage"), instanceRoute(async req => {
+  instanceStore.get(req.params.id);
+  const job = (await scheduleService.list(req.params.id)).find(entry => entry.id === req.params.jobId);
+  if (job?.type === "backup" && !hasPermission(req.auth.role, "config.manage")) throw Object.assign(new Error("SCHEDULE_BACKUP_PERMISSION"), { code: "SCHEDULE_BACKUP_PERMISSION" });
+  return { job: await scheduleService.runNow(req.params.id, req.params.jobId) };
+}));
+if (process.env.COD4X_SCHEDULES !== "off") setInterval(() => { scheduleService.tick().catch(error => audit("warn", "schedule.tick_failed", { code: error.code || "SCHEDULE_TICK_FAILED" })); }, 30_000).unref();
 app.post("/api/instances/:id/core", requirePermission("server.code"), instanceRoute(async req => instanceManager.changeCore(req.params.id, req.body, req.auth.username)));
 // The server package arrives as the request body (zip or tar.gz), after the permission check; no path input.
 app.post("/api/instances/:id/core/support", requirePermission("server.code"), express.raw({ type: "application/octet-stream", limit: "64mb" }), instanceRoute(async req => instanceManager.importCoreSupport(req.params.id, req.body, req.auth.username)));

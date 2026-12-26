@@ -17,6 +17,7 @@ const RemoteHostsPanel = lazyPanel(() => import("./lib/remote-hosts.jsx"), "Remo
 const InstanceRconConsole = lazyPanel(() => import("./lib/instance-rcon-console.jsx"), "InstanceRconConsole");
 const InstanceMasterStatus = lazyPanel(() => import("./lib/instance-master-status.jsx"), "InstanceMasterStatus");
 const InstanceJoinDiagnosis = lazyPanel(() => import("./lib/instance-join-diagnosis.jsx"), "InstanceJoinDiagnosis");
+const InstanceSchedules = lazyPanel(() => import("./lib/instance-schedules.jsx"), "InstanceSchedules");
 const InstancePluginManager = lazyPanel(() => import("./lib/instance-plugin-manager.jsx"), "InstancePluginManager");
 // B3 main menu item (2026-12-09): every B3 panel lives on its own page and loads from there.
 const B3Workspace = lazyPanel(() => import("./lib/b3-workspace.jsx"), "B3Workspace");
@@ -1399,6 +1400,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x,o
       <InstanceOnlinePlayers instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceMasterStatus instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceJoinDiagnosis instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
+      <InstanceSchedules instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstancePluginManager instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <div style={{marginTop:12,fontSize:11,color:C.muted}}>{de?"B3 (Manager, Plugins, Datenbank, Administration) hat einen eigenen Menüpunkt.":"B3 (manager, plugins, database, administration) has its own menu item."} <button type="button" style={{...buttonStyle,padding:"3px 8px"}} onClick={()=>onOpenTab("b3",instance.id)}>{de?"B3 öffnen":"Open B3"}</button></div>
       <Iw4mStatusRow instance={instance} de={de} onOpen={onOpenTab} />
