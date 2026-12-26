@@ -66,6 +66,7 @@ import { RestorePointStore } from "./lib/restore-points.mjs";
 import { installArtifacts, extractArchive, artifactUrl, restoreFilesPoint, snapshotFiles, assertSafeChildPath as assertInsideRoot, DEFAULT_RUNTIME_SUBJECT } from "./lib/archive-install.mjs";
 import { guardedChange } from "./lib/restore-guard.mjs";
 import { MonitorStore, monitorRange } from "./lib/monitor-store.mjs";
+import { renderMetrics, metricsTokenValid } from "./lib/monitor-metrics.mjs";
 import { MonitorCollector } from "./lib/monitor-collector.mjs";
 import { MonitorHost } from "./lib/monitor-host.mjs";
 import { MonitorAlerts } from "./lib/monitor-alerts.mjs";
@@ -3366,12 +3367,13 @@ async function capRunningGameLogs() {
     let local = [];
     try { local = instanceStore.list(); } catch { local = []; }
     for (const instance of local) {
-      try { if ((await instanceManager.runtime(instance.id)).state?.status === "RUNNING") homes.push(instance.homePath); } catch { /* next instance */ }
+      try { if ((await instanceManager.runtime(instance.id)).state?.status === "RUNNING") { homes.push(path.join(instance.homePath, "main")); if (instance.fsGame) homes.push(path.join(instance.homePath, ...instance.fsGame.split("/"))); } } catch { /* next instance */ }
     }
     const standard = defaultRuntime.state;
-    if (standard?.status === "RUNNING" && standard.filesystemHomePath) homes.push(standard.filesystemHomePath);
+    if (standard?.status === "RUNNING" && standard.filesystemHomePath) homes.push(path.join(standard.filesystemHomePath, "main"));
+    // homes holds the log folders: main, plus the fs_game folder where the core writes games_mp.log with a mod
     for (const home of homes) {
-      const capped = await capGameLogs(path.join(home, "main")).catch(() => []);
+      const capped = await capGameLogs(home).catch(() => []);
       if (capped.length) audit("info", "server.game_logs.capped", { logs: capped });
     }
     for (const instance of await remoteMonitor.listInstances().catch(() => [])) {
@@ -3397,6 +3399,12 @@ const monitorInstance = id => {
   } catch { throw Object.assign(new Error("INSTANCE_NOT_FOUND"), { code: "INSTANCE_NOT_FOUND" }); }
 };
 const monitorRead = requirePermission("monitor.read", { quietAllowed: true });
+// Prometheus scrape: off (404) unless COD4X_METRICS_TOKEN is set; the token is the only credential and reads nothing but the live numbers.
+app.get("/api/metrics", (req, res) => {
+  if (!process.env.COD4X_METRICS_TOKEN) return res.status(404).json({ ok: false, code: "NOT_FOUND", error: "Not found." });
+  if (!metricsTokenValid(process.env.COD4X_METRICS_TOKEN, req.headers.authorization)) return res.status(401).json({ ok: false, code: "METRICS_TOKEN_INVALID", error: "Metrics token required." });
+  res.set("Cache-Control", "no-store").type("text/plain; version=0.0.4").send(renderMetrics(monitorCollector.overview()));
+});
 app.get("/api/monitor/overview", monitorRead, monitorRoute(async () => ({ monitor: monitorCollector.overview() })));
 app.get("/api/monitor/instances/:id/history", monitorRead, monitorRoute(async req => { monitorInstance(req.params.id); return { history: await monitorStore.history(req.params.id, String(req.query.range || "24h")) }; }));
 // Console lines of an outage only with diagnostics.read (the monitor role sees the cause line).

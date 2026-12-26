@@ -211,6 +211,7 @@ test('A4-8: remote and Docker commands: fixed script, checked values, container 
   const server = read('installer-server.mjs');
   assert.match(server, /setInterval\(\(\) => \{ capRunningGameLogs\(\)\.catch\(error => audit\(/, 'a rejected pass never becomes an unhandled rejection');
   assert.match(server, /try \{ local = instanceStore\.list\(\); \} catch \{ local = \[\]; \}/, 'an unready instance store does not stop the pass');
+  assert.match(server, /if \(instance\.fsGame\) homes\.push\(path\.join\(instance\.homePath, \.\.\.instance\.fsGame\.split\("\/"\)\)\)/, 'a mod folder (fs_game) is capped too');
   assert.match(read('lib/remote-commands.mjs'), /mv -f -T -- "\$f" "\$f\.1"/);
   assert.match(server, /await remoteMonitor\.capLogs\(instance\);/);
   assert.match(server, /standard\?\.status === "RUNNING" && standard\.filesystemHomePath/);
