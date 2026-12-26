@@ -58,6 +58,7 @@ Version 4.22.0 · release candidate (development source; releases are drafted by
   - `server.cfg` from validated input
   - preview → diff → backup → apply → verify
   - every change restorable
+  - FastDL: `sv_wwwDownload`, `sv_wwwBaseURL` (plain http(s) URL, no trailing slash), `sv_wwwDlDisconnected`, `sv_allowDownload`; CONTROL does not host the files, point the URL at your own web server
 - **Plugins**
   - load only with an approved hash
   - changed plugin blocks the start

@@ -48,3 +48,11 @@ test('Bot Warfare settings are accepted as plain integers only', () => {
   for (const bad of ['set bots_manage_add "x"\n', 'set bots_manage_add "99"\n', 'set bots_main "1"\n'])
     assert.throws(() => validateConfigModel(parseConfigAssignments(bad), instance), { code: 'CONFIG_SCHEMA_INVALID' });
 });
+
+test('FastDL settings accept plain http(s) base URLs only', () => {
+  const instance = { port: 28960 };
+  validateConfigModel(parseConfigAssignments('set sv_wwwDownload "1"\nset sv_wwwBaseURL "https://dl.example.org:8080/cod4/mods"\nset sv_wwwDlDisconnected "0"\nset sv_allowDownload "1"\n'), instance);
+  validateConfigModel(parseConfigAssignments('set sv_wwwBaseURL ""\n'), instance);
+  for (const bad of ['set sv_wwwBaseURL "ftp://x.org/a"', 'set sv_wwwBaseURL "http://x.org/a/"', 'set sv_wwwBaseURL "http://u:p@x.org"', 'set sv_wwwBaseURL "http://x.org/a?b=1"', 'set sv_wwwBaseURL "http://x.org/a b"', 'set sv_wwwDownload "2"'])
+    assert.throws(() => validateConfigModel(parseConfigAssignments(bad), instance), { code: 'CONFIG_SCHEMA_INVALID' });
+});
