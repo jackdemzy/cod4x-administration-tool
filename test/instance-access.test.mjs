@@ -40,6 +40,10 @@ test('scope: restricted users reach only their servers (local, monitor and remot
   assert.equal(run('a', 'GET', '/remote-instances/alpha').denied, 'rmt_alpha');
   assert.equal(run('a', 'GET', '/instances/%zz').denied, '%zz');
   assert.equal(run('none', 'GET', '/instances/alpha').denied, 'alpha');
+  assert.equal(run('a', 'POST', '/Instances/other/start').denied, 'other', 'Express routes ignore case');
+  assert.equal(run('a', 'GET', '/MONITOR/instances/other/history').denied, 'other');
+  assert.equal(run('a', 'GET', '/Remote-Instances/alpha').denied, 'rmt_alpha');
+  assert.equal(run('a', 'GET', '/Players').denied, 'global');
   assert.equal(run('broken', 'GET', '/instances/alpha').denied, 'alpha');
 });
 

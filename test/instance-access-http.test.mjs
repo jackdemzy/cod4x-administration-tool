@@ -59,6 +59,7 @@ test('rights per server on the real backend: a user with a server list cannot to
   assert.equal((await call(opNone, '/api/instances/alpha/start', {})).json.code, 'INSTANCE_ACCESS_DENIED');
   assert.notEqual((await call(opAll, '/api/instances/beta/start', {})).json?.code, 'INSTANCE_ACCESS_DENIED');
   assert.notEqual((await call(opA, '/api/instances/alpha/start', {})).json?.code, 'INSTANCE_ACCESS_DENIED');
+  assert.equal((await call(opA, '/API/Instances/beta/start', {})).json?.code, 'INSTANCE_ACCESS_DENIED', 'upper-case paths reach the same routes');
   // Global changes are refused for a restricted user, reads of the lists are filtered.
   assert.equal((await call(opA, '/api/runtime/stop', {})).json.code, 'INSTANCE_ACCESS_DENIED');
   assert.deepEqual((await call(opNone, '/api/instances')).json.instances, []);
