@@ -3366,12 +3366,13 @@ async function capRunningGameLogs() {
     let local = [];
     try { local = instanceStore.list(); } catch { local = []; }
     for (const instance of local) {
-      try { if ((await instanceManager.runtime(instance.id)).state?.status === "RUNNING") homes.push(instance.homePath); } catch { /* next instance */ }
+      try { if ((await instanceManager.runtime(instance.id)).state?.status === "RUNNING") { homes.push(path.join(instance.homePath, "main")); if (instance.fsGame) homes.push(path.join(instance.homePath, ...instance.fsGame.split("/"))); } } catch { /* next instance */ }
     }
     const standard = defaultRuntime.state;
-    if (standard?.status === "RUNNING" && standard.filesystemHomePath) homes.push(standard.filesystemHomePath);
+    if (standard?.status === "RUNNING" && standard.filesystemHomePath) homes.push(path.join(standard.filesystemHomePath, "main"));
+    // homes holds the log folders: main, plus the fs_game folder where the core writes games_mp.log with a mod
     for (const home of homes) {
-      const capped = await capGameLogs(path.join(home, "main")).catch(() => []);
+      const capped = await capGameLogs(home).catch(() => []);
       if (capped.length) audit("info", "server.game_logs.capped", { logs: capped });
     }
     for (const instance of await remoteMonitor.listInstances().catch(() => [])) {
