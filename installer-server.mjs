@@ -2818,7 +2818,11 @@ const rconService = new InstanceRconService({ resolveInstance: id => instanceSto
 const playerStore = new PlayerStore({ file: dataPath("data", "players.json") });
 const playerTracker = new PlayerTracker({ store: playerStore, rcon: rconService, audit,
   listInstances: () => { try { return instanceStore.list(); } catch { return []; } },
-  isRunning: async id => (await instanceManager.runtime(id)).state?.status === "RUNNING" });
+  // A vault-free UDP probe first: a dead or hanging core must not hold the vault scope for a whole RCON timeout.
+  isRunning: async id => {
+    if ((await instanceManager.runtime(id)).state?.status !== "RUNNING") return false;
+    try { await new RconClient({ port: instanceStore.get(id).port, timeoutMs: 800 }).probe(); return true; } catch { return false; }
+  } });
 const playerService = new PlayerService({ store: playerStore, tracker: playerTracker, audit });
 playerStore.load().then(() => { if (process.env.COD4X_PLAYER_TRACKER !== "off") playerTracker.start(); }).catch(error => audit("warn", "players.load_failed", { code: error.code || "PLAYERS_LOAD_FAILED" }));
 // Master audit events carry instance, run and fixed codes only, never the token.
