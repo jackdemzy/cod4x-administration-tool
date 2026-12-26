@@ -1,6 +1,6 @@
 # COD4X CONTROL – Features
 
-Version 4.22.0 · release candidate (development source; releases are drafted by the Release workflow)
+Version 4.23.0 · release candidate (development source; releases are drafted by the Release workflow)
 
 - Desktop app for Windows and Linux
 - Install, configure, run and monitor CoD4x dedicated servers
@@ -127,7 +127,7 @@ Version 4.22.0 · release candidate (development source; releases are drafted by
 
 - About 1,200 tests plus one gate per roadmap block (`npm run preflight`)
 - CI on Windows and Linux
-- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.22.0.md`)
+- Release notes: `CHANGELOG-<version>.md` (latest: `CHANGELOG-4.23.0.md`)
 - License: AGPL-3.0-or-later
 
 <img width="2800" height="1800" alt="admin-start" src="https://github.com/user-attachments/assets/6e96a099-ad43-4db0-8950-f600e1f0a4cf" />
@@ -450,9 +450,9 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 
 4.18.25 implements roadmap Block 19. A server on an SSH host (Block 18) can run as a Docker container instead of a process: the instance gets the field `deployment` (`native` or `docker`). CONTROL builds one small runtime image on the host from a fixed Dockerfile (32-bit Debian, base pinned by digest, sent over stdin without a build context) and starts one container per instance. Nothing of the game is in the image: the base game and the uploaded, hash-checked core are mounted read-only, and the instance directory is the only writable mount, so `main`, `zone`, `mods`, `plugins` and `usermaps` stay ordinary directories on the host (bind mounts, no named volumes). The container has a read-only root file system, no capabilities, no new privileges, a process and memory limit, and Docker never restarts it. A restart, a stop followed by a start, and a switch between `native` and `docker` (only while the instance is stopped) keep every file. Reaching Docker through the `docker` group is equivalent to root on that host; CONTROL asks for a typed confirmation per host and prefers rootless Docker, where the server may not see the real source address of players. Ports published by Docker bypass `ufw`. Docker instances listen on IPv4 only. RCON, monitoring and phone actions work as for native remote servers. Since this release the core for a remote server is read only from the import folder `<data root>/remote-core-import` (shown in the panel); put `cod4x18_dedrun` there and name it relative to that folder. Not included: Docker on this PC, Docker Desktop, Compose. Checked in the cloud container with a scripted docker, a real Docker daemon and a real sshd, always with a stand-in core; the run with a real CoD4x core and base game (`scripts/verify-4.18.25-docker-native.mjs`) is still open. Details: `CHANGELOG-4.18.25.md`.
 
-## 4.22.0 release note
+## 4.23.0 release note
 
-4.22.0 rebuilds the Demo Radar as a React page of the app (no Vue, Tailwind or iframe): English and German texts, CoD4 minimap images are read from your own CoD4 installations, and a map image can be picked by hand. It also bundles dependency updates (SignPath action 3.3, ssh2 2, fast-check 5). Not tested natively yet: a real `.dm_1` demo with map images in the packaged app. See `CHANGELOG-4.22.0.md`.
+4.23.0 adds schedules per server (restart with warning, backup, announcements, map change), rights per server for each user, a native player history and ban list that works without B3, FastDL settings, a log cap for mod folders (fs_game) and optional Prometheus metrics (`/api/metrics`, off unless `COD4X_METRICS_TOKEN` is set). It also contains the rebuilt Demo Radar page and the dependency bundle that were prepared as 4.22.0, which was never tagged. Not tested natively yet: bans with a real player, rights in the UI, a Prometheus scrape, a real `.dm_1` demo with map images. See `CHANGELOG-4.23.0.md`.
 
 ## 4.21.0 release note
 
