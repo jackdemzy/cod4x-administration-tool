@@ -100,5 +100,13 @@ test('remote gateway: a restricted user reaches only their servers (monitor and 
   assert.equal((await get(free, '/remote/api/monitor/instances/beta/history')).status, 200);
   const say = await fetch(`${base}/remote/api/instances/beta/say`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, cookie: a }, body: JSON.stringify({ text: 'hi' }) });
   assert.equal(say.status, 403);
+  for (const route of ['/remote/api/monitor/instances/%62eta/history', '/remote/api/monitor/instances/beta/history/', '/remote/api/Monitor/Instances/beta/history', '/remote/api//monitor/instances/beta/history']) {
+    const response = await get(a, route);
+    assert.notEqual(response.status, 200, route);
+  }
+  for (const route of ['/remote/api/instances/%62eta/say', '/remote/api/Instances/beta/say']) {
+    const response = await fetch(base + route, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, cookie: a }, body: JSON.stringify({ text: 'hi' }) });
+    assert.notEqual(response.status, 200, route);
+  }
   assert.deepEqual(said, [], 'the action never ran');
 });

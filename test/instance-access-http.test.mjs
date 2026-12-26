@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -39,11 +40,12 @@ async function startBackend(t, extraEnv = {}) {
     const response = await fetch(`${url}${route}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(5000) });
     return { status: response.status, json: await response.json().catch(() => null), headers: response.headers };
   };
-  return { root, call };
+  const raw = (token, rawPath) => new Promise((resolve, reject) => { const req = http.request({ host: '127.0.0.1', port, method: 'POST', path: rawPath, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }, res => { let body = ''; res.on('data', c => { body += c; }); res.on('end', () => resolve({ status: res.statusCode, json: (() => { try { return JSON.parse(body); } catch { return null; } })() })); }); req.on('error', reject); req.end('{}'); });
+  return { root, call, raw };
 }
 
 test('rights per server on the real backend: a user with a server list cannot touch other servers', { timeout: 90000 }, async t => {
-  const { call } = await startBackend(t);
+  const { call, raw } = await startBackend(t);
   const password = `${crypto.randomBytes(16).toString('hex')}Aa9!`;
   const admin = (await call(null, '/api/auth/init', { username: 'scopeAdmin', password })).json.token;
   const login = async name => (await call(null, '/api/auth/login', { username: name, password })).json.token;
@@ -60,6 +62,19 @@ test('rights per server on the real backend: a user with a server list cannot to
   assert.notEqual((await call(opAll, '/api/instances/beta/start', {})).json?.code, 'INSTANCE_ACCESS_DENIED');
   assert.notEqual((await call(opA, '/api/instances/alpha/start', {})).json?.code, 'INSTANCE_ACCESS_DENIED');
   assert.equal((await call(opA, '/API/Instances/beta/start', {})).json?.code, 'INSTANCE_ACCESS_DENIED', 'upper-case paths reach the same routes');
+  // Odd spellings of another server's path never reach a route: denied by the scope or not a route at all.
+  for (const route of ['/api/instances/%62eta/start', '/api/instances/beta/start/', '/api//instances/beta/start', '//api/instances/beta/start', '/api/instances/alpha/../beta/start', '/api/instances/alpha%2F..%2Fbeta/start', '/api/instances/beta%00/start', '/api/monitor/instances/%62eta/history', '/api/remote-instances/%62eta/restart', '/api/Instances//beta/start']) {
+    const response = await call(opA, route, {});
+    assert.ok(response.json?.code === 'INSTANCE_ACCESS_DENIED' || response.status === 404 || response.status === 400, `${route}: ${response.status} ${response.json?.code}`);
+    assert.notEqual(response.status, 200, route);
+  }
+  // Dot segments sent raw (fetch would clean them up before sending): not a way around the check either.
+  for (const rawPath of ['/api/instances/alpha/../beta/start', '/api/instances/./beta/start', '/api/instances/alpha/%2e%2e/beta/start']) {
+    const response = await raw(opA, rawPath);
+    assert.ok(response.json?.code === 'INSTANCE_ACCESS_DENIED' || response.status === 404 || response.status === 400, `${rawPath}: ${response.status} ${response.json?.code}`);
+  }
+  // Both spellings of the allowed server still work.
+  assert.notEqual((await call(opA, '/api/instances/%61lpha/start/', {})).json?.code, 'INSTANCE_ACCESS_DENIED');
   // Global changes are refused for a restricted user, reads of the lists are filtered.
   assert.equal((await call(opA, '/api/runtime/stop', {})).json.code, 'INSTANCE_ACCESS_DENIED');
   assert.deepEqual((await call(opNone, '/api/instances')).json.instances, []);
