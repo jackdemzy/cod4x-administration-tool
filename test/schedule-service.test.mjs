@@ -73,3 +73,10 @@ test('replace keeps ids, caps the list and rejects bad jobs', async () => {
   await assert.rejects(service.replace('a', Array(21).fill({ type: 'backup', trigger: daily })), { code: 'SCHEDULE_JOB_INVALID' });
   await assert.rejects(service.runNow('a', 'zzzzzz'), { code: 'SCHEDULE_JOB_NOT_FOUND' });
 });
+
+test('an instance id that is a property name cannot touch the prototype', async () => {
+  const { service } = setup();
+  for (const id of ['__proto__', 'constructor']) await assert.rejects(service.replace(id, [{ type: 'backup', trigger: daily }]), { code: 'INSTANCE_NOT_FOUND' });
+  assert.deepEqual(await service.list('__proto__'), []);
+  assert.equal({}.polluted, undefined);
+});
