@@ -3091,8 +3091,7 @@ app.put("/api/instances/:id/schedules", requirePermission("server.manage"), inst
   instanceStore.get(req.params.id);
   const jobs = req.body?.jobs;
   if (!req.body || typeof req.body !== "object" || Object.keys(req.body).join(",") !== "jobs" || !Array.isArray(jobs)) throw Object.assign(new Error("SCHEDULE_JOB_INVALID"), { code: "SCHEDULE_JOB_INVALID" });
-  if (jobs.some(job => job?.type === "backup") && !hasPermission(req.auth.role, "config.manage")) throw Object.assign(new Error("SCHEDULE_BACKUP_PERMISSION"), { code: "SCHEDULE_BACKUP_PERMISSION" });
-  return { schedules: await scheduleService.replace(req.params.id, jobs) };
+  return { schedules: await scheduleService.replace(req.params.id, jobs, { canBackup: hasPermission(req.auth.role, "config.manage") }) };
 }));
 app.post("/api/instances/:id/schedules/:jobId/run", requirePermission("server.manage"), instanceRoute(async req => {
   instanceStore.get(req.params.id);

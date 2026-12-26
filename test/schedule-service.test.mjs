@@ -81,3 +81,15 @@ test('an instance id that is a property name cannot touch the prototype', async 
   assert.deepEqual(await service.list('__proto__'), []);
   assert.equal({}.polluted, undefined);
 });
+
+test('without backup permission backup jobs cannot be added, changed or removed, other jobs can', async () => {
+  const { service } = setup();
+  const [backup] = await service.replace('a', [{ type: 'backup', trigger: daily }]);
+  const keep = { id: backup.id, type: 'backup', trigger: daily };
+  const map = { type: 'map', trigger: daily };
+  const denied = { canBackup: false };
+  await assert.rejects(service.replace('a', [map], denied), { code: 'SCHEDULE_BACKUP_PERMISSION' });
+  await assert.rejects(service.replace('a', [{ ...keep, enabled: false }], denied), { code: 'SCHEDULE_BACKUP_PERMISSION' });
+  await assert.rejects(service.replace('a', [keep, { type: 'backup', trigger: daily }], denied), { code: 'SCHEDULE_BACKUP_PERMISSION' });
+  assert.equal((await service.replace('a', [keep, map], denied)).length, 2);
+});
