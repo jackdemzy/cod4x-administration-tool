@@ -1754,9 +1754,11 @@ function UserAdministrationPanel({lang, user}){
   const [error,setError]=useState("");
   const [message,setMessage]=useState("");
   const [form,setForm]=useState({username:"",password:"",role:"viewer"});
+  const [servers,setServers]=useState([]);
 
   async function load(){
     setBusy(true); setError("");
+    apiFetch(apiUrl("/api/instances")).then(r=>r.json()).then(d=>setServers((d.instances||[]).map(i=>({id:i.id,name:i.name||i.id})))).catch(()=>{});
     try{
       const r=await apiFetch(apiUrl("/api/users")); const d=await r.json().catch(()=>({}));
       if(!r.ok) throw new Error(d?.error||`HTTP ${r.status}`); setUsers(d.users||[]);
@@ -1785,6 +1787,12 @@ function UserAdministrationPanel({lang, user}){
     <div style={{display:"grid",gap:6}}>
       {users.map(u=><div key={u.username} style={{display:"grid",gridTemplateColumns:"1.3fr .8fr .8fr auto auto auto auto auto",gap:8,alignItems:"center",background:C.code,border:`1px solid ${C.border}`,borderRadius:5,padding:"8px 10px"}}>
         <span style={{fontSize:11,color:C.text,fontFamily:"monospace"}}>{u.username}</span><select aria-label={de?`Rolle von ${u.username}`:`Role of ${u.username}`} style={{...selectStyle,padding:"5px 7px"}} value={u.role} onChange={e=>update(u.username,{role:e.target.value})}>{["admin","operator","auditor","viewer","monitor"].map(r=><option key={r}>{r}</option>)}</select><span style={{fontSize:10,color:u.disabled?C.danger:C.success}}>{u.disabled?(de?"DEAKTIVIERT":"DISABLED"):(de?"AKTIV":"ACTIVE")}</span><label title={de?"Fernzugriff (Block 24b)":"Remote access (Block 24b)"} style={{fontSize:10,color:u.remoteAccess?C.success:C.muted,display:"flex",gap:4,alignItems:"center"}}><input type="checkbox" checked={u.remoteAccess===true} onChange={e=>update(u.username,{remoteAccess:e.target.checked})}/>{de?"Fern":"Remote"}{u.totpEnabled?" · 2FA":""}</label><label title={de?"Fernaktionen: Nachricht, Kick, Neustart vom Handy (Block 24d, nur admin/operator)":"Remote actions: message, kick, restart from the phone (Block 24d, admin/operator only)"} style={{fontSize:10,color:u.remoteActions?C.success:C.muted,display:"flex",gap:4,alignItems:"center"}}><input type="checkbox" checked={u.remoteActions===true} disabled={!["admin","operator"].includes(u.role)} onChange={e=>update(u.username,{remoteActions:e.target.checked})}/>{de?"Aktionen":"Actions"}</label>{u.totpEnabled?<button onClick={()=>{ if(window.confirm(de?`Zweiten Faktor von ${u.username} zurücksetzen? Fern-Sitzungen enden sofort.`:`Reset the second factor of ${u.username}? Remote sessions end at once.`)) update(u.username,{totpReset:true}); }} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{de?"2FA zurücksetzen":"Reset 2FA"}</button>:<span/>}<button onClick={()=>update(u.username,{disabled:!u.disabled})} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{u.disabled?(de?"Aktivieren":"Enable"):(de?"Deaktivieren":"Disable")}</button><button onClick={()=>revoke(u.username)} style={{...buttonStyle,padding:"5px 8px",fontSize:10}}>{de?"Sessions widerrufen":"Revoke sessions"}</button>
+        {u.role!=="admin"&&<div data-testid={`server-access-${u.username}`} style={{gridColumn:"1 / -1",display:"flex",flexWrap:"wrap",gap:10,alignItems:"center",fontSize:10,color:C.muted}}>
+          <span>{de?"Server:":"Servers:"}</span>
+          <label style={{display:"flex",gap:4,alignItems:"center",color:u.instances===null?C.success:C.muted}}><input type="checkbox" checked={u.instances===null} onChange={e=>update(u.username,{instances:e.target.checked?null:[]})}/>{de?"alle":"all"}</label>
+          {u.instances!==null&&servers.map(sv=><label key={sv.id} style={{display:"flex",gap:4,alignItems:"center"}}><input type="checkbox" checked={u.instances.includes(sv.id)} onChange={e=>update(u.username,{instances:e.target.checked?[...u.instances,sv.id]:u.instances.filter(x=>x!==sv.id)})}/>{sv.name}</label>)}
+          {u.instances!==null&&u.instances.length===0&&<span>{de?"kein Server erlaubt":"no server allowed"}</span>}
+        </div>}
       </div>)}
     </div>
   </Section>;

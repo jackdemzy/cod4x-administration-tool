@@ -41,6 +41,7 @@ import { LoopbackPortGuard } from "./lib/loopback-port-guard.mjs";
 import { assertCoreBuildMatches, readCoreBuildForSha256 } from "./lib/core-build-version.mjs";
 import { InstanceCredentialService } from "./lib/instance-credential-service.mjs";
 import { RemoteHostStore } from "./lib/remote-host-store.mjs";
+import { createInstanceScope, parseInstances, storedInstances } from "./lib/instance-access.mjs";
 import { RemoteInstanceStore } from "./lib/remote-instance-store.mjs";
 import { RemoteStateStore } from "./lib/remote-runtime-state.mjs";
 import { RemoteHostService, sshSubjectResolver } from "./lib/remote-host-service.mjs";
@@ -289,7 +290,7 @@ function normalizeRemoteFields(row) {
   const totp = row?.totp && typeof row.totp.secret === "string" && /^[A-Z2-7]{32}$/.test(row.totp.secret)
     ? { secret: row.totp.secret, lastStep: Number.isInteger(row.totp.lastStep) ? row.totp.lastStep : null, enabledAt: typeof row.totp.enabledAt === "string" ? row.totp.enabledAt : null } : null;
   const recovery = totp && Array.isArray(row.recovery) ? row.recovery.filter(entry => entry && /^[0-9a-f]{32}$/.test(entry.salt) && /^[0-9a-f]{64}$/.test(entry.hash)).slice(0, 10).map(({ salt, hash }) => ({ salt, hash })) : [];
-  return { remoteAccess: row?.remoteAccess === true, remoteActions: row?.remoteActions === true, totp, recovery };
+  return { remoteAccess: row?.remoteAccess === true, remoteActions: row?.remoteActions === true, totp, recovery, instances: storedInstances(row?.instances) };
 }
 
 function findAuthUser(username) {
@@ -297,7 +298,7 @@ function findAuthUser(username) {
 }
 
 function sanitizeUserMetadata(user) {
-  return { username: user.username, role: user.role, disabled: user.disabled === true, createdAt: user.createdAt || null, updatedAt: user.updatedAt || null, remoteAccess: user.remoteAccess === true, remoteActions: user.remoteActions === true, totpEnabled: Boolean(user.totp), recoveryRemaining: user.totp ? (user.recovery || []).length : 0 };
+  return { username: user.username, role: user.role, disabled: user.disabled === true, createdAt: user.createdAt || null, updatedAt: user.updatedAt || null, remoteAccess: user.remoteAccess === true, remoteActions: user.remoteActions === true, instances: Array.isArray(user.instances) ? user.instances : null, totpEnabled: Boolean(user.totp), recoveryRemaining: user.totp ? (user.recovery || []).length : 0 };
 }
 
 async function saveAuthUser(next) {
@@ -586,6 +587,14 @@ app.use("/api", (req, res, next) => {
 });
 const jsonBody = express.json({ limit: "64kb" }), b3PluginJsonBody = express.json({ limit: "2mb" });
 app.use((req, res, next) => (isB3PluginTextRequest(req) ? b3PluginJsonBody : jsonBody)(req, res, next));
+// Rights per server: a user with a server list only reaches these servers (lib/instance-access.mjs).
+const instanceScopeDeny = (req, res, instanceId) => {
+  const session = getAuthSession(req);
+  auditDenial({ username: session?.username, role: session?.role, permission: "instance.access", method: req.method });
+  res.status(403).json({ ok: false, code: "INSTANCE_ACCESS_DENIED", error: "Permission denied", ...(instanceId ? { instanceId } : {}) });
+};
+const instanceScopeFor = (session, options = {}) => createInstanceScope({ session, user: findAuthUser, onDeny: instanceScopeDeny, ...options });
+app.use("/api", instanceScopeFor(getAuthSession));
 // Plugin bodies can hold tokens: a malformed or oversized body gets a fixed
 // code, never the parser message, and is not passed to the default handler (which logs).
 app.use((error, req, res, next) => {
@@ -1338,9 +1347,11 @@ app.post("/api/users", requirePermission("user.manage"), async (req, res) => {
     const passwordError = validateAuthPassword(password);
     if (passwordError) return res.status(400).json({ ok: false, error: passwordError });
     if (!role) return res.status(400).json({ ok: false, error: "Invalid role." });
+    const instances = req.body?.instances === undefined ? null : parseInstances(req.body.instances);
+    if (instances === undefined) return res.status(400).json({ ok: false, error: "instances must be null (all servers) or a list of up to 100 server ids." });
     const passwordHash = hashAuthPassword(password);
     const now = new Date().toISOString();
-    const user = { version: 1, username, role, passwordHash, disabled: false, createdAt: now, updatedAt: now };
+    const user = { version: 1, username, role, passwordHash, disabled: false, createdAt: now, updatedAt: now, instances };
     const conflict = await withUserChangeLock(async () => {
       if (authUsers.has(username.toLowerCase())) return "User already exists.";
       if (authUsers.size >= 100) return "At most 100 users allowed.";
@@ -1350,7 +1361,7 @@ app.post("/api/users", requirePermission("user.manage"), async (req, res) => {
       return null;
     });
     if (conflict) return res.status(409).json({ ok: false, error: conflict });
-    audit("info", "user.created", { actor: req.auth.username, username, role });
+    audit("info", "user.created", { actor: req.auth.username, username, role, instances });
     res.status(201).json({ ok: true, user: sanitizeUserMetadata(user) });
   } catch (e) {
     usersSaveFailure(res, e);
@@ -1367,6 +1378,8 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     if (req.body?.disabled === true && target.username.toLowerCase() === req.auth.username.toLowerCase()) return res.status(400).json({ ok: false, error: "Your own admin account cannot be disabled." });
     if (req.body?.remoteAccess !== undefined && typeof req.body.remoteAccess !== "boolean") return res.status(400).json({ ok: false, error: "remoteAccess must be true or false." });
     if (req.body?.remoteActions !== undefined && typeof req.body.remoteActions !== "boolean") return res.status(400).json({ ok: false, error: "remoteActions must be true or false." });
+    const nextInstances = req.body?.instances === undefined ? undefined : parseInstances(req.body.instances);
+    if (nextInstances === undefined && req.body?.instances !== undefined) return res.status(400).json({ ok: false, error: "instances must be null (all servers) or a list of up to 100 server ids." });
     // Everything is checked before anything changes (N-7: a refused password used to leave the new role in memory).
     const newPassword = typeof req.body?.password === "string" && req.body.password.length ? req.body.password : null;
     if (newPassword) { const passwordError = validateAuthPassword(newPassword); if (passwordError) return res.status(400).json({ ok: false, error: passwordError }); }
@@ -1387,6 +1400,7 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
       if (req.body?.disabled !== undefined) target.disabled = Boolean(req.body.disabled);
       if (req.body?.remoteAccess !== undefined) target.remoteAccess = req.body.remoteAccess;
       if (req.body?.remoteActions !== undefined) target.remoteActions = req.body.remoteActions;
+      if (nextInstances !== undefined) target.instances = nextInstances;
       if (req.body?.totpReset === true) { target.totp = null; target.recovery = []; }
       if (passwordHash) target.passwordHash = passwordHash;
       target.updatedAt = new Date().toISOString();
@@ -1414,7 +1428,7 @@ app.patch("/api/users/:username", requirePermission("user.manage"), async (req, 
     else if (roleChanged) remoteSessions.setRole(target.username, target.role);
     if (newPassword || target.disabled) for (const [token, session] of authSessions) if (session.username.toLowerCase() === target.username.toLowerCase()) authSessions.delete(token);
     for (const session of authSessions.values()) if (session.username.toLowerCase() === target.username.toLowerCase()) session.role = target.role;
-    audit("info", "user.updated", { actor: req.auth.username, username: target.username, role: target.role, disabled: target.disabled, remoteAccess: target.remoteAccess === true, remoteActions: target.remoteActions === true, totpReset: req.body?.totpReset === true, remoteSessionsRevoked: remoteRevoked });
+    audit("info", "user.updated", { actor: req.auth.username, username: target.username, role: target.role, disabled: target.disabled, remoteAccess: target.remoteAccess === true, remoteActions: target.remoteActions === true, instances: target.instances ?? null, totpReset: req.body?.totpReset === true, remoteSessionsRevoked: remoteRevoked });
     res.json({ ok: true, user: sanitizeUserMetadata(target) });
   } catch (e) {
     usersSaveFailure(res, e);
@@ -2526,7 +2540,7 @@ function backupUsersHaveAdmin(text) {
 // changed or is gone, as PATCH /api/users does for each narrowing change.
 // Runs inside withAuthUsersLock, right after users.json was replaced; writes through writeAuthUsersFile.
 async function applyRestoredUsers() {
-  const fingerprint = user => user ? JSON.stringify([user.role, user.passwordHash, user.disabled === true, user.remoteAccess === true, user.remoteActions === true, user.totp?.secret || null, user.recovery || []]) : null;
+  const fingerprint = user => user ? JSON.stringify([user.role, user.passwordHash, user.disabled === true, user.remoteAccess === true, user.remoteActions === true, user.instances ?? null, user.totp?.secret || null, user.recovery || []]) : null;
   const before = new Map([...authUsers].map(([name, user]) => [name, fingerprint(user)]));
   const steps = new Map([...authUsers].filter(([, user]) => user.totp).map(([name, user]) => [name, { ...user.totp }]));
   await loadAuthUsers({ save: writeAuthUsersFile });
@@ -3547,6 +3561,7 @@ async function consumeSecondFactor(username, code, { totpOnly = false } = {}) {
   return { ok: true, method: "recovery", remaining: user.recovery.length };
 }
 const remoteApp = createRemoteGateway({
+  scope: session => instanceScopeFor(session, { globalWrites: false }),
   login: remoteLogin, verifySecondFactor: remoteSecondFactor, hasPermission, sessions: remoteSessions, throttle: loginThrottle, proxyThrottle: remoteProxyThrottle, userThrottle: remoteUserThrottle, persistThrottles: () => saveThrottles(),
   policy: () => ({ proxy: remoteState.settings.mode === "proxy" }), audit: (level, event, details) => audit(level, event, details),
   // Block 24d: the same services as the admin tool; actor is marked as remote.
