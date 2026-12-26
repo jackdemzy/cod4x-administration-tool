@@ -86,6 +86,7 @@ Version 4.22.0 · release candidate (development source; releases are drafted by
 ## B3 (Big Brother Bot)
 
 - Start / stop / monitor per server
+- Optional Prometheus metrics: set `COD4X_METRICS_TOKEN` (32+ characters) and scrape `GET /api/metrics` on the backend with `Authorization: Bearer <token>` (server up, players, latency, host CPU/memory/disk). Off without the token. The backend listens on loopback; to scrape from another machine put a reverse proxy in front and list its host name in `COD4X_ALLOWED_HOSTS`.
 - Health checks, logs, root cause first
 - MySQL/MariaDB setup with verified backup
 - Players, admins, bans, warnings

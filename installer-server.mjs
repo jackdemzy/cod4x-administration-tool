@@ -27,6 +27,7 @@ import { promisify } from "node:util";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
 import { rotateGameLogs, capGameLogs, GAME_LOG_CAP_INTERVAL_MS } from "./lib/game-log-rotation.mjs";
+import { ScheduleService } from "./lib/schedule-service.mjs";
 import { renameWithRetry } from "./lib/atomic-rename.mjs";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -67,7 +68,11 @@ import { RestorePointStore } from "./lib/restore-points.mjs";
 import { installArtifacts, extractArchive, artifactUrl, restoreFilesPoint, snapshotFiles, assertSafeChildPath as assertInsideRoot, DEFAULT_RUNTIME_SUBJECT } from "./lib/archive-install.mjs";
 import { guardedChange } from "./lib/restore-guard.mjs";
 import { MonitorStore, monitorRange } from "./lib/monitor-store.mjs";
+import { renderMetrics, metricsTokenValid } from "./lib/monitor-metrics.mjs";
 import { MonitorCollector } from "./lib/monitor-collector.mjs";
+import { PlayerStore } from "./lib/player-store.mjs";
+import { PlayerTracker } from "./lib/player-tracker.mjs";
+import { PlayerService } from "./lib/player-service.mjs";
 import { MonitorHost } from "./lib/monitor-host.mjs";
 import { MonitorAlerts } from "./lib/monitor-alerts.mjs";
 import { AlertNotifier } from "./lib/alert-notifier.mjs";
@@ -468,7 +473,7 @@ const cloneBringsCode = body => body.serverCore !== undefined || body.basePath !
 const RBAC_ENDPOINT_BINDINGS = Object.freeze([
   { area: "installation", permission: "install.execute", routes: ["POST /api/installer"] },
   { area: "updates", permission: "update.execute", routes: ["GET /api/fpschallenge/anticheat/download/:version"] },
-  { area: "server", permission: "server.manage", routes: ["POST /api/server/start", "POST /api/runtime/start", "POST /api/runtime/stop", "POST /api/runtime/restart", "POST /api/rcon/execute", "POST /api/instances/:id/rcon/connect", "POST /api/instances/:id/rcon/command", "POST /api/instances/:id/join-diagnosis", "POST /api/admin/test"] },
+  { area: "server", permission: "server.manage", routes: ["POST /api/server/start", "POST /api/runtime/start", "POST /api/runtime/stop", "POST /api/runtime/restart", "POST /api/rcon/execute", "POST /api/instances/:id/rcon/connect", "POST /api/instances/:id/rcon/command", "POST /api/instances/:id/join-diagnosis", "GET /api/instances/:id/schedules", "PUT /api/instances/:id/schedules", "POST /api/instances/:id/schedules/:jobId/run", "POST /api/admin/test"] },
   { area: "restore-points", permission: "config.manage", routes: ["GET /api/instances/:id/restore-points", "POST /api/instances/:id/restore-points", "GET /api/instances/:id/restore-points/:pointId/integrity", "POST /api/instances/:id/restore-points/:pointId/restore", "GET /api/runtime/restore-points", "POST /api/runtime/restore-points", "GET /api/runtime/restore-points/:pointId/integrity"] },
   { area: "configuration", permission: "config.manage", routes: ["GET /api/policy", "POST /api/policy/validate", "POST /api/policy/save", "GET /api/config/profiles", "POST /api/config/profiles/save", "POST /api/config/profiles/activate", "POST /api/config/profiles/delete"] },
   { area: "diagnostics", permission: "diagnostics.read", routes: ["GET /api/diagnostics", "GET /api/runtime/status"] },
@@ -2825,6 +2830,17 @@ const rconService = new InstanceRconService({ resolveInstance: id => instanceSto
     const launched = instanceManager.launchedWith(id);
     return launched?.b3hide && launched.runId === (await instanceManager.runtime(id)).state?.runId ? "b3hide" : "core";
   } });
+// Native player history and ban list (no B3). Bans are enforced by CONTROL kicking after the join, only while CONTROL runs.
+const playerStore = new PlayerStore({ file: dataPath("data", "players.json") });
+const playerTracker = new PlayerTracker({ store: playerStore, rcon: rconService, audit,
+  listInstances: () => { try { return instanceStore.list(); } catch { return []; } },
+  // A vault-free UDP probe first: a dead or hanging core must not hold the vault scope for a whole RCON timeout.
+  isRunning: async id => {
+    if ((await instanceManager.runtime(id)).state?.status !== "RUNNING") return false;
+    try { await new RconClient({ port: instanceStore.get(id).port, timeoutMs: 800 }).probe(); return true; } catch { return false; }
+  } });
+const playerService = new PlayerService({ store: playerStore, tracker: playerTracker, audit });
+playerStore.load().then(() => { if (process.env.COD4X_PLAYER_TRACKER !== "off") playerTracker.start(); }).catch(error => audit("warn", "players.load_failed", { code: error.code || "PLAYERS_LOAD_FAILED" }));
 // Master audit events carry instance, run and fixed codes only, never the token.
 const masterService = new InstanceMasterService({ resolveInstance: id => instanceStore.get(id), runtimeFor: id => instanceManager.runtime(id), credentialService, audit });
 // B3 runtime (Block 12): separate processes; events are audited, never the output.
@@ -2935,7 +2951,7 @@ function instanceRoute(action, status = 200) {
       res.status(status).json({ ok: true, correlationId, ...result });
     } catch (error) {
       audit("warn", "instance.operation.blocked", { correlationId, method: req.method, route: req.route.path, actor: req.auth.username, instanceId: req.params.id || null, code: error.code || "INSTANCE_OPERATION_FAILED", error: error.message });
-      const code = error.code === "VAULT_LOCKED" ? 423 : ["IW4M_SERVER_UNREACHABLE", "IW4M_API_FAILED", "IW4M_LOGIN_FAILED"].includes(error.code) ? 502 : error.code === "INSTANCE_NOT_FOUND" ? 404 : error.code === "INSTANCE_REGISTRY_UNAVAILABLE" ? 503 : ["CONFIG_CONFLICT", "CONFIG_OPERATION_BUSY", "INSTANCE_OPERATION_BUSY", "INSTANCE_RUNTIME_BUSY", "MASTER_VERIFY_BUSY", "INSTANCE_NETWORK_CONFIG_PINNED", "PLUGIN_EXISTS", "B3_RUNTIME_BUSY", "B3_ALREADY_RUNNING", "B3_RUNNING", "B3_DATABASE_BUSY", "B3_INTEGRATION_BUSY", "B3_PLUGIN_CONFLICT", "RECOVERY_REQUIRED", "IW4M_RUNTIME_BUSY", "IW4M_RUNNING", "IW4M_PORT_IN_USE", "IW4M_B3_CONFLICT", "B3_IW4M_CONFLICT", "IW4M_NOT_RUNNING"].includes(error.code) ? 409 : ["INSTANCE_NETWORK_CONFIRMATION_REQUIRED", "EBC_CONFIRMATION_REQUIRED", "RESTORE_POINT_CONFIRMATION_REQUIRED"].includes(error.code) ? 428 : error.code === "RESTORE_POINT_CODE_PERMISSION" ? 403 : error.code === "RESTORE_POINT_NOT_FOUND" ? 404 : 400;
+      const code = error.code === "VAULT_LOCKED" ? 423 : ["IW4M_SERVER_UNREACHABLE", "IW4M_API_FAILED", "IW4M_LOGIN_FAILED"].includes(error.code) ? 502 : error.code === "INSTANCE_NOT_FOUND" ? 404 : error.code === "INSTANCE_REGISTRY_UNAVAILABLE" ? 503 : ["CONFIG_CONFLICT", "CONFIG_OPERATION_BUSY", "INSTANCE_OPERATION_BUSY", "INSTANCE_RUNTIME_BUSY", "MASTER_VERIFY_BUSY", "INSTANCE_NETWORK_CONFIG_PINNED", "PLUGIN_EXISTS", "B3_RUNTIME_BUSY", "B3_ALREADY_RUNNING", "B3_RUNNING", "B3_DATABASE_BUSY", "B3_INTEGRATION_BUSY", "B3_PLUGIN_CONFLICT", "RECOVERY_REQUIRED", "IW4M_RUNTIME_BUSY", "IW4M_RUNNING", "IW4M_PORT_IN_USE", "IW4M_B3_CONFLICT", "B3_IW4M_CONFLICT", "IW4M_NOT_RUNNING", "SCHEDULE_BUSY"].includes(error.code) ? 409 : ["INSTANCE_NETWORK_CONFIRMATION_REQUIRED", "EBC_CONFIRMATION_REQUIRED", "RESTORE_POINT_CONFIRMATION_REQUIRED"].includes(error.code) ? 428 : ["RESTORE_POINT_CODE_PERMISSION", "SCHEDULE_BACKUP_PERMISSION"].includes(error.code) ? 403 : ["RESTORE_POINT_NOT_FOUND", "SCHEDULE_JOB_NOT_FOUND"].includes(error.code) ? 404 : 400;
       // Start blockers carry only their code and plugin name, so the UI can say which plugin blocks.
       const blockers = publicBlockers(error);
       res.status(code).json({ ok: false, correlationId, code: error.code || "INSTANCE_OPERATION_FAILED", error: error.message, ...(Number.isInteger(error.line) ? { line: error.line } : {}), ...(blockers ? { blockers } : {}), ...(typeof error.safetyPointId === "string" ? { safetyPointId: error.safetyPointId, rolledBack: error.rolledBack === true, recoveryRequired: error.recoveryRequired === true } : {}) });
@@ -3085,6 +3101,34 @@ app.post("/api/instances/:id/restore-points/:pointId/restore", requirePermission
     throw Object.assign(new Error("RESTORE_POINT_FAILED"), { code: "RESTORE_POINT_FAILED", safetyPointId: error.safetyPointId, rolledBack: error.rolledBack, recoveryRequired: error.recoveryRequired });
   });
 }));
+// Schedules per instance (restart, backup, announcements, map change). A backup job needs config.manage as well.
+const SCHEDULES_FILE = path.resolve(process.env.COD4X_SCHEDULES_FILE || dataPath("config", "schedules.json"));
+const scheduleService = new ScheduleService({
+  load: async () => { try { return JSON.parse(await fs.readFile(SCHEDULES_FILE, "utf8")); } catch (error) { if (error.code === "ENOENT") return null; throw error; } },
+  save: data => atomicWriteJson(SCHEDULES_FILE, data),
+  audit,
+  actions: {
+    running: id => instanceManager.status(id).then(status => status.runtime?.status === "RUNNING", () => false),
+    say: (id, text) => rconService.say(id, text, "schedule"),
+    execute: (id, command) => rconService.execute(id, command, "schedule"),
+    restart: id => instanceManager.launch(id, true),
+    backup: id => instanceManager.createRestorePoint(id, { actor: "schedule" }),
+  },
+});
+app.get("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => { instanceStore.get(req.params.id); return { schedules: await scheduleService.list(req.params.id) }; }));
+app.put("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => {
+  instanceStore.get(req.params.id);
+  const jobs = req.body?.jobs;
+  if (!req.body || typeof req.body !== "object" || Object.keys(req.body).join(",") !== "jobs" || !Array.isArray(jobs)) throw Object.assign(new Error("SCHEDULE_JOB_INVALID"), { code: "SCHEDULE_JOB_INVALID" });
+  return { schedules: await scheduleService.replace(req.params.id, jobs, { canBackup: hasPermission(req.auth.role, "config.manage") }) };
+}));
+app.post("/api/instances/:id/schedules/:jobId/run", requirePermission("server.manage"), instanceRoute(async req => {
+  instanceStore.get(req.params.id);
+  const job = (await scheduleService.list(req.params.id)).find(entry => entry.id === req.params.jobId);
+  if (job?.type === "backup" && !hasPermission(req.auth.role, "config.manage")) throw Object.assign(new Error("SCHEDULE_BACKUP_PERMISSION"), { code: "SCHEDULE_BACKUP_PERMISSION" });
+  return { job: await scheduleService.runNow(req.params.id, req.params.jobId) };
+}));
+if (process.env.COD4X_SCHEDULES !== "off") setInterval(() => { scheduleService.tick().catch(error => audit("warn", "schedule.tick_failed", { code: error.code || "SCHEDULE_TICK_FAILED" })); }, 30_000).unref();
 app.post("/api/instances/:id/core", requirePermission("server.code"), instanceRoute(async req => instanceManager.changeCore(req.params.id, req.body, req.auth.username)));
 // The server package arrives as the request body (zip or tar.gz), after the permission check; no path input.
 app.post("/api/instances/:id/core/support", requirePermission("server.code"), express.raw({ type: "application/octet-stream", limit: "64mb" }), instanceRoute(async req => instanceManager.importCoreSupport(req.params.id, req.body, req.auth.username)));
@@ -3217,6 +3261,13 @@ app.post("/api/instances/:id/iw4m/stop", requirePermission("server.manage"), ins
 app.post("/api/instances/:id/iw4m/restart", requirePermission("server.manage"), instanceRoute(async req => ({ iw4m: await iw4mService.restart(req.params.id, iw4mActor(req)) })));
 const iw4mQuery = (name, params) => instanceRoute(async req => ({ result: await iw4mService.query(req.params.id, name, params(req), { full: iw4mFull(req) }) }));
 const pageOf = req => ({ offset: queryInt(req.query.offset) ?? 0, limit: queryInt(req.query.limit) ?? 25 });
+// Native players and bans: read needs diagnostics.read, changes server.manage, full ids/IPs config.manage.
+const playersFull = req => hasPermission(req.auth.role, "config.manage");
+app.get("/api/players", requirePermission("diagnostics.read"), instanceRoute(async req => ({ players: playerService.list({ search: req.query.search, ...pageOf(req) }, playersFull(req)) })));
+app.get("/api/players/:id", requirePermission("diagnostics.read"), instanceRoute(async req => ({ player: playerService.get(req.params.id, playersFull(req)) })));
+app.get("/api/bans", requirePermission("diagnostics.read"), instanceRoute(async req => ({ bans: playerService.bans(pageOf(req), playersFull(req)) })));
+app.post("/api/bans", requirePermission("server.manage"), instanceRoute(async req => ({ result: await playerService.ban(req.body, req.auth.username) })));
+app.post("/api/bans/:id/revoke", requirePermission("server.manage"), instanceRoute(async req => ({ result: await playerService.revoke(req.params.id, req.auth.username) })));
 app.get("/api/instances/:id/iw4m/players", requirePermission("diagnostics.read"), iw4mQuery("players", req => ({ ...(req.query.search ? { search: String(req.query.search) } : {}), ...pageOf(req) })));
 app.get("/api/instances/:id/iw4m/players/:clientId", requirePermission("diagnostics.read"), iw4mQuery("player", req => ({ clientId: Number(req.params.clientId) })));
 app.get("/api/instances/:id/iw4m/privileged", requirePermission("diagnostics.read"), iw4mQuery("privileged", () => ({})));
@@ -3380,12 +3431,13 @@ async function capRunningGameLogs() {
     let local = [];
     try { local = instanceStore.list(); } catch { local = []; }
     for (const instance of local) {
-      try { if ((await instanceManager.runtime(instance.id)).state?.status === "RUNNING") homes.push(instance.homePath); } catch { /* next instance */ }
+      try { if ((await instanceManager.runtime(instance.id)).state?.status === "RUNNING") { homes.push(path.join(instance.homePath, "main")); if (instance.fsGame) homes.push(path.join(instance.homePath, ...instance.fsGame.split("/"))); } } catch { /* next instance */ }
     }
     const standard = defaultRuntime.state;
-    if (standard?.status === "RUNNING" && standard.filesystemHomePath) homes.push(standard.filesystemHomePath);
+    if (standard?.status === "RUNNING" && standard.filesystemHomePath) homes.push(path.join(standard.filesystemHomePath, "main"));
+    // homes holds the log folders: main, plus the fs_game folder where the core writes games_mp.log with a mod
     for (const home of homes) {
-      const capped = await capGameLogs(path.join(home, "main")).catch(() => []);
+      const capped = await capGameLogs(home).catch(() => []);
       if (capped.length) audit("info", "server.game_logs.capped", { logs: capped });
     }
     for (const instance of await remoteMonitor.listInstances().catch(() => [])) {
@@ -3411,6 +3463,12 @@ const monitorInstance = id => {
   } catch { throw Object.assign(new Error("INSTANCE_NOT_FOUND"), { code: "INSTANCE_NOT_FOUND" }); }
 };
 const monitorRead = requirePermission("monitor.read", { quietAllowed: true });
+// Prometheus scrape: off (404) unless COD4X_METRICS_TOKEN is set; the token is the only credential and reads nothing but the live numbers.
+app.get("/api/metrics", (req, res) => {
+  if (!process.env.COD4X_METRICS_TOKEN) return res.status(404).json({ ok: false, code: "NOT_FOUND", error: "Not found." });
+  if (!metricsTokenValid(process.env.COD4X_METRICS_TOKEN, req.headers.authorization)) return res.status(401).json({ ok: false, code: "METRICS_TOKEN_INVALID", error: "Metrics token required." });
+  res.set("Cache-Control", "no-store").type("text/plain; version=0.0.4").send(renderMetrics(monitorCollector.overview()));
+});
 app.get("/api/monitor/overview", monitorRead, monitorRoute(async () => ({ monitor: monitorCollector.overview() })));
 app.get("/api/monitor/instances/:id/history", monitorRead, monitorRoute(async req => { monitorInstance(req.params.id); return { history: await monitorStore.history(req.params.id, String(req.query.range || "24h")) }; }));
 // Console lines of an outage only with diagnostics.read (the monitor role sees the cause line).
