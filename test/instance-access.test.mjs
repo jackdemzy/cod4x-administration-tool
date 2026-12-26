@@ -53,11 +53,46 @@ test('scope: lists are filtered, global writes are refused only where asked', ()
   const body = { instances: [{ id: 'alpha' }, { id: 'other' }], root: 'x' };
   assert.deepEqual(run('a', 'GET', '/instances', { body }).body, { instances: [{ id: 'alpha' }], root: 'x' });
   assert.deepEqual(run('a', 'GET', '/remote-instances', { body: { instances: [{ id: 'beta' }, { id: 'alpha' }] } }).body.instances, [{ id: 'beta' }]);
-  assert.deepEqual(run('a', 'GET', '/monitor/overview', { body: { instances: [{ id: 'rmt_beta' }, { id: 'other' }] } }).body.instances, [{ id: 'rmt_beta' }]);
+  assert.deepEqual(run('a', 'GET', '/monitor/overview', { body: { ok: true, monitor: { host: 1, instances: [{ id: 'rmt_beta' }, { id: 'other' }] } } }).body.monitor, { host: 1, instances: [{ id: 'rmt_beta' }] });
   assert.deepEqual(run('none', 'GET', '/instances', { body }).body.instances, []);
   assert.equal(run('a', 'POST', '/runtime/start').denied, 'global');
   assert.equal(run('a', 'POST', '/instances').denied, 'global');
   assert.equal(run('a', 'POST', '/auth/logout').nexted, true);
   assert.equal(run('a', 'GET', '/runtime/status').nexted, true);
   assert.equal(run('a', 'POST', '/login', { globalWrites: false }).nexted, true);
+});
+
+test('remote gateway: a restricted user reaches only their servers (monitor and actions)', async t => {
+  const fs = await import('node:fs/promises'), os = await import('node:os'), path = await import('node:path');
+  const { createRemoteGateway, listenRemoteGateway } = await import('../lib/remote-gateway.mjs');
+  const { RemoteSessions } = await import('../lib/remote-sessions.mjs');
+  const { LoginThrottle } = await import('../lib/login-throttle.mjs');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-scope-gw-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const accounts = { a: { username: 'a', role: 'operator', instances: ['alpha'], remoteAccess: true, totpEnabled: true }, free: { username: 'free', role: 'operator', remoteAccess: true, totpEnabled: true } };
+  const said = [];
+  const app = createRemoteGateway({
+    login: async ({ username }) => accounts[username] || null,
+    verifySecondFactor: async () => ({ ok: true, method: 'totp' }),
+    hasPermission: () => true,
+    monitor: { overview: async () => ({ instances: [{ id: 'alpha' }, { id: 'beta' }] }), history: async id => ({ id }), events: async () => ({ events: [] }) },
+    sessions: new RemoteSessions(), throttle: new LoginThrottle(), policy: () => ({ proxy: false }), staticDir: dir,
+    actions: { allowed: () => true, players: async () => ({ players: [] }), say: async id => { said.push(id); return { said: true }; }, kick: async () => ({}), restart: async () => ({}), notify: () => {} },
+    scope: session => createInstanceScope({ session, user: name => accounts[name], globalWrites: false, onDeny: (_req, res, id) => res.status(403).json({ ok: false, code: 'INSTANCE_ACCESS_DENIED', instanceId: id }) }),
+  });
+  const server = await listenRemoteGateway(app, { host: '127.0.0.1', port: 0 });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const login = async username => (await fetch(`${base}/remote/api/login`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify({ username, password: 'x', code: '123456' }) })).headers.get('set-cookie').split(';')[0];
+  const get = async (cookie, route) => { const r = await fetch(base + route, { headers: { cookie } }); return { status: r.status, json: await r.json().catch(() => null) }; };
+  const a = await login('a'), free = await login('free');
+  assert.deepEqual((await get(a, '/remote/api/monitor/overview')).json.monitor.instances, [{ id: 'alpha' }]);
+  assert.equal((await get(free, '/remote/api/monitor/overview')).json.monitor.instances.length, 2);
+  assert.equal((await get(a, '/remote/api/monitor/instances/alpha/history')).status, 200);
+  const denied = await get(a, '/remote/api/monitor/instances/beta/history');
+  assert.equal(denied.status, 403); assert.equal(denied.json.code, 'INSTANCE_ACCESS_DENIED');
+  assert.equal((await get(free, '/remote/api/monitor/instances/beta/history')).status, 200);
+  const say = await fetch(`${base}/remote/api/instances/beta/say`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, cookie: a }, body: JSON.stringify({ text: 'hi' }) });
+  assert.equal(say.status, 403);
+  assert.deepEqual(said, [], 'the action never ran');
 });
