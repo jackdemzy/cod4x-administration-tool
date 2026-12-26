@@ -76,7 +76,8 @@ test('replace keeps ids, caps the list and rejects bad jobs', async () => {
 
 test('an instance id that is a property name cannot touch the prototype', async () => {
   const { service } = setup();
-  for (const id of ['__proto__', 'constructor']) await assert.rejects(service.replace(id, [{ type: 'backup', trigger: daily }]), { code: 'INSTANCE_NOT_FOUND' });
+  await assert.rejects(service.replace('__proto__', [{ type: 'backup', trigger: daily }]), { code: 'INSTANCE_NOT_FOUND' });
+  assert.equal((await service.replace('constructor', [{ type: 'backup', trigger: daily }])).length, 1); // a Map key, not a property
   assert.deepEqual(await service.list('__proto__'), []);
   assert.equal({}.polluted, undefined);
 });
