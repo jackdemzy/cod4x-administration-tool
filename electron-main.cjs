@@ -14,7 +14,7 @@ const {isAppPage,externalUrlAllowed,desktopHeaderAllowed,permissionAllowed,remem
 const {openCappedLog}=require('./lib/capped-log.cjs');
 const {createReadyWatcher}=require('./lib/backend-ready.cjs');
 // The packaged app has no menu bar, no developer tools and no reload shortcuts (lib/electron-app-menu.cjs).
-const {devToolsAllowed,appMenuTemplate}=require('./lib/electron-app-menu.cjs');
+const {devToolsAllowed,appMenuTemplate,zoomLevelFor}=require('./lib/electron-app-menu.cjs');
 const {renameWithRetry}=require('./lib/atomic-rename.cjs');
 const APP_INDEX=path.join(__dirname,'dist','index.html');
 // Native security check 2026-12-07 (low finding 1): a packaged app started with a remote debugging or
@@ -193,6 +193,10 @@ function waitForBackend(retries=1200){
 async function createWindow(){
   const win=new BrowserWindow({width:1440,height:960,minWidth:1100,minHeight:720,backgroundColor:'#09090f',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,devTools:devToolsAllowed(app.isPackaged),preload:path.join(__dirname,'electron-preload.cjs')}});
   mainWebContentsId=win.webContents.id;
+  if(app.isPackaged) win.webContents.on('before-input-event',(event,input)=>{ // development runs keep the default menu's zoom
+    const level=zoomLevelFor(input,win.webContents.getZoomLevel(),process.platform);
+    if(level!==null){ event.preventDefault(); win.webContents.setZoomLevel(level); }
+  });
   win.webContents.session.webRequest.onBeforeSendHeaders({urls:[`http://${HOST}:${PORT}/*`]},(details,callback)=>{
     if(desktopHeaderAllowed(details,mainWebContentsId,APP_INDEX)) details.requestHeaders['X-COD4X-Desktop']=DESKTOP_CLIENT_TOKEN;
     else delete details.requestHeaders['X-COD4X-Desktop'];

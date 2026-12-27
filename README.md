@@ -452,7 +452,7 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 
 ## 4.23.1 release note
 
-4.23.1 fixes "Vault busy" errors while a server runs: the player history added in 4.23.0 opens the vault every 5 seconds, and unlocking the vault or saving a credential at that moment was refused. These changes now wait for their turn. 4.23.1 replaces 4.23.0. See `CHANGELOG-4.23.1.md`.
+4.23.1 fixes "Vault busy" errors while a server runs: the player history added in 4.23.0 opens the vault every 5 seconds, and unlocking the vault or saving a credential at that moment was refused. These changes now wait for their turn. A user limited to some servers no longer sees disk paths or Linux hosts of other servers, nor menu pages the backend refuses, and Ctrl with +, - and 0 zooms the packaged app again. 4.23.1 replaces 4.23.0. See `CHANGELOG-4.23.1.md`.
 
 ## 4.23.0 release note
 

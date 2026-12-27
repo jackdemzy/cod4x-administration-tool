@@ -3,7 +3,7 @@ import { PageTabs } from "./lib/page-tabs.jsx";
 import { setSelectedInstance } from "./lib/instance-context.mjs";
 import { PathPicker } from "./lib/path-picker.jsx";
 import { RuntimePersistenceWarning } from "./lib/runtime-persistence-warning.mjs";
-import { MENU_LABELS, MENU_GROUPS, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
+import { MENU_LABELS, menuItems, MENU_GUIDE, QUICK_START, pick } from "./lib/overview-guide.mjs";
 import { COD4X_SERVER_VERSIONS, DEFAULT_COD4X_VERSION, FPS_PROMOD_VERSIONS as FPS_PROMOD_RELEASES, DEFAULT_FPS_PROMOD_VERSION, FPSAC_VERSION, normalizeCod4xVersion } from "./lib/component-versions.mjs";
 // Block 24 phase G: the panels of the runtime, monitoring and Remote Linux pages load with their
 // page (own chunks), so the overview opens without them. Suspense fallbacks have role="status".
@@ -2361,14 +2361,14 @@ function SecurityPanel({t,lang}){
 
 function Header({title,sub}){return <div style={{marginBottom:22}}><h1 style={{fontSize:22,fontWeight:650,margin:0,color:C.text}}>{title}</h1><div style={{fontSize:11,color:C.muted,marginTop:5}}>{sub}</div></div>;}
 // 4.18.31: overview page: quick start and what every menu item is for (lib/overview-guide.mjs).
-function OverviewGuide({de,labels,onOpen}){
+function OverviewGuide({de,labels,onOpen,ids}){
   return <>
     <Header title="COD4X CONTROL" sub={de?"Serververwaltung für CoD4x-Dedicated-Server":"Server administration for CoD4x dedicated servers"}/>
     <Section title={de?"Schnellstart: Schritt für Schritt":"Quick start: step by step"}>
       <ol style={{margin:0,paddingLeft:20,display:"grid",gap:7}}>{QUICK_START.map((step,i)=><li key={i} style={{fontSize:12,color:C.text,lineHeight:1.55}}>{pick(de,step)}</li>)}</ol>
     </Section>
     <Section title={de?"Menüpunkte im Überblick":"Menu items at a glance"}>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))",gap:10}}>{MENU_GUIDE.map(([id,german,english])=>{const icon=(TABS.find(([tab])=>tab===id)||[])[1];return <button key={id} type="button" onClick={()=>onOpen(id)} style={{textAlign:"left",background:C.code,border:`1px solid ${C.border}`,borderRadius:6,padding:"11px 12px",cursor:"pointer",color:C.text,fontFamily:"inherit"}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))",gap:10}}>{MENU_GUIDE.filter(([id])=>ids.includes(id)).map(([id,german,english])=>{const icon=(TABS.find(([tab])=>tab===id)||[])[1];return <button key={id} type="button" onClick={()=>onOpen(id)} style={{textAlign:"left",background:C.code,border:`1px solid ${C.border}`,borderRadius:6,padding:"11px 12px",cursor:"pointer",color:C.text,fontFamily:"inherit"}}>
         <div style={{display:"flex",alignItems:"center",gap:8,fontSize:12,fontWeight:700,color:C.accent,marginBottom:5}}><span style={{fontFamily:"monospace",minWidth:16}}>{icon}</span>{labels[id]}</div>
         <div style={{fontSize:11,color:C.muted,lineHeight:1.5}}>{de?german:english}</div>
       </button>;})}</div>
@@ -2554,6 +2554,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
   const t=I18N[lang];
   const de=lang==="de";
   const labels={...Object.fromEntries(Object.entries(MENU_LABELS).map(([id,pair])=>[id,pick(de,pair)]))};
+  const menu=menuItems(TABS.map(([id])=>id),user);
   const currentLabel=labels[tab]||"COD4X CONTROL";
   return <div className="app-shell" style={{display:"flex",background:C.bg,minHeight:"100vh",fontFamily:"Inter,Segoe UI,system-ui,sans-serif",color:C.text}}>
     <aside className="app-sidebar" style={{width:228,height:"100vh",position:"sticky",top:0,background:C.surface,borderRight:`1px solid ${C.border}`,display:"flex",flexDirection:"column",flexShrink:0}}>
@@ -2562,7 +2563,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         <div className="brand-meta"><span>COD4X {DEFAULT_COD4X_VERSION}</span><span className="status-dot"></span><span>READY</span></div>
       </div>
       <div className="sidebar-caption">CONTROL PANEL</div>
-      <nav style={{flex:1,minHeight:0,overflowY:"auto"}}>{TABS.map(([id,icon])=>{const active=tab===id;return <Fragment key={id}>{MENU_GROUPS[id]&&<div className="sidebar-caption">{pick(de,MENU_GROUPS[id])}</div>}<button className={`nav-item ${active?"active":""}`} onClick={()=>setTab(id)} aria-current={active?"page":undefined} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"11px 16px",cursor:"pointer",background:active?C.accentDim:"transparent",border:0,borderLeft:`3px solid ${active?C.accent:"transparent"}`,color:active?C.accent:C.muted,fontSize:13,textAlign:"left"}}><span className="nav-icon" style={{fontFamily:"monospace",fontSize:15,minWidth:20}}>{icon}</span><span>{labels[id]}</span>{active&&<span className="nav-arrow">›</span>}</button></Fragment>})}</nav>
+      <nav style={{flex:1,minHeight:0,overflowY:"auto"}}>{menu.map(([id,caption])=>{const active=tab===id,icon=TABS.find(([other])=>other===id)[1];return <Fragment key={id}>{caption&&<div className="sidebar-caption">{pick(de,caption)}</div>}<button className={`nav-item ${active?"active":""}`} onClick={()=>setTab(id)} aria-current={active?"page":undefined} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"11px 16px",cursor:"pointer",background:active?C.accentDim:"transparent",border:0,borderLeft:`3px solid ${active?C.accent:"transparent"}`,color:active?C.accent:C.muted,fontSize:13,textAlign:"left"}}><span className="nav-icon" style={{fontFamily:"monospace",fontSize:15,minWidth:20}}>{icon}</span><span>{labels[id]}</span>{active&&<span className="nav-arrow">›</span>}</button></Fragment>})}</nav>
       <div className="sidebar-footer" style={{padding:"12px 14px",borderTop:`1px solid ${C.border}`}}>
         <div className="sidebar-caption" style={{padding:"0 0 6px"}}>{de?"SPRACHE":"LANGUAGE"}</div>
         <div role="group" aria-label={de?"Sprache":"Language"} style={{display:"flex",gap:5,marginBottom:9}}><button onClick={()=>setLang("en")} aria-pressed={!de} style={langBtn(!de)}>EN · English</button><button onClick={()=>setLang("de")} aria-pressed={de} style={langBtn(de)}>DE · Deutsch</button></div>
@@ -2575,7 +2576,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         <div className="topbar-right"><span className="topbar-version">4.23.1</span><span style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
       </header>
       <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
-        {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab}/>}
+        {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab} ids={menu.map(([id])=>id)}/>}
         {tab==="monitor"&&<><Header title="Monitoring" sub={lang==="de"?"Status, Spieler, Verlauf und Ausfälle aller Serverinstanzen":"Status, players, history and outages of all server instances"}/><MonitorDashboard de={lang==="de"} request={monitorRequest}/><RemoteAccessPanel de={lang==="de"} request={remoteRequest} isAdmin={user?.role==="admin"} canAlerts={["admin","operator"].includes(user?.role)}/></>}
         {tab==="config"&&<><ConfigBuilder t={t} lang={lang}/><MapRotationBuilder t={t}/></>}
         {tab==="diagnostics"&&<PageTabs de={de} tabs={[{id:"diagnostics",label:["Diagnose","Diagnostics"],node:<DiagnosticsPanel t={t} lang={lang}/>},{id:"security",label:["Sicherheit","Security"],node:<SecurityPanel t={t} lang={lang}/>}]}/>}
