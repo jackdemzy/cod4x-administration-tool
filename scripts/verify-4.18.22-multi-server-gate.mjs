@@ -32,7 +32,7 @@ const checks = [
   ["managed config: g_log stays inside the instance, logfile is 0 to 2", code(() => validateManagedConfigText('set g_log "../../b/main/games_mp.log"', { port: 28960 })) === "INSTANCE_CONFIG_INVALID" && code(() => validateManagedConfigText('set logfile "7"', { port: 28960 })) === "INSTANCE_CONFIG_INVALID" && code(() => validateManagedConfigText('set g_log "logs/games_mp.log"', { port: 28960 })) === null],
   ["one game-log pattern for the config engine and the raw config", GAME_LOG_PATH.test("logs/games_mp.log") && !GAME_LOG_PATH.test("../a.log") && engine.includes("GAME_LOG_PATH.test(value)") && !engine.includes("[a-zA-Z0-9_-]+\\.log$/")],
   ["runtime credential scopes take turns inside the vault (bounded wait, nested scope refused), the manager launches without its own queue", credentials.includes("#scopeTail") && credentials.includes("if (this.#inScope.getStore()) fail('VAULT_OPERATION_BUSY')") && credentials.includes("scopeWaitMs = 20000") && !manager.includes("vaultTurn")],
-  ["mutations and nested scopes still fail at once", credentials.includes("if (this.#busy) fail('VAULT_OPERATION_BUSY')")],
+  ["a mutation takes its turn, a second mutation fails at once (4.23.1)", credentials.includes("if (this.#mutating) fail('VAULT_OPERATION_BUSY')") && credentials.includes("return await this.#turn(action)")],
   ["ports stay unique in the registry", read("lib/server-instance-store.mjs").includes("INSTANCE_PORT_CONFLICT") && read("lib/server-instance-store.mjs").includes("INSTANCE_ID_CONFLICT")],
 ];
 for (const [name, ok] of checks) console.log(`${ok ? "PASS" : "FAIL"} ${name}`);

@@ -71,6 +71,22 @@ test('the app opens on the overview with guide and menu cards in English by defa
   for (const [, , english] of MENU_GUIDE) assert.ok(en.includes(english.replace(/"/g, '&quot;')), english);
 });
 
+test('the menu hides pages a user with a server list may not open; captions move to the next item', { skip }, async () => {
+  const m = await load(`import { ControlApp } from './cod4x-control-improved.jsx';`, 'export { ControlApp };');
+  const menu = user => [...m.render(m.ControlApp, { user: { username: 'u', ...user }, onLogout() {} }).matchAll(/class="nav-icon"[^>]*>[^<]*<\/span><span>([^<]*)</g)].map(x => x[1]);
+  const all = menu({ role: 'admin', instances: [] });
+  assert.ok(['Audit', 'Remote Linux'].every(label => all.includes(label)), all.join());
+  assert.deepEqual(menu({ role: 'operator', instances: null }), all);
+  const missing = user => all.filter(label => !menu(user).includes(label));
+  const players = MENU_LABELS.players[1].replaceAll('&', '&amp;');
+  assert.deepEqual(missing({ role: 'operator', instances: ['srva'] }), [players, 'Remote Linux', 'Audit']);
+  assert.deepEqual(missing({ role: 'operator', instances: ['rmt_x'] }), [players, 'Audit']);
+  assert.deepEqual(missing({ role: 'viewer', instances: ['srva'] }), [players, 'Remote Linux']);
+  const html = m.render(m.ControlApp, { user: { username: 'u', role: 'operator', instances: ['srva'] }, onLogout() {} });
+  assert.match(html, /class="sidebar-caption">SYSTEM</);
+  assert.ok(!html.includes(MENU_GUIDE.find(([id]) => id === 'remote')[2]), 'no overview card either');
+});
+
 test('Remote Linux uses the shared cards, fields and buttons in both languages, without raw inline layout', { skip }, async () => {
   const m = await load(`import { RemoteHostsPanel } from './lib/remote-hosts.jsx';`, 'export { RemoteHostsPanel };');
   const noFetch = () => { throw new Error('SSR must not fetch'); };

@@ -22,11 +22,11 @@ test('parseInstances accepts null or a list of valid ids only; storedInstances k
   assert.equal(storedInstances(undefined), null);
 });
 
-function run(username, method, path, { globalWrites = true, body } = {}) {
+function run(username, method, path, { globalWrites = true, body, hostsOf } = {}) {
   const out = { denied: null, nexted: false };
   const res = { json(value) { out.body = value; return this; } };
   const req = { method, path };
-  const mw = createInstanceScope({ session: () => username && { username }, user: name => users[name], onDeny: (_r, _s, id) => { out.denied = id ?? 'global'; }, globalWrites });
+  const mw = createInstanceScope({ session: () => username && { username }, user: name => users[name], onDeny: (_r, _s, id) => { out.denied = id ?? 'global'; }, globalWrites, hostsOf });
   mw(req, res, () => { out.nexted = true; if (body) res.json(body); });
   return out;
 }
@@ -66,6 +66,21 @@ test('scope: lists are filtered, global writes are refused only where asked', ()
   assert.equal(run('a', 'POST', '/auth/logout').nexted, true);
   assert.equal(run('a', 'GET', '/runtime/status').nexted, true);
   assert.equal(run('a', 'POST', '/login', { globalWrites: false }).nexted, true);
+});
+
+test('scope: disks and remote hosts of other servers stay hidden from a restricted user', () => {
+  const disks = [{ path: 'C:\\data\\servers\\other', freeBytes: 1 }, { path: 'C:\\data\\servers\\alpha', freeBytes: 2 }, { path: '/data/servers/other' }];
+  const overview = () => ({ monitor: { host: { cpu: 5, disks }, instances: [{ id: 'other' }] } });
+  assert.deepEqual(run('a', 'GET', '/monitor/overview', { body: overview() }).body.monitor, { host: { cpu: 5, disks: [disks[1]] }, instances: [] });
+  assert.deepEqual(run('none', 'GET', '/monitor/overview', { body: overview() }).body.monitor.host.disks, []);
+  assert.deepEqual(run('free', 'GET', '/monitor/overview', { body: overview() }).body.monitor.host.disks, disks);
+  const body = { hosts: [{ id: 'mine' }, { id: 'foreign' }] }, hostsOf = ids => ids.includes('rmt_beta') ? ['mine'] : [];
+  assert.deepEqual(run('a', 'GET', '/remote-hosts', { body, hostsOf }).body.hosts, [{ id: 'mine' }]);
+  assert.deepEqual(run('a', 'GET', '/Remote-Hosts/', { body }).body.hosts, [], 'no host without a known server on it');
+  assert.equal(run('a', 'GET', '/remote-hosts/mine/docker', { hostsOf }).nexted, true);
+  assert.equal(run('a', 'GET', '/remote-hosts/%66oreign/docker', { hostsOf }).denied, 'global');
+  assert.equal(run('a', 'POST', '/remote-hosts/mine/docker/confirm', { hostsOf }).denied, 'global');
+  assert.deepEqual(run('free', 'GET', '/remote-hosts', { body, hostsOf }).body, body);
 });
 
 test('remote gateway: a restricted user reaches only their servers (monitor and actions)', async t => {

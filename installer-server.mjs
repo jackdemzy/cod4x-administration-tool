@@ -593,7 +593,7 @@ const instanceScopeDeny = (req, res, instanceId) => {
   auditDenial({ username: session?.username, role: session?.role, permission: "instance.access", method: req.method });
   res.status(403).json({ ok: false, code: "INSTANCE_ACCESS_DENIED", error: "Permission denied", ...(instanceId ? { instanceId } : {}) });
 };
-const instanceScopeFor = (session, options = {}) => createInstanceScope({ session, user: findAuthUser, onDeny: instanceScopeDeny, ...options });
+const instanceScopeFor = (session, options = {}) => createInstanceScope({ session, user: findAuthUser, onDeny: instanceScopeDeny, hostsOf: ids => remoteInstanceStore.list().filter(item => ids.includes(`rmt_${item.id}`)).map(item => item.hostId), ...options });
 app.use("/api", instanceScopeFor(getAuthSession));
 // Plugin bodies can hold tokens: a malformed or oversized body gets a fixed
 // code, never the parser message, and is not passed to the default handler (which logs).
@@ -1202,7 +1202,7 @@ app.post("/api/auth/login", async (req, res) => {
     if (loginThrottle.succeed(throttleKey)) await saveThrottles();
     const session = createAuthSession(candidate.username, candidate.role);
     audit({ level: "info", event: "auth.login", details: { username: candidate.username } });
-    res.json({ ok: true, token: session.token, sessionId: session.sessionId, expiresAt: session.expiresAt, user: { username: candidate.username, role: candidate.role } });
+    res.json({ ok: true, token: session.token, sessionId: session.sessionId, expiresAt: session.expiresAt, user: { username: candidate.username, role: candidate.role, instances: candidate.instances ?? null } });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -1216,7 +1216,7 @@ app.post("/api/auth/logout", requireAuth, (req, res) => {
 
 app.get("/api/auth/me", requireAuth, (req, res) => {
   const user = findAuthUser(req.auth.username);
-  res.json({ ok: true, user: { username: req.auth.username, role: req.auth.role, remoteAccess: user?.remoteAccess === true, remoteActions: user?.remoteActions === true, totpEnabled: Boolean(user?.totp), recoveryRemaining: user?.totp ? user.recovery.length : 0 } });
+  res.json({ ok: true, user: { username: req.auth.username, role: req.auth.role, instances: user?.instances ?? null, remoteAccess: user?.remoteAccess === true, remoteActions: user?.remoteActions === true, totpEnabled: Boolean(user?.totp), recoveryRemaining: user?.totp ? user.recovery.length : 0 } });
 });
 
 // ─── Block 24b: second factor (TOTP, RFC 6238) for the remote gateway ───────

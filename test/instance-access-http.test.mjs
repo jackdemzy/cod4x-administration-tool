@@ -54,6 +54,15 @@ test('rights per server on the real backend: a user with a server list cannot to
   assert.equal((await call(admin, '/api/users', { username: 'bad', password, role: 'operator', instances: ['../x'] })).status, 400);
   assert.equal((await call(admin, '/api/users', { username: 'opNone', password, role: 'operator', instances: [] })).status, 201);
   const [opAll, opA, opNone] = [await login('opAll'), await login('opA'), await login('opNone')];
+  // The UI hides pages by this list, so login and /me both carry it.
+  assert.deepEqual((await call(null, '/api/auth/login', { username: 'opA', password })).json.user.instances, ['alpha']);
+  assert.deepEqual((await call(opA, '/api/auth/me')).json.user.instances, ['alpha']);
+  assert.equal((await call(opAll, '/api/auth/me')).json.user.instances, null);
+  // A host without a server of this user stays hidden.
+  assert.equal((await call(admin, '/api/remote-hosts', { id: 'foreign', label: 'Foreign', host: '192.0.2.7', port: 22, username: 'cod' })).status, 201);
+  assert.equal((await call(opAll, '/api/remote-hosts')).json.hosts.length, 1);
+  assert.deepEqual((await call(opA, '/api/remote-hosts')).json.hosts, []);
+  assert.equal((await call(opA, '/api/remote-hosts/foreign/docker')).json.code, 'INSTANCE_ACCESS_DENIED');
 
   // Another server: refused before the route runs; an unrestricted operator reaches the route (unknown id there).
   const denied = await call(opA, '/api/instances/beta/start', {});
