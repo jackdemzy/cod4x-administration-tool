@@ -78,7 +78,7 @@ test('the menu hides pages a user with a server list may not open; captions move
   assert.ok(['Audit', 'Remote Linux'].every(label => all.includes(label)), all.join());
   assert.deepEqual(menu({ role: 'operator', instances: null }), all);
   const missing = user => all.filter(label => !menu(user).includes(label));
-  const players = MENU_LABELS.players[1].replace('&', '&amp;');
+  const players = MENU_LABELS.players[1].replaceAll('&', '&amp;');
   assert.deepEqual(missing({ role: 'operator', instances: ['srva'] }), [players, 'Remote Linux', 'Audit']);
   assert.deepEqual(missing({ role: 'operator', instances: ['rmt_x'] }), [players, 'Audit']);
   assert.deepEqual(missing({ role: 'viewer', instances: ['srva'] }), [players, 'Remote Linux']);
