@@ -390,6 +390,23 @@ test('vault scopes: a scope opened inside a scope still fails at once (no deadlo
   });
 });
 
+test('vault scopes: a mutation waits for a running scope, a second mutation is refused at once', async t => {
+  const service = await scopeFixture(t);
+  const { sha256: expectedSha256 } = await service.status();
+  const log = [];
+  let release;
+  const holder = service.withRuntimeCredentials('server-a', () => new Promise(resolve => { release = resolve; })).then(() => log.push('scope'));
+  await pause(10);
+  const change = service.remove('server-b', 'rcon', { expectedSha256 }).then(() => log.push('mutation'));
+  await assert.rejects(service.unlock('wrong passphrase guess'), { code: 'VAULT_OPERATION_BUSY' });
+  const later = service.withRuntimeCredentials('server-b', async credentials => { log.push('later'); assert.equal(credentials.rcon, null); });
+  await pause(10);
+  assert.deepEqual(log, []);
+  release();
+  await Promise.all([holder, change, later]);
+  assert.deepEqual(log, ['scope', 'mutation', 'later']);
+});
+
 test('vault scopes: a waiter gives up with VAULT_OPERATION_BUSY after the wait limit and later callers still run', async t => {
   const service = await scopeFixture(t, { scopeWaitMs: 60 });
   let release;
