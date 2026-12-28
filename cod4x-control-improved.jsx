@@ -1440,7 +1440,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
   return <>
     <Header
       title={de ? "Production Runtime" : "Production Runtime"}
-      sub={de ? "4.23.1 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.23.1 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
+      sub={de ? "4.23.2 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.23.2 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
     />
 
     <ServerInstancesPanel lang={lang} executablePath={executablePath} baseGamePath={baseGamePath} platform={platform} cod4x={cod4x} onOpenTab={onOpenTab}/>
@@ -2365,7 +2365,7 @@ function OverviewGuide({de,labels,onOpen,ids}){
   return <>
     <Header title="COD4X CONTROL" sub={de?"Serververwaltung für CoD4x-Dedicated-Server":"Server administration for CoD4x dedicated servers"}/>
     <Section title={de?"Schnellstart: Schritt für Schritt":"Quick start: step by step"}>
-      <ol style={{margin:0,paddingLeft:20,display:"grid",gap:7}}>{QUICK_START.map((step,i)=><li key={i} style={{fontSize:12,color:C.text,lineHeight:1.55}}>{pick(de,step)}</li>)}</ol>
+      <ol style={{margin:0,paddingLeft:20,display:"grid",gap:7}}>{(ids.includes("audit")?QUICK_START:QUICK_START.slice(0,-1)).map((step,i)=><li key={i} style={{fontSize:12,color:C.text,lineHeight:1.55}}>{pick(de,step)}</li>)}</ol>
     </Section>
     <Section title={de?"Menüpunkte im Überblick":"Menu items at a glance"}>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))",gap:10}}>{MENU_GUIDE.filter(([id])=>ids.includes(id)).map(([id,german,english])=>{const icon=(TABS.find(([tab])=>tab===id)||[])[1];return <button key={id} type="button" onClick={()=>onOpen(id)} style={{textAlign:"left",background:C.code,border:`1px solid ${C.border}`,borderRadius:6,padding:"11px 12px",cursor:"pointer",color:C.text,fontFamily:"inherit"}}>
@@ -2573,7 +2573,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
     <main className="app-main" style={{flex:1,padding:"0 30px 30px",overflow:"auto",maxWidth:"calc(100vw - 228px)"}}>
       <header className="topbar">
         <div><div className="topbar-kicker">COD4X CONTROL <span>/</span> {currentLabel.toUpperCase()}</div><div className="topbar-title">{tab==="overview"?"SERVER OVERVIEW":"SERVER ADMINISTRATION"}</div></div>
-        <div className="topbar-right"><span className="topbar-version">4.23.1</span><span className="topbar-user" style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
+        <div className="topbar-right"><span className="topbar-version">4.23.2</span><span className="topbar-user" style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
       </header>
       <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab} ids={menu.map(([id])=>id)}/>}
@@ -2596,7 +2596,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="versions"&&<VersionManager t={t} lang={lang}/>}
         {tab==="tools"&&<PageTabs de={de} tabs={[{id:"dvars",label:["DVARs","DVARs"],node:<DvarBrowser t={t}/>},{id:"gsc",label:["GSC-Assistent","GSC assistant"],node:<GSCAssistant t={t} lang={lang}/>}]}/>}
       </Suspense></TabErrorBoundary></div>
-      <footer className="app-footer"><span>COD4X CONTROL 4.23.1</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
+      <footer className="app-footer"><span>COD4X CONTROL 4.23.2</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
     </main>
   </div>;
 }

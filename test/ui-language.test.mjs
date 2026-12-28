@@ -84,6 +84,7 @@ test('the menu hides pages a user with a server list may not open; captions move
   assert.deepEqual(missing({ role: 'viewer', instances: ['srva'] }), [players, 'Remote Linux']);
   const html = m.render(m.ControlApp, { user: { username: 'u', role: 'operator', instances: ['srva'] }, onLogout() {} });
   assert.match(html, /class="sidebar-caption">SYSTEM</);
+  assert.ok(!html.includes(QUICK_START.at(-1)[1]), 'the quick start does not point to hidden pages');
   assert.ok(!html.includes(MENU_GUIDE.find(([id]) => id === 'remote')[2]), 'no overview card either');
 });
 
