@@ -11,6 +11,7 @@ Base: 4.23.0 (tag `v4.23.0`, commit ed4d095). 4.23.1 replaces 4.23.0, which shou
 - **Documentation:** 4.22.0 was tagged but never published; 4.23.0 said it was never tagged.
 
 ## Notes
+- Known fault: the Windows uninstaller also deletes the data folder (servers, vault, settings). Fixed in 4.23.2, which replaces 4.23.1.
 - Not tested natively: player history and bans with a real player, Prometheus scrape, zoom in the packaged app. On the packaged 4.23.0 the Demo Radar worked with a real `.dm_1` and map image.
 - Unsigned executables.
 
