@@ -266,7 +266,7 @@ A native Electron desktop shell around the COD4X CONTROL React UI and the local 
 - Windows NSIS installer configuration
 - desktop + Start Menu shortcuts
 - optional installation directory
-- clean uninstall with application data removal
+- uninstall keeps the application data (servers, settings, vault); delete the data folder by hand for a full wipe
 
 ## Build on Windows
 

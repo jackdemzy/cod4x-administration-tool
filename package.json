@@ -69,7 +69,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "deleteAppDataOnUninstall": true,
+      "deleteAppDataOnUninstall": false,
       "license": "LICENSE"
     },
     "artifactName": "COD4X-CONTROL-Setup-${version}-${arch}.exe",
