@@ -979,7 +979,7 @@ set g_log "${cfg.g_log}"
       <CopyBtn text={generated} t={t} disabled={!cfgValid}/>
       <span style={{color:cfgValid?C.muted:C.danger,fontSize:11}}>{cfgValid?t.generated:"CFG blockiert – Eingaben korrigieren"}</span>
     </div>
-    {open && <pre style={{marginTop:14,background:C.code,border:`1px solid ${C.border}`,borderRadius:8,padding:"14px 18px",overflow:"auto",fontSize:12,color:"#9fc5e8",fontFamily:"monospace",lineHeight:1.7,maxHeight:420}}>{generated}</pre>}
+    {open && <pre tabIndex={0} aria-label={t.preview} style={{marginTop:14,background:C.code,border:`1px solid ${C.border}`,borderRadius:8,padding:"14px 18px",overflow:"auto",fontSize:12,color:"#9fc5e8",fontFamily:"monospace",lineHeight:1.7,maxHeight:420}}>{generated}</pre>}
   </div>;
 }
 
@@ -1009,11 +1009,11 @@ function MapRotationBuilder({t}) {
     <div style={{marginTop:18}}><div style={{display:"flex",gap:8,marginBottom:10,alignItems:"center",flexWrap:"wrap"}}>
       <div style={{display:"flex",border:`1px solid ${C.border}`,borderRadius:6,overflow:"hidden"}}>{["inline","datei"].map(x=><button key={x} onClick={()=>setPreviewType(x)} style={{background:previewType===x?C.accentDim:C.surface,border:0,color:previewType===x?C.accent:C.muted,padding:"6px 12px",cursor:"pointer"}}>{x==="inline"?t.inline:t.rotationFile}</button>)}</div>
       <CopyBtn text={previewType==="inline"?inline:fileOut} t={t}/>
-    </div><pre style={{background:C.code,border:`1px solid ${C.border}`,borderRadius:8,padding:"12px 16px",fontSize:11,color:"#9fc5e8",fontFamily:"monospace",overflow:"auto",maxHeight:220,lineHeight:1.7}}>{previewType==="inline"?inline:fileOut}</pre></div>
+    </div><pre tabIndex={0} aria-label={t.rotationFile} style={{background:C.code,border:`1px solid ${C.border}`,borderRadius:8,padding:"12px 16px",fontSize:11,color:"#9fc5e8",fontFamily:"monospace",overflow:"auto",maxHeight:220,lineHeight:1.7}}>{previewType==="inline"?inline:fileOut}</pre></div>
   </div>;
 }
 
-const iconBtn={background:"none",border:0,color:C.muted,cursor:"pointer",padding:"3px",fontSize:12};
+const iconBtn={background:"none",border:0,color:C.muted,cursor:"pointer",padding:"3px",fontSize:12,minWidth:24,minHeight:24};
 
 function RCONCommands({t}) {
   const [search,setSearch]=useState("");
@@ -1416,8 +1416,8 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x,o
         <button style={buttonStyle} disabled={busy||!id||id===instance.id} onClick={()=>request(`/api/instances/${instance.id}/clone`,"POST",{id,name,port:Number(port)})}>{de?"Als neue ID duplizieren":"Clone to new ID"}</button>
         <button style={buttonStyle} disabled={busy||active} onClick={()=>{if(window.confirm(de?`Instanz ${instance.id} aus der Liste entfernen und ihren Ordner wiederherstellbar archivieren?`:`Remove ${instance.id} and archive its directory recoverably?`))request(`/api/instances/${instance.id}`,"DELETE")}}>{de?"Löschen / archivieren":"Delete / archive"}</button>
       </div>
-      <details style={{marginTop:8}}><summary>{de?"Instanz-Ausgabe":"Instance output"}</summary><pre style={{maxHeight:180,overflow:"auto",fontSize:10,whiteSpace:"pre-wrap"}}>{instance.runtime?.output?.stdout||""}{instance.runtime?.output?.stderr||""}</pre></details>
-      <details style={{marginTop:8}}><summary>{de?"Konsolenlog":"Console log"} · qconsole.log · {instance.consoleLog?.status||"waiting"}</summary><pre style={{maxHeight:240,overflow:"auto",fontSize:10,whiteSpace:"pre-wrap"}}>{instance.consoleLog?.text||""}</pre>{instance.consoleLog?.truncated&&<small>{de?"Nur die letzten 64 KiB; unvollständige Zeilen ausgelassen.":"Last 64 KiB only; incomplete lines omitted."}</small>}</details>
+      <details style={{marginTop:8}}><summary>{de?"Instanz-Ausgabe":"Instance output"}</summary><pre tabIndex={0} aria-label={de?"Instanz-Ausgabe":"Instance output"} style={{maxHeight:180,overflow:"auto",fontSize:10,whiteSpace:"pre-wrap"}}>{instance.runtime?.output?.stdout||""}{instance.runtime?.output?.stderr||""}</pre></details>
+      <details style={{marginTop:8}}><summary>{de?"Konsolenlog":"Console log"} · qconsole.log · {instance.consoleLog?.status||"waiting"}</summary><pre tabIndex={0} aria-label="qconsole.log" style={{maxHeight:240,overflow:"auto",fontSize:10,whiteSpace:"pre-wrap"}}>{instance.consoleLog?.text||""}</pre>{instance.consoleLog?.truncated&&<small>{de?"Nur die letzten 64 KiB; unvollständige Zeilen ausgelassen.":"Last 64 KiB only; incomplete lines omitted."}</small>}</details>
     </div>})}
   </Section>
 }
@@ -2573,7 +2573,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
     <main className="app-main" style={{flex:1,padding:"0 30px 30px",overflow:"auto",maxWidth:"calc(100vw - 228px)"}}>
       <header className="topbar">
         <div><div className="topbar-kicker">COD4X CONTROL <span>/</span> {currentLabel.toUpperCase()}</div><div className="topbar-title">{tab==="overview"?"SERVER OVERVIEW":"SERVER ADMINISTRATION"}</div></div>
-        <div className="topbar-right"><span className="topbar-version">4.23.1</span><span style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
+        <div className="topbar-right"><span className="topbar-version">4.23.1</span><span className="topbar-user" style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
       </header>
       <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab} ids={menu.map(([id])=>id)}/>}

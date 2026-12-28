@@ -29,7 +29,7 @@ body{background:#070b09;letter-spacing:.01em;}
 .app-shell input,.app-shell select{background:#080d0a!important;border-color:#293b31!important;color:#e5eee8!important;border-radius:3px!important;}
 .app-shell input::placeholder{color:#4f6057;}
 .app-shell option{background:#0b120f;color:#e5eee8;}
-@media (max-width:900px){.app-sidebar{width:190px!important}.app-main{max-width:calc(100vw - 190px)!important;padding-left:18px!important;padding-right:18px!important}.topbar-right{display:none}.app-footer span:nth-child(2){display:none;}}
+@media (max-width:900px){.app-sidebar{width:190px!important}.app-main{max-width:calc(100vw - 190px)!important;padding-left:18px!important;padding-right:18px!important}.topbar-version,.topbar-user{display:none}.app-footer span:nth-child(2){display:none;}}
 /* 4.18.31: Remote Linux page in the look of the other pages (cards, field grid, buttons). */
 .remote-linux{font-size:12px;color:#e5eee8;}
 .remote-linux .rl-panel{display:block;box-shadow:none;}
@@ -79,3 +79,6 @@ body{background:#070b09;letter-spacing:.01em;}
 .b3-page fieldset{border:1px solid #26382f;border-radius:6px;padding:10px 12px;}
 .b3-page [role=alert]{color:#d45c5c;}
 .b3-page pre{background:#101915;border:1px solid #26382f;border-radius:5px;padding:8px;}
+
+/* 4.23.2: touch targets of at least 24x24 px (WCAG 2.5.8) for checkboxes. */
+.app-shell input[type=checkbox]{width:24px;height:24px;min-width:24px;min-height:24px;vertical-align:middle;}
