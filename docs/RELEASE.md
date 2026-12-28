@@ -2,6 +2,8 @@
 
 Roadmap Block 23. Ein Release entsteht nur über die Pipeline, nie über einen einzelnen `npm run build`.
 
+> Deinstallation: Der NSIS-Uninstaller entfernt nur das Programm. Der Datenordner mit Servern, Tresor und Einstellungen bleibt (`deleteAppDataOnUninstall: false`, ab 4.23.2); für eine Komplettlöschung den Ordner von Hand entfernen. Bis 4.23.1 wurde er mitgelöscht.
+
 ## Pipeline
 
 ```text

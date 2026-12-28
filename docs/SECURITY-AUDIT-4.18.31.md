@@ -71,7 +71,7 @@ One Medium and two Low findings fixed (A6-8 from issue #67: Electron fuses, the 
 - **Area 5, remote TOTP guessing after a password leak:** capped at 30 tries per 15 minutes per user, about 0.9 % per day for a ±1-step code. Accepted.
 - **Area 1, downloads without a size cap / adm-zip inflating an entry fully:** every artifact URL is admin-pinned with a SHA-256; at most a denial of service against one's own configuration.
 - **Area 2, audit log without a hash chain; `appendOnly` is a label only:** whoever can change the file already runs as the CONTROL user. No current call writes a secret into it.
-- **Area 6, unsigned AppImage, `workflow_dispatch` can sign any branch, `npm ci` runs install scripts, uninstall deletes the data folder:** known and documented (SignPath policy restricts what is signed; `deleteAppDataOnUninstall` is the intended clean uninstall).
+- **Area 6, unsigned AppImage, `workflow_dispatch` can sign any branch, `npm ci` runs install scripts, uninstall deletes the data folder:** known and documented (SignPath policy restricts what is signed; `deleteAppDataOnUninstall` was true then; since 4.23.2 it is false and the uninstall keeps the data).
 - **Area 6, crash diagnosis matched player chat:** a chat line such as "fatal error lol" became the crash reason in alerts. Not a security issue (no mention spam: `allowed_mentions` is empty); fixed anyway in `lib/monitor-diagnose.mjs` and tested in `test/audit-4.18.31.test.mjs`.
 
 ## Debug pass

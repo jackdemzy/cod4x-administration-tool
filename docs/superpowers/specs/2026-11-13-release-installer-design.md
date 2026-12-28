@@ -127,7 +127,7 @@ gebaute Artefakte da sind; sonst SKIP mit Grund (im normalen Preflight also SKIP
 5. Core Discovery mit echtem `cod4x18_dedrun.exe`, Server anlegen und starten, Client verbindet.
 6. SmartScreen-Hinweis (unsigniert) erscheint wie dokumentiert.
 7. Portable-EXE von einem USB-/anderen Ordner starten, Daten landen im Benutzerprofil.
-8. Deinstallation entfernt Programm und (laut `deleteAppDataOnUninstall`) App-Daten.
+8. Deinstallation entfernt das Programm, behält aber die App-Daten (`deleteAppDataOnUninstall: false`, seit 4.23.2).
 9. Optional Linux-Desktop: AppImage starten (`chmod +x`), Erststart; ohne Schlüsselbund ist
    „Login merken“ bewusst aus.
 

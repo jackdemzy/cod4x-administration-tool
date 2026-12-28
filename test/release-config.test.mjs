@@ -13,6 +13,10 @@ test('Windows builds the NSIS installer and the portable exe', () => {
   assert.match(pkg.scripts['dist:win'], /electron-builder --win nsis portable --publish never/);
 });
 
+test('NSIS uninstall keeps the application data (servers, vault, settings)', () => {
+  assert.equal(build.nsis.deleteAppDataOnUninstall, false);
+});
+
 test('Linux builds an AppImage with a fixed executable name', () => {
   assert.deepEqual(build.linux.target, ['AppImage']);
   assert.equal(build.linux.executableName, 'cod4x-control');
