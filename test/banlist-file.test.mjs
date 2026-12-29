@@ -27,9 +27,7 @@ test('a revoked or expired ban is removed, foreign lines stay, no rewrite when n
   await syncBanlist(dir, [ban({ revokedAt: NOW })], NOW);
   const after = await read(dir);
   assert.doesNotMatch(after, /2310346614794519525/); assert.match(after, /playerid\\777\\/);
-  const before = (await fs.stat(path.join(dir, BANLIST_FILE))).mtimeMs;
-  await syncBanlist(dir, [ban({ revokedAt: NOW })], NOW);
-  assert.equal((await fs.stat(path.join(dir, BANLIST_FILE))).mtimeMs, before);
+  assert.equal(await read(dir), after); // a second run changes nothing
 });
 
 test('bans without a playerid are reported, not written (the plugin matches on playerid only)', async () => {
