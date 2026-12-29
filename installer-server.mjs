@@ -3104,7 +3104,17 @@ app.post("/api/instances/:id/restore-points/:pointId/restore", requirePermission
 // Schedules per instance (restart, backup, announcements, map change). A backup job needs config.manage as well.
 const SCHEDULES_FILE = path.resolve(process.env.COD4X_SCHEDULES_FILE || dataPath("config", "schedules.json"));
 const scheduleService = new ScheduleService({
-  load: async () => { try { return JSON.parse(await fs.readFile(SCHEDULES_FILE, "utf8")); } catch (error) { if (error.code === "ENOENT") return null; throw error; } },
+  load: async () => {
+    try { return JSON.parse(await fs.readFile(SCHEDULES_FILE, "utf8")); }
+    catch (error) {
+      if (error.code === "ENOENT") return null;
+      if (!(error instanceof SyntaxError)) throw error;
+      // Unreadable JSON: keep a copy and start empty, instead of failing every 30 s tick.
+      await fs.copyFile(SCHEDULES_FILE, `${SCHEDULES_FILE}.corrupt`).catch(() => {});
+      audit("warn", "schedule.file_corrupt", { code: "SCHEDULE_FILE_CORRUPT" });
+      return null;
+    }
+  },
   save: data => atomicWriteJson(SCHEDULES_FILE, data),
   audit,
   actions: {

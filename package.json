@@ -70,6 +70,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
+      "include": "installer/uninstall-note.nsh",
       "license": "LICENSE"
     },
     "artifactName": "COD4X-CONTROL-Setup-${version}-${arch}.exe",

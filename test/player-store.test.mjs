@@ -73,3 +73,34 @@ test('corrupt file starts empty and keeps a .corrupt copy', async () => {
   assert.equal(store.find({}).total, 0);
   assert.equal(await fs.readFile(`${file}.corrupt`, 'utf8'), '{not json');
 });
+
+test('a bare IPv6 address keeps all its groups; ports are cut only where they are one', async () => {
+  const { store } = await fixture(); await store.load();
+  assert.equal(store.addBan({ address: '2001:db8::1' }).address, '2001:db8::1');
+  assert.equal(store.addBan({ address: '[2001:db8::2]:28960' }).address, '2001:db8::2');
+  assert.equal(store.addBan({ address: '1.2.3.4:28960' }).address, '1.2.3.4');
+  assert.equal(store.activeBanFor({ address: '2001:db8::5' }), null); // no other address in the same prefix
+  assert.ok(store.activeBanFor({ address: '2001:db8::1' }));
+});
+
+test('old expired and revoked bans stop counting against the limit', async () => {
+  const { store, advance } = await fixture(); await store.load();
+  for (let i = 0; i < LIMITS.bans; i++) store.revokeBan(store.addBan({ key: `k${i}` }).id);
+  assert.throws(() => store.addBan({ key: 'new' }), { code: 'BAN_LIMIT' }); // revoked a moment ago: still kept
+  advance(LIMITS.keepInactiveBansMs + 1);
+  assert.ok(store.addBan({ key: 'new' }));
+  assert.equal(store.listBans().total, 1);
+});
+
+test('flush with an interval writes at most once per interval', async () => {
+  const { store, file, advance } = await fixture(); await store.load();
+  store.recordSighting({ key: 'S1', name: 'A', address: '1.1.1.1:1', instanceId: 'a' });
+  await store.flush({ minIntervalMs: 60_000 });
+  const first = (await fs.stat(file)).mtimeMs;
+  store.recordSighting({ key: 'S2', name: 'B', address: '1.1.1.2:1', instanceId: 'a' });
+  advance(5_000); await store.flush({ minIntervalMs: 60_000 });
+  assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).players.length, 1); // throttled
+  await store.flush(); // a ban or unban flushes at once
+  assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).players.length, 2);
+  assert.ok(first > 0);
+});

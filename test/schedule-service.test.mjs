@@ -93,3 +93,18 @@ test('without backup permission backup jobs cannot be added, changed or removed,
   await assert.rejects(service.replace('a', [keep, { type: 'backup', trigger: daily }], denied), { code: 'SCHEDULE_BACKUP_PERMISSION' });
   assert.equal((await service.replace('a', [keep, map], denied)).length, 2);
 });
+
+test('a slow backup on one server does not hold up the other servers or saving', async () => {
+  const { service, calls, clock } = setup();
+  let release; const gate = new Promise(resolve => { release = resolve; });
+  service.actions.backup = async id => { calls.push(['backup-start', id]); await gate; calls.push(['backup-end', id]); };
+  await service.replace('a', [{ type: 'backup', trigger: daily }]);
+  await service.replace('b', [{ type: 'announce', lines: ['hi'], trigger: { kind: 'interval', everyMin: 5 } }]);
+  clock.now = new Date(2026, 5, 10, 4, 6, 0); // b is due and a's 04:00 slot is still within the grace time
+  const tick = service.tick();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(calls.filter(call => call[0] === 'say'), [['say', 'b', 'hi']]); // b ran while a is still backing up
+  await service.replace('b', [{ type: 'announce', lines: ['bye'], trigger: { kind: 'interval', everyMin: 5 } }]); // saving does not wait
+  release(); await tick;
+  assert.ok(calls.some(call => call[0] === 'backup-end'));
+});
