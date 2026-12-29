@@ -96,11 +96,9 @@ test('flush with an interval writes at most once per interval', async () => {
   const { store, file, advance } = await fixture(); await store.load();
   store.recordSighting({ key: 'S1', name: 'A', address: '1.1.1.1:1', instanceId: 'a' });
   await store.flush({ minIntervalMs: 60_000 });
-  const first = (await fs.stat(file)).mtimeMs;
   store.recordSighting({ key: 'S2', name: 'B', address: '1.1.1.2:1', instanceId: 'a' });
   advance(5_000); await store.flush({ minIntervalMs: 60_000 });
   assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).players.length, 1); // throttled
   await store.flush(); // a ban or unban flushes at once
   assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).players.length, 2);
-  assert.ok(first > 0);
 });
