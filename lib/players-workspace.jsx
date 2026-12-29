@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 // Native player history and ban list (no B3). Bans are enforced by CONTROL kicking after the join, only while CONTROL runs.
 const T = { code: '#101915', border: '#26382f', accent: '#6bc47b', text: '#e5eee8', muted: '#82938a', danger: '#d45c5c' };
+// What the simplebanlist plugin got: only bans with a playerid fit (the plugin ignores IP-only bans) and it reads its file at server start.
+export function banlistNote(banlist, de) {
+  if (!banlist?.instances) return '';
+  const base = de ? `Auch in banlist_v2.dat von ${banlist.instances} Server(n) eingetragen (gilt nach dem nächsten Serverstart).` : `Also written to banlist_v2.dat of ${banlist.instances} server(s) (counts after the next server restart).`;
+  return banlist.unsupported ? `${base} ${de ? `${banlist.unsupported} Ban(s) ohne Spieler-ID kann das Plugin nicht übernehmen.` : `${banlist.unsupported} ban(s) without a player ID cannot be taken over by the plugin.`}` : base;
+}
 export const PLAYER_VIEWS = [['players', 'Spieler', 'Players'], ['bans', 'Banliste', 'Ban list']];
 const DURATIONS = [[60, '1 Stunde', '1 hour'], [1440, '1 Tag', '1 day'], [10080, '7 Tage', '7 days'], [43200, '30 Tage', '30 days'], [null, 'Dauerhaft', 'Permanent']];
 const when = ms => (ms ? new Date(ms).toISOString().replace('T', ' ').slice(0, 16) : '—');
@@ -31,16 +37,16 @@ export function PlayersWorkspace({ de, request, initialPlayers = null, initialBa
   }
   useEffect(() => { mounted.current = true; if (!initialPlayers) void run(load); return () => { mounted.current = false; }; }, []);
   const ban = player => run(async () => {
-    await call('/api/bans', { playerId: player.id, reason, durationMinutes: minutes === 'null' ? null : Number(minutes) });
-    setMessage(de ? `${player.names.at(-1) || player.id} gebannt.` : `${player.names.at(-1) || player.id} banned.`);
+    const { banlist } = await call('/api/bans', { playerId: player.id, reason, durationMinutes: minutes === 'null' ? null : Number(minutes) });
+    setMessage(`${de ? `${player.names.at(-1) || player.id} gebannt.` : `${player.names.at(-1) || player.id} banned.`} ${banlistNote(banlist, de)}`.trim());
     await load();
   });
   const revoke = item => run(async () => { await call(`/api/bans/${encodeURIComponent(item.id)}/revoke`, {}); setMessage(de ? 'Ban aufgehoben.' : 'Ban revoked.'); await load(); });
   const cell = { padding: '4px 8px', textAlign: 'left', borderBottom: `1px solid ${T.border}` };
   return <section aria-label={say(['Spieler und Bans', 'Players and bans'])}>
     <p role="note" style={{ border: `1px solid ${T.border}`, background: T.code, padding: '8px 10px', borderRadius: 6, color: T.muted, fontSize: 12 }}>
-      {de ? 'Hinweis: Bans gelten nur, solange CONTROL läuft und die Instanz läuft. CONTROL kickt gebannte Spieler kurz nach dem Beitritt (alle 5 Sekunden geprüft); sie werden nicht im Spielserver eingetragen. Gilt für lokale Instanzen.'
-        : 'Note: bans only work while CONTROL and the instance are running. CONTROL kicks banned players shortly after they join (checked every 5 seconds); bans are not written into the game server. Local instances only.'}
+      {de ? 'Hinweis: Bans gelten nur, solange CONTROL läuft und die Instanz läuft. CONTROL kickt gebannte Spieler kurz nach dem Beitritt (alle 5 Sekunden geprüft); sie werden nicht im Spielserver eingetragen. Gilt für lokale Instanzen. Läuft auf einem Server das Plugin simplebanlist (unter Plugins freigegeben), trägt CONTROL die Bans auch in dessen banlist_v2.dat ein; der Server erzwingt sie dann nach dem nächsten Start selbst, auch ohne CONTROL. Nur Bans mit Spieler-ID, keine reinen IP-Bans.'
+        : 'Note: bans only work while CONTROL and the instance are running. CONTROL kicks banned players shortly after they join (checked every 5 seconds); bans are not written into the game server. Local instances only. If a server runs the simplebanlist plugin (approved under Plugins), CONTROL also writes bans into its banlist_v2.dat; after the next server start the server enforces them itself, even without CONTROL. Only bans with a player ID, no IP-only bans.'}
     </p>
     <div style={{ display: 'flex', gap: 6, margin: '8px 0' }}>
       <div role="tablist" style={{ display: 'flex', gap: 6 }}>

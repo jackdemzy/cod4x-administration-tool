@@ -13,3 +13,9 @@ Base: 4.23.2 (main 4d510c1).
 
 ## Notes
 - Not tested natively: the uninstall message (NSIS) and a real IPv6 ban. A bare IPv6 address with a port but without brackets cannot be told apart from an address and keeps all groups.
+
+## Bans in the game server (simplebanlist plugin)
+- Servers that run the official CoD4x plugin `simplebanlist` (approved under Plugins) now get CONTROL's bans in their `banlist_v2.dat`. The server enforces them itself after its next start, also when CONTROL is not running. CONTROL still kicks banned players while it runs.
+- Only bans with a player ID can be passed on: the plugin matches on the player ID alone and ignores IP-only entries. The ban page says so. Evidence: plugin source `plugins/simplebanlist/main.c` (CoD4x_Server, master).
+- The plugin keeps its list in memory while the server runs and reads the file only at start and before it adds a ban itself, so a new ban counts on a running server only after a restart.
+- Not tested natively: a real server with the plugin (join with a banned player ID, timed ban expiry, unban).

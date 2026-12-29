@@ -102,3 +102,11 @@ test('flush with an interval writes at most once per interval', async () => {
   await store.flush(); // a ban or unban flushes at once
   assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).players.length, 2);
 });
+
+test('a ban remembers the playerid of the player it was made for', async () => {
+  const { store } = await fixture(); await store.load();
+  store.recordSighting({ key: 'S1', name: 'A', address: '1.1.1.1:1', instanceId: 'a', playerId: '2310346614794519525' });
+  store.recordSighting({ key: 'S2', name: 'B', address: '1.1.1.2:1', instanceId: 'a', playerId: '0' });
+  assert.equal(store.addBan({ key: 'S1' }).playerId, '2310346614794519525');
+  assert.equal(store.addBan({ key: 'S2' }).playerId, null); // "0" is no id
+});
