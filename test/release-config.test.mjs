@@ -17,6 +17,13 @@ test('NSIS uninstall keeps the application data (servers, vault, settings)', () 
   assert.equal(build.nsis.deleteAppDataOnUninstall, false);
 });
 
+test('NSIS uninstall tells where the kept data lives (not for a silent uninstall)', () => {
+  const script = fs.readFileSync(new URL('../' + build.nsis.include, import.meta.url), 'utf8');
+  assert.match(script, /!macro customUnInstall/);
+  assert.match(script, /ifNot\} \$\{Silent/);
+  assert.match(script, /\$APPDATA\\cod4x-control-installer/);
+});
+
 test('Linux builds an AppImage with a fixed executable name', () => {
   assert.deepEqual(build.linux.target, ['AppImage']);
   assert.equal(build.linux.executableName, 'cod4x-control');

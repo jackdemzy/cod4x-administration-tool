@@ -1291,7 +1291,7 @@ dry_run=${dryRun ? "true" : "false"}`;
       <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:8}}>
         {lang==="de"?"Installer-Log":"Installer log"}
       </div>
-      <pre style={{background:C.code,border:`1px solid ${C.border}`,borderRadius:8,padding:14,minHeight:110,color:"#9fc5e8",fontSize:11,fontFamily:"monospace",whiteSpace:"pre-wrap"}}>
+      <pre role="region" tabIndex={0} aria-label={lang==="de"?"Installer-Log":"Installer log"} style={{background:C.code,border:`1px solid ${C.border}`,borderRadius:8,padding:14,minHeight:110,color:"#9fc5e8",fontSize:11,fontFamily:"monospace",whiteSpace:"pre-wrap"}}>
         {log.length ? log.join("\n") : (lang==="de"?"Noch kein Installationslauf.":"No installation run yet.")}
       </pre>
       <RestorePointsPanel de={lang==="de"} basePath="/api/runtime" request={(route, options)=>apiFetch(apiUrl(route),options)} />
