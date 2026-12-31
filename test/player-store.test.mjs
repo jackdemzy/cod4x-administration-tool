@@ -110,3 +110,11 @@ test('a ban remembers the playerid of the player it was made for', async () => {
   assert.equal(store.addBan({ key: 'S1' }).playerId, '2310346614794519525');
   assert.equal(store.addBan({ key: 'S2' }).playerId, null); // "0" is no id
 });
+
+test('a ban from before the player id was stored gets it once the player is seen again', async () => {
+  const { store } = await fixture(); await store.load();
+  store.addBan({ key: 'S1', reason: '', durationMinutes: null, actor: 'a' });
+  assert.equal(store.allBans()[0].playerId, null);
+  store.recordSighting({ key: 'S1', name: 'Alpha', address: '1.2.3.4:1', instanceId: 'a', playerId: '2310346614794519525' });
+  assert.equal(store.allBans()[0].playerId, '2310346614794519525');
+});

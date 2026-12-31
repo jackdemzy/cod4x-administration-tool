@@ -43,4 +43,6 @@ test('ban note tells when the simplebanlist file was written and what the plugin
   assert.equal(banlistNote({ instances: 0 }, false), '');
   assert.match(banlistNote({ instances: 2, written: 3, unsupported: 0 }, false), /2 server\(s\).*next server restart/);
   assert.match(banlistNote({ instances: 1, unsupported: 2 }, true), /2 Ban\(s\) ohne Spieler-ID/);
+  assert.match(banlistNote({ instances: 1 }, false, true), /removed.*only after its next restart/);
+  assert.match(banlistNote({ instances: 0, failed: 1 }, true), /Bei 1 Server\(n\) konnte banlist_v2.dat nicht/);
 });

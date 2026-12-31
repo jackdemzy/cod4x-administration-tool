@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { syncBanlist, BANLIST_FILE } from '../lib/banlist-file.mjs';
+import { syncBanlist, syncBanlists, BANLIST_FILE } from '../lib/banlist-file.mjs';
 
 const NOW = Date.parse('2026-12-29T12:00:00Z');
 const ban = (over = {}) => ({ id: 'b', key: 'S1', playerId: '2310346614794519525', address: '1.2.3.4', name: 'Al\\ice;"', reason: 'cheat', createdAt: NOW - 1000, expiresAt: null, revokedAt: null, ...over });
@@ -101,4 +101,10 @@ test('shortening a ban in CONTROL (unban, new ban) and expiry remove the old CON
   assert.equal(text.trim().split('\n').length, 1); assert.match(text, new RegExp(`\\\\exp\\\\${NOW / 1000 + 60}\\\\`));
   await syncBanlist(dir, [{ ...old, revokedAt: NOW + 4000 }, short], NOW + 61_000);
   assert.equal((await read(dir)).trim(), '');
+});
+
+test('one unusable server does not keep the bans from the others', async () => {
+  const dir = await home();
+  assert.deepEqual(await syncBanlists([path.join(dir, 'missing'), dir], [ban({})], NOW), { instances: 1, written: 1, unsupported: 0, failed: 1 });
+  assert.match(await read(dir), /playerid/);
 });

@@ -3,10 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 // Native player history and ban list (no B3). Bans are enforced by CONTROL kicking after the join, only while CONTROL runs.
 const T = { code: '#101915', border: '#26382f', accent: '#6bc47b', text: '#e5eee8', muted: '#82938a', danger: '#d45c5c' };
 // What the simplebanlist plugin got: only bans with a playerid fit (the plugin ignores IP-only bans) and it reads its file at server start.
-export function banlistNote(banlist, de) {
-  if (!banlist?.instances) return '';
-  const base = de ? `Auch in banlist_v2.dat von ${banlist.instances} Server(n) eingetragen (gilt nach dem nächsten Serverstart).` : `Also written to banlist_v2.dat of ${banlist.instances} server(s) (counts after the next server restart).`;
-  return banlist.unsupported ? `${base} ${de ? `${banlist.unsupported} Ban(s) ohne Spieler-ID kann das Plugin nicht übernehmen.` : `${banlist.unsupported} ban(s) without a player ID cannot be taken over by the plugin.`}` : base;
+export function banlistNote(banlist, de, revoked = false) {
+  const { instances = 0, unsupported = 0, failed = 0 } = banlist ?? {}, notes = [];
+  if (instances && revoked) notes.push(de ? `Auch aus banlist_v2.dat von ${instances} Server(n) entfernt. Ein laufender Server hebt den Ban erst nach dem nächsten Neustart auf.` : `Also removed from banlist_v2.dat of ${instances} server(s). A running server lifts the ban only after its next restart.`);
+  else if (instances) notes.push(de ? `Auch in banlist_v2.dat von ${instances} Server(n) eingetragen (gilt nach dem nächsten Serverstart).` : `Also written to banlist_v2.dat of ${instances} server(s) (counts after the next server restart).`);
+  if (instances && unsupported && !revoked) notes.push(de ? `${unsupported} Ban(s) ohne Spieler-ID kann das Plugin nicht übernehmen.` : `${unsupported} ban(s) without a player ID cannot be taken over by the plugin.`);
+  if (failed) notes.push(de ? `Bei ${failed} Server(n) konnte banlist_v2.dat nicht geändert werden.` : `banlist_v2.dat could not be changed on ${failed} server(s).`);
+  return notes.join(' ');
 }
 export const PLAYER_VIEWS = [['players', 'Spieler', 'Players'], ['bans', 'Banliste', 'Ban list']];
 const DURATIONS = [[60, '1 Stunde', '1 hour'], [1440, '1 Tag', '1 day'], [10080, '7 Tage', '7 days'], [43200, '30 Tage', '30 days'], [null, 'Dauerhaft', 'Permanent']];
@@ -41,7 +44,7 @@ export function PlayersWorkspace({ de, request, initialPlayers = null, initialBa
     setMessage(`${de ? `${player.names.at(-1) || player.id} gebannt.` : `${player.names.at(-1) || player.id} banned.`} ${banlistNote(banlist, de)}`.trim());
     await load();
   });
-  const revoke = item => run(async () => { await call(`/api/bans/${encodeURIComponent(item.id)}/revoke`, {}); setMessage(de ? 'Ban aufgehoben.' : 'Ban revoked.'); await load(); });
+  const revoke = item => run(async () => { const { banlist } = await call(`/api/bans/${encodeURIComponent(item.id)}/revoke`, {}); setMessage(`${de ? 'Ban aufgehoben.' : 'Ban revoked.'} ${banlistNote(banlist, de, true)}`.trim()); await load(); });
   const cell = { padding: '4px 8px', textAlign: 'left', borderBottom: `1px solid ${T.border}` };
   return <section aria-label={say(['Spieler und Bans', 'Players and bans'])}>
     <p role="note" style={{ border: `1px solid ${T.border}`, background: T.code, padding: '8px 10px', borderRadius: 6, color: T.muted, fontSize: 12 }}>

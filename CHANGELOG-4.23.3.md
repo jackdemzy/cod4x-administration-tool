@@ -21,3 +21,6 @@ Base: 4.23.2 (main 4d510c1).
 - The plugin reads lines of at most 255 bytes. A long ban reason is shortened in `banlist_v2.dat` so that the ban is not lost; CONTROL keeps the full reason.
 - IDs that the plugin writes as `[U:32:...]` (`sv_usesteam64id 0`) are recognized, so an unban in CONTROL removes them as well.
 - A ban set on the server itself (`permban`, `tempban`) stays when it ends later than CONTROL's ban of the same player. An unban in CONTROL lifts both.
+- The bans are also written when the plugin is enabled or approved, and one unusable server folder no longer keeps them from the other servers. The ban page says when a file could not be changed, and that a running server lifts a ban only after its next restart.
+- The player ID is masked for users without the right to see full IDs.
+- Two bans or unbans at the same moment no longer fail while the player history is saved.
