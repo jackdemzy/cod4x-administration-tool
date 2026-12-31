@@ -47,3 +47,15 @@ test('readPromodEntries accepts a config with dvars outside the editor schema', 
   const entries = await readPromodEntries({ id: 'a', homePath: home, configPath: path.join(home, 'main', 'server.cfg'), fsGame: '' });
   assert.equal(entries.find(entry => entry.name === 'g_log').value, 'games_mp.log');
 });
+
+test('with a mod, games_mp.log written after a map change counts together with the configured log', async t => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'promod-')); t.after(() => rm(home, { recursive: true, force: true }));
+  const mod = path.join(home, 'mods', 'fps_promod_276'), instance = { id: 'a', homePath: home, fsGame: 'mods/fps_promod_276' };
+  await mkdir(path.join(mod, 'logs'), { recursive: true });
+  await writeFile(path.join(mod, 'logs', 'games_mp.log'), 'P_P;1;0;Alpha\n');
+  await writeFile(path.join(mod, 'games_mp.log'), 'P_P;1;0;Alpha\nP_D;1;0;Alpha');
+  const read = async value => (await readPromodStats(instance, [{ name: 'g_log', value }])).players;
+  assert.deepEqual((await read('logs/games_mp.log')).map(player => [player.plants, player.defuses]), [[2, 1]]);
+  // The same file is not read twice when g_log already points at it.
+  assert.deepEqual((await read('games_mp.log')).map(player => [player.plants, player.defuses]), [[1, 1]]);
+});
