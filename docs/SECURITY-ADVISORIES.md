@@ -152,3 +152,18 @@ Side note found during this check: because the `minimatch` overrides apply to th
 `app-builder-lib` subtree, `glob` 7.2.3 resolves the hoisted `minimatch` 11, and a `**` pattern then
 throws in `glob.sync`. The build is not affected (it does not call `glob`, see above, and the
 Windows and Linux release builds pass); it is one more reason not to start using these code paths.
+
+## Update 2026-12-31: Dependabot bundle after 4.23.3 (PR #184, #186, #187)
+
+- **Shipped packages:** `tar` 8.2.3 (GHSA-q375-c72j-q2hj, affects <= 8.2.0) and `adm-zip` 0.7.2.
+  `adm-zip` 0.6.1, as shipped in 4.23.3, has repository advisories fixed in 0.6.2 / 0.7.0 (for
+  example GHSA-f3hm-qq2r-x2v4, GHSA-3c3f-4ggw-m73j) that `npm audit` does not list. CONTROL only
+  uses `getEntries()` / `getData()` and writes the files itself, so the advisories about adm-zip's own
+  extraction do not apply. **Reading is affected** (GHSA-6jqc-qc69-x7x8): with 0.6.1 a 128 KB zip with
+  one deeply nested name blocked `getEntries()` for 13 s and 2.5 GB RAM (0.7.2: 12 ms). Reachable in
+  4.23.3 through the core package upload and package import (both `server.code`).
+- **Build tooling only:** `js-yaml` 4.3.3 (GHSA-2xrw-5p2q-h55j); `minimatch` override raised to
+  `^11.0.25` (GHSA-p9q2-3w37-w9wr and four more); `semver` >= 7.0.0 < 7.8.6 overridden to `^7.8.6`
+  (GHSA-rfgr-cjwv-66j6). The override is needed because `app-builder-lib` 26.18.0 asks for
+  `~7.7.3`, and there is no patched 7.7 release; drop it when `electron-builder` allows 7.8.
+- `npm audit` reports 0 vulnerabilities after this change.
