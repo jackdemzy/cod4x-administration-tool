@@ -48,3 +48,22 @@ test('revoke twice gives BAN_NOT_FOUND and bans list shows active flag', async (
   assert.equal(service.bans({}, true).bans[0].active, false);
   await assert.rejects(service.revoke(ban.id, 'admin'), { code: 'BAN_NOT_FOUND' });
 });
+
+test('the plugin player id is masked like the key without full', async () => {
+  const { service, store } = await setup(), id = '2310346614794519525';
+  store.recordSighting({ key: 'S2', name: 'Bravo', address: '1.2.3.5:1', instanceId: 'a', playerId: id });
+  const answer = await service.ban({ playerId: service.list({ search: 'Bravo' }, false).players[0].id }, 'admin');
+  assert.ok(!JSON.stringify([answer, service.list({}, false), service.bans({}, false)]).includes(id));
+  assert.equal(service.bans({}, true).bans[0].playerId, id);
+});
+
+test('ban file syncs run one after the other with the current list; a failure is reported', async () => {
+  const { store } = await setup(), seen = [], audits = []; let running = 0;
+  const service = new PlayerService({ store, tracker: { enforceNow: async () => {} }, audit: (l, e) => audits.push(e), banlistSync: async bans => {
+    assert.equal(++running, 1); await new Promise(resolve => setTimeout(resolve, 5)); running--;
+    seen.push(bans.length); if (bans.length > 1) throw new Error('disk'); return { instances: 1, written: 1, unsupported: 0, failed: 0 };
+  } });
+  const answers = await Promise.all([service.ban({ key: 'S1' }, 'a'), service.ban({ key: 'S3' }, 'a'), service.syncBanlist()]);
+  assert.equal(seen.length, 3); assert.equal(seen.at(-1), 2);
+  assert.equal(answers[2].failed, 1); assert.ok(audits.includes('players.banlist_sync_failed'));
+});

@@ -71,6 +71,8 @@ import { MonitorStore, monitorRange } from "./lib/monitor-store.mjs";
 import { renderMetrics, metricsTokenValid } from "./lib/monitor-metrics.mjs";
 import { MonitorCollector } from "./lib/monitor-collector.mjs";
 import { PlayerStore } from "./lib/player-store.mjs";
+import { syncBanlists } from "./lib/banlist-file.mjs";
+import { normalizePluginRecords } from "./lib/plugin-manager.mjs";
 import { PlayerTracker } from "./lib/player-tracker.mjs";
 import { PlayerService } from "./lib/player-service.mjs";
 import { MonitorHost } from "./lib/monitor-host.mjs";
@@ -2839,8 +2841,13 @@ const playerTracker = new PlayerTracker({ store: playerStore, rcon: rconService,
     if ((await instanceManager.runtime(id)).state?.status !== "RUNNING") return false;
     try { await new RconClient({ port: instanceStore.get(id).port, timeoutMs: 800 }).probe(); return true; } catch { return false; }
   } });
-const playerService = new PlayerService({ store: playerStore, tracker: playerTracker, audit });
-playerStore.load().then(() => { if (process.env.COD4X_PLAYER_TRACKER !== "off") playerTracker.start(); }).catch(error => audit("warn", "players.load_failed", { code: error.code || "PLAYERS_LOAD_FAILED" }));
+// Servers that run the official simplebanlist plugin get the bans in their banlist_v2.dat (counts after the next server start).
+const usesBanlistPlugin = instance => {
+  try { return normalizePluginRecords(instance.plugins, instance.platform).some(record => record.enabled && record.name.toLowerCase() === "simplebanlist"); } catch { return false; /* invalid registry: the plugin gate reports it */ }
+};
+const syncPlayerBans = bans => syncBanlists(instanceStore.list().filter(usesBanlistPlugin).map(instance => instance.homePath), bans);
+const playerService = new PlayerService({ store: playerStore, tracker: playerTracker, audit, banlistSync: syncPlayerBans });
+playerStore.load().then(() => playerService.syncBanlist()).then(() => { if (process.env.COD4X_PLAYER_TRACKER !== "off") playerTracker.start(); }).catch(error => audit("warn", "players.load_failed", { code: error.code || "PLAYERS_LOAD_FAILED" }));
 // Master audit events carry instance, run and fixed codes only, never the token.
 const masterService = new InstanceMasterService({ resolveInstance: id => instanceStore.get(id), runtimeFor: id => instanceManager.runtime(id), credentialService, audit });
 // B3 runtime (Block 12): separate processes; events are audited, never the output.
@@ -3070,6 +3077,7 @@ function pluginRoute(event, action) {
   return instanceRoute(async req => {
     const result = await action(req);
     audit("info", event, { instanceId: req.params.id, actor: req.auth.username, plugin: result.name, sha256: result.sha256 || null, enabled: result.enabled ?? null });
+    if (result.enabled) await playerService.syncBanlist(); // simplebanlist needs the existing bans before the next start
     return { plugin: result };
   });
 }
