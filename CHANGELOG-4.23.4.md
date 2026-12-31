@@ -1,6 +1,6 @@
 # COD4X CONTROL 4.23.4 – Ban page messages, safer package import
 
-Base: 4.23.3 (tag `v4.23.3`, commit d117113). Changes: #190 and #189.
+Base: 4.23.3 (tag `v4.23.3`, commit d117113). Changes: #189, #190 and #191.
 
 4.23.3 was tagged but never published, because its PC test found the ban page error below. Everything from 4.23.3 is included here, see `CHANGELOG-4.23.3.md`.
 
