@@ -14,7 +14,7 @@ const STATE_TEXT = {
   WRONG_PLATFORM: ['falsche Plattform (.dll/.so)', 'wrong platform (.dll/.so)'],
   INVALID: ['ungültige Datei', 'invalid file'],
 };
-const LOAD_TEXT = { LOADED: ['geladen', 'loaded'], PENDING: ['keine Lademeldung', 'no load message'], NOT_FOUND: ['nicht gefunden', 'not found'], REJECTED_INVALID: ['vom Core abgelehnt', 'rejected by core'], SECUREMODE_REJECTED: ['securemode: Prüfsumme abgelehnt', 'securemode: checksum rejected'], LOAD_FAILED: ['Laden fehlgeschlagen', 'load failed'] };
+const LOAD_TEXT = { LOADED: ['geladen', 'loaded'], PENDING: ['keine Lademeldung', 'no load message'], NOT_FOUND: ['nicht gefunden', 'not found'], REJECTED_INVALID: ['vom Core abgelehnt', 'rejected by core'], SECUREMODE_REJECTED: ['securemode: Prüfsumme abgelehnt', 'securemode: checksum rejected'], LOAD_FAILED: ['Laden fehlgeschlagen', 'load failed'], CREDENTIALS_MISSING: ['Laden fehlgeschlagen: Zugangsdaten fehlen', 'load failed: credentials missing'] };
 
 export function PluginTable({ plugins, de, busy, onAction }) {
   if (!plugins?.length) return <p>{de ? 'Keine Plugins im Instanzordner plugins/.' : 'No plugins in the instance plugins/ folder.'}</p>;

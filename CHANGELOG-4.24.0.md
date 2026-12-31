@@ -9,6 +9,7 @@ Base: 4.23.3.
 - **Schedules:** the page shows the time zone of this PC.
 
 ## Notes
+- sourcebansplugin and nehoscreenshotuploader need a web server address and key; without them the plugin table now says why they did not load. CONTROL has no fields for these values yet.
 - Promod mods such as fps_promod_276 set `g_log` to `games_mp.log` themselves after the first map. The statistics and the log limit cover that file. B3 and IW4MAdmin still read only the configured path: with such a mod, set `g_log` to `games_mp.log`.
 - Not tested natively: no real server has loaded one of the installed plugins, and the statistics were only checked against the log format in the Promod LIVE 2.20 README, not against a real game log.
 - `promod_mode` values follow Promod LIVE 2.20; FPS Promod is unverified.

@@ -176,3 +176,31 @@ test('official plugin installs from the pinned package, disabled, hash pinned; a
   assert.equal((await manager.plugins('plug-o')).plugins[0].state, 'DISABLED');
   assert.deepEqual(await fs.readFile(path.join(store.get('plug-o').homePath, 'plugins', 'censor.dll')), bytes);
 });
+
+test('with several plugin files each approved one can be enabled, whatever its place in the alphabet', async t => {
+  const { manager, create, store } = await fixture(t);
+  await create('plug-many');
+  const directory = path.join(store.get('plug-many').homePath, 'plugins'), names = ['b3hide', 'legacybanlist', 'simplebanlist'];
+  for (const name of names) await fs.writeFile(path.join(directory, `${name}.dll`), pluginBytes(name));
+  const state = async name => (await manager.plugins('plug-many')).plugins.find(plugin => plugin.name === name).state;
+  // Last first: the others are still unapproved files at that point.
+  for (const name of [...names].reverse()) {
+    await manager.approvePlugin('plug-many', { name, sha256: sha(pluginBytes(name)) });
+    await manager.setPluginEnabled('plug-many', name, true);
+    assert.equal(await state(name), 'ENABLED');
+  }
+  await manager.setPluginEnabled('plug-many', 'simplebanlist', false);
+  await fs.writeFile(path.join(directory, 'simplebanlist.dll'), pluginBytes('tampered'));
+  await assert.rejects(manager.setPluginEnabled('plug-many', 'simplebanlist', true), { code: 'PLUGIN_INTEGRITY_FAILED' });
+  await fs.unlink(path.join(directory, 'simplebanlist.dll'));
+  await assert.rejects(manager.setPluginEnabled('plug-many', 'simplebanlist', true), { code: 'PLUGIN_MISSING' });
+});
+
+test('plugins that need credentials say so: log reason and catalog hint', () => {
+  // Lines from plugins/sourcebansplugin/main.c and plugins/screenshotsender/main.c (CoD4x_Server).
+  const log = '^1Error: Init failure. Cvar sourcebans_url or sourcebans_identkey is not set\n'
+    + 'Error in plugin\'s OnInit function!\nPlugin load failed.\n'
+    + '^1Error: Init failure. Cvar nehoscreenshot_identkey or nehoscreenshot_url is not set\n';
+  assert.deepEqual(classifyPluginLog(log), { sourcebansplugin: 'CREDENTIALS_MISSING', nehoscreenshotuploader: 'CREDENTIALS_MISSING' });
+  for (const name of ['sourcebansplugin', 'nehoscreenshotuploader']) assert.equal(PLUGIN_CATALOG[name].dependencies[0].kind, 'credentials');
+});

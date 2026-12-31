@@ -21,7 +21,10 @@ test('NSIS uninstall tells where the kept data lives (not for a silent uninstall
   const script = fs.readFileSync(new URL('../' + build.nsis.include, import.meta.url), 'utf8');
   assert.match(script, /!macro customUnInstall/);
   assert.match(script, /ifNot\} \$\{Silent/);
-  assert.match(script, /\$APPDATA\\cod4x-control-installer/);
+  const [german, english] = script.split('${Else}');
+  assert.match(german, /\$\{If\} \$LANGUAGE == 1031/); // the language of the uninstall window
+  assert.match(german, /wurde entfernt/); assert.match(english, /was removed/);
+  for (const text of [german, english]) assert.match(text, /MessageBox .*\$APPDATA\\cod4x-control-installer/);
 });
 
 test('Linux builds an AppImage with a fixed executable name', () => {
