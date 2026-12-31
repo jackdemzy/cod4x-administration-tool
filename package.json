@@ -99,12 +99,13 @@
   "author": "COD4X CONTROL",
   "overrides": {
     "app-builder-lib": {
-      "minimatch": "^11.0.10"
+      "minimatch": "^11.0.25"
     },
     "@electron/universal": {
-      "minimatch": "^11.0.10"
+      "minimatch": "^11.0.25"
     },
     "cross-spawn": "7.1.2",
-    "tar": "$tar"
+    "tar": "$tar",
+    "semver@>=7.0.0 <7.8.6": "^7.8.6"
   }
 }
