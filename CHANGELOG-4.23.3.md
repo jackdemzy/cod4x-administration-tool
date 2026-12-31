@@ -1,5 +1,7 @@
 # COD4X CONTROL 4.23.3 – Bans, schedules, small fixes
 
+Tagged but never published, replaced by 4.23.4 (`CHANGELOG-4.23.4.md`).
+
 Base: 4.23.2 (tag `v4.23.2`, commit 4d510c1). Changes: #182 and #183.
 
 ## Fixes
