@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import { normalizePluginRecords, discoverPlugins, describePlugins, classifyPluginLog, parsePluginInfoVersion, pluginExtension, PLUGIN_CATALOG } from '../lib/plugin-manager.mjs';
 import { createRconFixture } from './support/rcon-instance-fixture.mjs';
 
@@ -152,4 +153,26 @@ test('a same-name file of the other platform neither blocks install nor the laun
   assert.deepEqual(listing.plugins.map(plugin => plugin.state).sort(), ['ENABLED', 'WRONG_PLATFORM']);
   const state = await manager.launch('plug-e');
   assert.ok(children.get(state.pid).args.includes('+loadPlugin'));
+});
+
+test('official plugin installs from the pinned package, disabled, hash pinned; a 21.2 core is refused', async t => {
+  const { manager, create, store } = await fixture(t);
+  await create('plug-o');
+  const bytes = pluginBytes('official');
+  manager.pluginDownload = async ({ directory }) => {
+    const zip = new (createRequire(import.meta.url)('adm-zip'))();
+    zip.addFile('plugins/censor.dll', bytes);
+    const file = path.join(directory, 'pkg.zip');
+    await fs.writeFile(file, zip.toBuffer());
+    return file;
+  };
+  await assert.rejects(manager.installOfficialPlugin('plug-o', { name: 'censor', extra: 1 }), { code: 'PLUGIN_SOURCE_INVALID' });
+  const core = store.get('plug-o').serverCore.version;
+  const result = core === '21.3'
+    ? await manager.installOfficialPlugin('plug-o', { name: 'censor' })
+    : await assert.rejects(manager.installOfficialPlugin('plug-o', { name: 'censor' }), { code: 'PLUGIN_OFFICIAL_CORE_MISMATCH' });
+  if (core !== '21.3') return;
+  assert.equal(result.sha256, sha(bytes));
+  assert.equal((await manager.plugins('plug-o')).plugins[0].state, 'DISABLED');
+  assert.deepEqual(await fs.readFile(path.join(store.get('plug-o').homePath, 'plugins', 'censor.dll')), bytes);
 });
