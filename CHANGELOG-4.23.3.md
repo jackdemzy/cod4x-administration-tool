@@ -20,3 +20,4 @@ Base: 4.23.2 (main 4d510c1).
 - The plugin keeps its list in memory while the server runs and reads the file only at start and before it adds a ban itself, so a new ban counts on a running server only after a restart.
 - The plugin reads lines of at most 255 bytes. A long ban reason is shortened in `banlist_v2.dat` so that the ban is not lost; CONTROL keeps the full reason.
 - IDs that the plugin writes as `[U:32:...]` (`sv_usesteam64id 0`) are recognized, so an unban in CONTROL removes them as well.
+- A ban set on the server itself (`permban`, `tempban`) stays when it ends later than CONTROL's ban of the same player. An unban in CONTROL lifts both.

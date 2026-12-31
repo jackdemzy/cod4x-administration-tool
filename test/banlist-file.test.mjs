@@ -76,3 +76,29 @@ test('a newer ban made on the server survives an ended CONTROL ban, and its byte
   await syncBanlist(dir, [ban({ revokedAt: NOW }), ban({ id: 'n', playerId: '76561198020359233' })], NOW + 60_000);
   assert.ok((await fs.readFile(file)).subarray(0, own.length).equals(own));
 });
+
+test('a server ban that outlasts the running CONTROL ban stays, until CONTROL unbans the player', async () => {
+  const dir = await home(), file = path.join(dir, BANLIST_FILE), id = '2310346614794519525';
+  const timed = ban({ createdAt: NOW, expiresAt: NOW + 600_000 }), server = (exp, create = NOW / 1000 + 60) => `\\playerid\\${id}\\exp\\${exp}\\create\\${create}\\\n`;
+  const sync = async (bans, now = NOW + 120_000) => { await syncBanlist(dir, bans, now); return read(dir); };
+
+  await fs.writeFile(file, server(-1)); // permban on the server replaced the line of CONTROL
+  assert.equal(await sync([timed]), server(-1));
+  assert.equal(await sync([timed], NOW + 700_000), server(-1)); // CONTROL's ban has expired, the permban has not
+  assert.equal((await sync([{ ...timed, revokedAt: NOW + 120_000 }])).trim(), ''); // unban in CONTROL lifts both
+
+  await fs.writeFile(file, server(NOW / 1000 + 300));
+  assert.match(await sync([timed]), new RegExp(`^\\\\netadr.*\\\\exp\\\\${NOW / 1000 + 600}\\\\.*\\n$`)); // ends earlier: CONTROL's longer ban wins
+  await fs.writeFile(file, server(-1, NOW / 1000)); // set in the same second as CONTROL's ban
+  assert.equal(await sync([timed]), server(-1, NOW / 1000));
+});
+
+test('shortening a ban in CONTROL (unban, new ban) and expiry remove the old CONTROL line', async () => {
+  const dir = await home(), old = ban({ createdAt: NOW }), short = ban({ id: 'c', createdAt: NOW + 5000, expiresAt: NOW + 60_000 });
+  await syncBanlist(dir, [old], NOW);
+  await syncBanlist(dir, [{ ...old, revokedAt: NOW + 4000 }, short], NOW + 5000);
+  const text = await read(dir);
+  assert.equal(text.trim().split('\n').length, 1); assert.match(text, new RegExp(`\\\\exp\\\\${NOW / 1000 + 60}\\\\`));
+  await syncBanlist(dir, [{ ...old, revokedAt: NOW + 4000 }, short], NOW + 61_000);
+  assert.equal((await read(dir)).trim(), '');
+});
