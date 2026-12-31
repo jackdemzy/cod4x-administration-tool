@@ -67,5 +67,6 @@ test('promod_mode accepts the documented modes and tag syntax only; scr_motd sta
   }
   assert.doesNotThrow(() => check('scr_motd', "^2Welcome to Rafiki's server: be fair!"));
   assert.doesNotThrow(() => check('scr_motd', ''));
+  assert.doesNotThrow(() => check('scr_motd', '#codpromod @ Q & www.codpromod.com'));
   for (const motd of ['say hi; quit', 'back\\slash', 'x'.repeat(121)]) assert.throws(() => check('scr_motd', motd), { code: 'CONFIG_SCHEMA_INVALID' });
 });

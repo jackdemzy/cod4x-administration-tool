@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { parsePromodStats, readPromodStats } from '../lib/promod-stats.mjs';
+import { parsePromodStats, readPromodStats, readPromodEntries } from '../lib/promod-stats.mjs';
 
 const LOG = [
   '  0:01 InitGame: \\g_gametype\\sd',
@@ -33,4 +33,17 @@ test('readPromodStats reads the tail of the instance game log', async t => {
   assert.equal((await readPromodStats(instance, entries)).players.length, 2);
   const tail = await readPromodStats(instance, entries, { tailBytes: 150 });
   assert.equal(tail.truncated, true);
+});
+
+test('players without a unique id are told apart by name', () => {
+  const players = parsePromodStats('P_P;0;1;botA\nP_P;0;2;botB');
+  assert.deepEqual(players.map(player => [player.name, player.plants]), [['botA', 1], ['botB', 1]]);
+});
+
+test('readPromodEntries accepts a config with dvars outside the editor schema', async t => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'promod-')); t.after(() => rm(home, { recursive: true, force: true }));
+  await mkdir(path.join(home, 'main'));
+  await writeFile(path.join(home, 'main', 'server.cfg'), 'sets _Admin ""\nset g_log "games_mp.log"\n');
+  const entries = await readPromodEntries({ id: 'a', homePath: home, configPath: path.join(home, 'main', 'server.cfg'), fsGame: '' });
+  assert.equal(entries.find(entry => entry.name === 'g_log').value, 'games_mp.log');
 });

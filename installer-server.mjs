@@ -73,9 +73,8 @@ import { MonitorCollector } from "./lib/monitor-collector.mjs";
 import { PlayerStore } from "./lib/player-store.mjs";
 import { syncBanlists } from "./lib/banlist-file.mjs";
 import { normalizePluginRecords } from "./lib/plugin-manager.mjs";
-import { readPromodStats } from "./lib/promod-stats.mjs";
+import { readPromodEntries, readPromodStats } from "./lib/promod-stats.mjs";
 import { maskGuid } from "./lib/b3-admin.mjs";
-import { ConfigEngineStorage } from "./lib/config-engine-storage.mjs";
 import { PlayerTracker } from "./lib/player-tracker.mjs";
 import { PlayerService } from "./lib/player-service.mjs";
 import { MonitorHost } from "./lib/monitor-host.mjs";
@@ -3091,7 +3090,7 @@ const pluginBody = (req, key) => {
 // Promod match statistics from the instance game log; full ids only with config.manage.
 app.get("/api/instances/:id/promod-stats", requirePermission("diagnostics.read"), instanceRoute(async req => {
   const instance = instanceStore.get(req.params.id);
-  const stats = await readPromodStats(instance, (await new ConfigEngineStorage().read(instance)).entries);
+  const stats = await readPromodStats(instance, await readPromodEntries(instance));
   return { stats: playersFull(req) ? stats : { ...stats, players: stats.players.map(player => ({ ...player, guid: player.guid ? maskGuid(player.guid) : "" })) } };
 }));
 app.get("/api/instances/:id/plugins", requirePermission("diagnostics.read"), instanceRoute(async req => ({ plugins: await instanceManager.plugins(req.params.id) })));

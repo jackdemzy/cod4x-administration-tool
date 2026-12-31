@@ -62,6 +62,8 @@ Version 4.23.3 · release candidate (development source; releases are drafted by
 - **Plugins**
   - load only with an approved hash
   - changed plugin blocks the start
+  - the eight official CoD4x 21.3 plugins install from the pinned release package (21.3 servers only)
+- **Promod statistics**: per player, read from the server's game log
 - **Mods**: mod, anti-cheat, Bot Warfare
 
 ## Security

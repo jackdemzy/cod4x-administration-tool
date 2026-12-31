@@ -1,0 +1,13 @@
+# COD4X CONTROL 4.24.0 (not released, version not bumped yet)
+
+Base: 4.23.3.
+
+## New
+- **Official plugins:** the plugin manager installs the eight plugins of the official CoD4x 21.3 release (b3hide, censor, legacybanlist, nehoscreenshotuploader, pchat, simplebanlist, sourcebansplugin, warn) from the release ZIP with a pinned SHA-256. They are installed disabled and need approval as before. Only for 21.3 servers.
+- **Promod statistics:** per player accuracy, damage, team damage, bomb, flag and HQ events from the last 8 MB of the server's game log. IDs are masked without the right to change the configuration.
+- **Config editor:** `promod_mode` (with suggestions) and `scr_motd`.
+- **Schedules:** the page shows the time zone of this PC.
+
+## Notes
+- Not tested natively: no real server has loaded one of the installed plugins, and the statistics were only checked against the log format in the Promod LIVE 2.20 README, not against a real game log.
+- `promod_mode` values follow Promod LIVE 2.20; FPS Promod is unverified.
