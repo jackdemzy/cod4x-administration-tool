@@ -12,7 +12,7 @@ const read = async dir => (await fs.readFile(path.join(dir, BANLIST_FILE), 'utf8
 
 test('writes a plugin line for a permanent and a timed ban, with sanitized text', async () => {
   const dir = await home();
-  const result = await syncBanlist(dir, [ban(), ban({ id: 'c', playerId: '99', expiresAt: NOW + 60_000 })], NOW);
+  const result = await syncBanlist(dir, [ban(), ban({ id: 'c', playerId: '76561198020359233', expiresAt: NOW + 60_000 })], NOW);
   assert.deepEqual(result, { written: 2, unsupported: 0 });
   const [first, second] = (await read(dir)).trim().split('\n');
   assert.equal(first, `\\netadr\\1.2.3.4\\create\\${Math.floor((NOW - 1000) / 1000)}\\exp\\-1\\rsn\\cheat\\nick\\Al ice  \\asteamid\\0\\playerid\\2310346614794519525\\`);
@@ -35,4 +35,44 @@ test('bans without a playerid are reported, not written (the plugin matches on p
   const result = await syncBanlist(dir, [ban({ playerId: null }), ban({ id: 'ip', key: null, playerId: null, address: '5.6.7.8' })], NOW);
   assert.deepEqual(result, { written: 0, unsupported: 2 });
   await assert.rejects(read(dir), { code: 'ENOENT' }); // nothing to write, so no file
+});
+
+const V6 = '2001:0db8:85a3:0000:0000:8a2e:0370:7334';
+test('every line fits the 256 byte buffer of the plugin, also with maximal reason, UTF-8 name and IPv6', async () => {
+  for (const address of [V6, '::1', '255.255.255.255', null]) {
+    for (const name of ['N'.repeat(32), 'ü'.repeat(32), '😀'.repeat(32)]) {
+      const dir = await home();
+      assert.equal((await syncBanlist(dir, [ban({ reason: 'r'.repeat(126), name, address, expiresAt: NOW + 60_000 })], NOW)).written, 1);
+      const raw = await fs.readFile(path.join(dir, BANLIST_FILE)), text = raw.toString('utf8');
+      assert.ok(raw.length <= 255, `${raw.length} bytes with newline`);
+      assert.match(text, /\\playerid\\2310346614794519525\\\n$/);
+      assert.match(text, /\\rsn\\r{40,}\\/); assert.doesNotMatch(text, /\uFFFD/);
+    }
+  }
+});
+
+test('ids the plugin rewrote as [U:universe:account] (sv_usesteam64id 0) are recognized', async () => {
+  const dir = await home(), file = path.join(dir, BANLIST_FILE), id = '2310346613136031821'; // [U:32:77]
+  await fs.writeFile(file, '\\playerid\\[U:32:77]\\exp\\-1\\create\\1\\\n\\playerid\\[U:32:78]\\exp\\-1\\create\\1\\\n');
+  await syncBanlist(dir, [ban({ playerId: id })], NOW);
+  assert.equal((await read(dir)).match(/U:32:77|2310346613136031821/g).length, 1); // replaced, not doubled
+  await fs.writeFile(file, '\\playerid\\[U:32:77]\\exp\\-1\\create\\1\\\n\\playerid\\[U:32:78]\\exp\\-1\\create\\1\\\n');
+  await syncBanlist(dir, [ban({ playerId: id, revokedAt: NOW })], NOW);
+  assert.equal(await read(dir), '\\playerid\\[U:32:78]\\exp\\-1\\create\\1\\\n');
+});
+
+test('an id the server would reject counts as unsupported; two bans of one player give one line, the longer one', async () => {
+  const dir = await home();
+  assert.deepEqual(await syncBanlist(dir, [ban({ playerId: '77' })], NOW), { written: 0, unsupported: 1 });
+  assert.deepEqual(await syncBanlist(dir, [ban({ expiresAt: NOW + 60_000 }), ban({ id: 'c' })], NOW), { written: 2, unsupported: 0 });
+  const text = await read(dir);
+  assert.equal(text.trim().split('\n').length, 1); assert.match(text, /\\exp\\-1\\/);
+});
+
+test('a newer ban made on the server survives an ended CONTROL ban, and its bytes stay as they are', async () => {
+  const dir = await home(), file = path.join(dir, BANLIST_FILE);
+  const own = Buffer.from(`\\playerid\\2310346614794519525\\nick\\M\xfcller\\exp\\-1\\create\\${NOW / 1000 + 10}\\\n`, 'latin1');
+  await fs.writeFile(file, own);
+  await syncBanlist(dir, [ban({ revokedAt: NOW }), ban({ id: 'n', playerId: '76561198020359233' })], NOW + 60_000);
+  assert.ok((await fs.readFile(file)).subarray(0, own.length).equals(own));
 });
