@@ -3437,7 +3437,7 @@ const monitorCollector = new MonitorCollector({
   },
   runtimeFor: id => (isRemoteSubject(id) ? remoteMonitor.runtimeFor(id) : instanceManager.runtime(id)),
   probe: (port, instance) => (instance?.remote ? remoteMonitor.probe(port, instance) : new RconClient({ port, timeoutMs: 1500 }).queryStatus()),
-  readConsole: (homePath, instance) => (instance?.remote ? remoteMonitor.readConsole(homePath, instance) : readInstanceConsoleLog(homePath)),
+  readConsole: (homePath, instance) => (instance?.remote ? remoteMonitor.readConsole(homePath, instance) : readInstanceConsoleLog(homePath, { fsGame: instance?.fsGame })),
   b3Running: id => (isRemoteSubject(id) ? null : b3Service.isRunning(id)),
   store: monitorStore,
   host: new MonitorHost(),

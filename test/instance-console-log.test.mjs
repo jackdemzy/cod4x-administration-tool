@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { readInstanceConsoleLog } from '../lib/instance-console-log.mjs';
+import { readInstanceConsoleLog, consoleLogIncludes, consoleLogSize } from '../lib/instance-console-log.mjs';
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-console-'));
@@ -71,4 +71,27 @@ test('junction home/main and non-file console cannot expose foreign content', as
   await fs.unlink(path.join(home, 'main'));
   await fs.mkdir(file, { recursive: true });
   assert.equal((await readInstanceConsoleLog(home)).status, 'blocked');
+});
+
+// The core writes qconsole.log to <fs_homepath>/<fs_game> (Com_OpenLogfile), main only without a mod.
+test('with a mod the console log is read from the fs_game folder, not from main', async t => {
+  const { home, file } = await fixture(t), fsGame = 'mods/fps_promod_276';
+  await fs.writeFile(file, 'stale line from a run without the mod\n');
+  assert.equal((await readInstanceConsoleLog(home, { fsGame })).status, 'waiting');
+  assert.equal(await consoleLogSize(home, { fsGame }), 0);
+  await fs.mkdir(path.join(home, 'mods', 'fps_promod_276'), { recursive: true });
+  await fs.writeFile(path.join(home, 'mods', 'fps_promod_276', 'qconsole.log'), 'execing launch.cfg\n');
+  assert.equal((await readInstanceConsoleLog(home, { fsGame })).text, 'execing launch.cfg\n');
+  assert.equal(await consoleLogSize(home, { fsGame }), 19);
+  assert.equal(await consoleLogIncludes(home, 'execing launch.cfg', { fsGame }), true);
+  assert.equal(await consoleLogIncludes(home, 'execing launch.cfg'), false);
+});
+
+test('a linked mod folder is not followed', { skip: process.platform === 'win32' }, async t => {
+  const { root, home } = await fixture(t);
+  await fs.mkdir(path.join(root, 'elsewhere'));
+  await fs.writeFile(path.join(root, 'elsewhere', 'qconsole.log'), 'foreign\n');
+  await fs.mkdir(path.join(home, 'mods'));
+  await fs.symlink(path.join(root, 'elsewhere'), path.join(home, 'mods', 'x'));
+  assert.equal((await readInstanceConsoleLog(home, { fsGame: 'mods/x' })).status, 'blocked');
 });
