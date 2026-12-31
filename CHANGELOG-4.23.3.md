@@ -1,6 +1,6 @@
-# COD4X CONTROL 4.23.3 (unreleased) – Bans, schedules, small fixes
+# COD4X CONTROL 4.23.3 – Bans, schedules, small fixes
 
-Base: 4.23.2 (main 4d510c1).
+Base: 4.23.2 (tag `v4.23.2`, commit 4d510c1). Changes: #182 and #183.
 
 ## Fixes
 - **IPv6 bans:** a ban on `2001:db8::1` was stored as `2001:db8:` and hit every address with that prefix. Only a real port (`1.2.3.4:28960`, `[::1]:28960`) is cut off now.
@@ -10,9 +10,6 @@ Base: 4.23.2 (main 4d510c1).
 - **Player history:** `players.json` is written at most once a minute while players are online (bans and unbans still write at once).
 - **Screen readers:** the installer log on the Runtime page is a named region and reachable with Tab.
 - **Uninstall:** the Windows uninstaller now shows where the kept data lives (`%APPDATA%\cod4x-control-installer`); a silent uninstall stays quiet.
-
-## Notes
-- Not tested natively: the uninstall message (NSIS) and a real IPv6 ban. A bare IPv6 address with a port but without brackets cannot be told apart from an address and keeps all groups.
 
 ## Bans in the game server (simplebanlist plugin)
 - Servers that run the official CoD4x plugin `simplebanlist` (approved under Plugins) now get CONTROL's bans in their `banlist_v2.dat`. The server enforces them itself after its next start, also when CONTROL is not running. CONTROL still kicks banned players while it runs.
@@ -24,3 +21,12 @@ Base: 4.23.2 (main 4d510c1).
 - The bans are also written when the plugin is enabled or approved, and one unusable server folder no longer keeps them from the other servers. The ban page says when a file could not be changed, and that a running server lifts a ban only after its next restart.
 - The player ID is masked for users without the right to see full IDs.
 - Two bans or unbans at the same moment no longer fail while the player history is saved.
+
+## Notes
+- Not tested natively: the uninstall message (NSIS) and a real IPv6 ban. A bare IPv6 address with a port but without brackets cannot be told apart from an address and keeps all groups.
+- The ban file passed a PC test with real 21.2 and 21.3 servers, including rejected and allowed joins. The last review fixes to it (masked player ID, one write at a time, sync when the plugin is enabled, clearer messages) are covered by automated tests only.
+- Not tested natively either: the uninstall itself, Prometheus scrape.
+- Unsigned executables.
+
+## Checks
+- Preflight `scripts/preflight-4.23.3.mjs` (version check `verify-4.23.3-version.mjs`, runtime check `verify-4.23.3-runtime.mjs`).
