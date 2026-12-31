@@ -148,10 +148,9 @@ would break it.
 Re-assess when `electron-builder` moves to `@electron/asar` 4.x with `glob` ≥ 14.0.6, or when a new
 advisory affects `glob` 7 itself.
 
-Side note found during this check: because the `minimatch` overrides apply to the whole
-`app-builder-lib` subtree, `glob` 7.2.3 resolves the hoisted `minimatch` 11, and a `**` pattern then
-throws in `glob.sync`. The build is not affected (it does not call `glob`, see above, and the
-Windows and Linux release builds pass); it is one more reason not to start using these code paths.
+Side note found during this check: the `minimatch` override covers the whole `app-builder-lib`
+subtree, so `glob` 7 has its own nested override back to `minimatch` 3 (since 2026-12-31). Without it
+`glob` would resolve a `minimatch` it cannot call, and `npm ls --all` would report it as invalid.
 
 ## Update 2026-12-31: Dependabot bundle after 4.23.3 (PR #184, #186, #187)
 
