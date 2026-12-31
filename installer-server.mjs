@@ -73,6 +73,9 @@ import { MonitorCollector } from "./lib/monitor-collector.mjs";
 import { PlayerStore } from "./lib/player-store.mjs";
 import { syncBanlists } from "./lib/banlist-file.mjs";
 import { normalizePluginRecords } from "./lib/plugin-manager.mjs";
+import { readPromodStats } from "./lib/promod-stats.mjs";
+import { maskGuid } from "./lib/b3-admin.mjs";
+import { ConfigEngineStorage } from "./lib/config-engine-storage.mjs";
 import { PlayerTracker } from "./lib/player-tracker.mjs";
 import { PlayerService } from "./lib/player-service.mjs";
 import { MonitorHost } from "./lib/monitor-host.mjs";
@@ -3085,6 +3088,12 @@ const pluginBody = (req, key) => {
   if (!req.body || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).join(",") !== key) throw Object.assign(new Error("PLUGIN_REQUEST_INVALID"), { code: "PLUGIN_REQUEST_INVALID" });
   return req.body[key];
 };
+// Promod match statistics from the instance game log; full ids only with config.manage.
+app.get("/api/instances/:id/promod-stats", requirePermission("diagnostics.read"), instanceRoute(async req => {
+  const instance = instanceStore.get(req.params.id);
+  const stats = await readPromodStats(instance, (await new ConfigEngineStorage().read(instance)).entries);
+  return { stats: playersFull(req) ? stats : { ...stats, players: stats.players.map(player => ({ ...player, guid: player.guid ? maskGuid(player.guid) : "" })) } };
+}));
 app.get("/api/instances/:id/plugins", requirePermission("diagnostics.read"), instanceRoute(async req => ({ plugins: await instanceManager.plugins(req.params.id) })));
 // ─── Block 21 (4.18.27): restore points ─────────────────────────────────────────
 // Bodies have exact key sets; answers never carry file contents.

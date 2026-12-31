@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { parsePromodStats, readPromodStats } from '../lib/promod-stats.mjs';
+
+const LOG = [
+  '  0:01 InitGame: \\g_gametype\\sd',
+  '  1:10 P_A;0000000000000000000000000000abcd;0;^1Alpha;10;4;120;80;5;0',
+  '  1:10 P_A;0000000000000000000000000000abcd;0;Alpha;10;1;30;0;0;0',
+  '  1:11 P_A;2222;1;Br;avo;0;0;0;40;0;5',
+  '  1:12 P_P;0000000000000000000000000000abcd;0;Alpha',
+  '  1:13 P_D;2222;1;Br;avo',
+  '  1:14 P_A;2222;1;bad;x;1;1;1;1;1',
+  '  1:15 say;2222;1;P_A;3333;1;Fake;9;9;9;9;9;9',
+].join('\n');
+
+test('parsePromodStats sums rounds per id and ignores chat and broken lines', () => {
+  const [alpha, bravo, ...rest] = parsePromodStats(LOG);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([alpha.name, alpha.shots, alpha.hits, alpha.accuracy, alpha.damage, alpha.plants], ['Alpha', 20, 5, 25, 150, 1]);
+  assert.deepEqual([bravo.name, bravo.accuracy, bravo.taken, bravo.friendlyTaken, bravo.defuses], ['Br;avo', null, 40, 5, 1]);
+});
+
+test('readPromodStats reads the tail of the instance game log', async t => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'promod-')); t.after(() => rm(home, { recursive: true, force: true }));
+  const instance = { id: 'a', homePath: home, fsGame: '' }, entries = [{ name: 'g_log', value: 'games_mp.log' }];
+  assert.deepEqual(await readPromodStats(instance, []), { configured: false, players: [] });
+  assert.deepEqual(await readPromodStats(instance, entries), { configured: true, players: [] });
+  await mkdir(path.join(home, 'main'));
+  await writeFile(path.join(home, 'main', 'games_mp.log'), LOG);
+  assert.equal((await readPromodStats(instance, entries)).players.length, 2);
+  const tail = await readPromodStats(instance, entries, { tailBytes: 150 });
+  assert.equal(tail.truncated, true);
+});
