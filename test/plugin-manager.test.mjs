@@ -153,3 +153,22 @@ test('a same-name file of the other platform neither blocks install nor the laun
   const state = await manager.launch('plug-e');
   assert.ok(children.get(state.pid).args.includes('+loadPlugin'));
 });
+
+test('with several plugin files each approved one can be enabled, whatever its place in the alphabet', async t => {
+  const { manager, create, store } = await fixture(t);
+  await create('plug-many');
+  const directory = path.join(store.get('plug-many').homePath, 'plugins'), names = ['b3hide', 'legacybanlist', 'simplebanlist'];
+  for (const name of names) await fs.writeFile(path.join(directory, `${name}.dll`), pluginBytes(name));
+  const state = async name => (await manager.plugins('plug-many')).plugins.find(plugin => plugin.name === name).state;
+  // Last first: the others are still unapproved files at that point.
+  for (const name of [...names].reverse()) {
+    await manager.approvePlugin('plug-many', { name, sha256: sha(pluginBytes(name)) });
+    await manager.setPluginEnabled('plug-many', name, true);
+    assert.equal(await state(name), 'ENABLED');
+  }
+  await manager.setPluginEnabled('plug-many', 'simplebanlist', false);
+  await fs.writeFile(path.join(directory, 'simplebanlist.dll'), pluginBytes('tampered'));
+  await assert.rejects(manager.setPluginEnabled('plug-many', 'simplebanlist', true), { code: 'PLUGIN_INTEGRITY_FAILED' });
+  await fs.unlink(path.join(directory, 'simplebanlist.dll'));
+  await assert.rejects(manager.setPluginEnabled('plug-many', 'simplebanlist', true), { code: 'PLUGIN_MISSING' });
+});
