@@ -3133,12 +3133,14 @@ const scheduleService = new ScheduleService({
     backup: id => instanceManager.createRestorePoint(id, { actor: "schedule" }),
   },
 });
-app.get("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => { instanceStore.get(req.params.id); return { schedules: await scheduleService.list(req.params.id) }; }));
+// Jobs fire in the local time of the PC running the backend; the UI shows which zone that is.
+const scheduleZone = () => { const minutes = -new Date().getTimezoneOffset(), abs = Math.abs(minutes); return { name: Intl.DateTimeFormat().resolvedOptions().timeZone || "", offset: `UTC${minutes < 0 ? "-" : "+"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}` }; };
+app.get("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => { instanceStore.get(req.params.id); return { schedules: await scheduleService.list(req.params.id), timezone: scheduleZone() }; }));
 app.put("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => {
   instanceStore.get(req.params.id);
   const jobs = req.body?.jobs;
   if (!req.body || typeof req.body !== "object" || Object.keys(req.body).join(",") !== "jobs" || !Array.isArray(jobs)) throw Object.assign(new Error("SCHEDULE_JOB_INVALID"), { code: "SCHEDULE_JOB_INVALID" });
-  return { schedules: await scheduleService.replace(req.params.id, jobs, { canBackup: hasPermission(req.auth.role, "config.manage") }) };
+  return { schedules: await scheduleService.replace(req.params.id, jobs, { canBackup: hasPermission(req.auth.role, "config.manage") }), timezone: scheduleZone() };
 }));
 app.post("/api/instances/:id/schedules/:jobId/run", requirePermission("server.manage"), instanceRoute(async req => {
   instanceStore.get(req.params.id);
