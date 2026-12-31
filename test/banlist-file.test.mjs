@@ -64,7 +64,7 @@ test('ids the plugin rewrote as [U:universe:account] (sv_usesteam64id 0) are rec
 test('an id the server would reject counts as unsupported; two bans of one player give one line, the longer one', async () => {
   const dir = await home();
   assert.deepEqual(await syncBanlist(dir, [ban({ playerId: '77' })], NOW), { written: 0, unsupported: 1 });
-  assert.deepEqual(await syncBanlist(dir, [ban({ expiresAt: NOW + 60_000 }), ban({ id: 'c' })], NOW), { written: 2, unsupported: 0 });
+  assert.deepEqual(await syncBanlist(dir, [ban({ expiresAt: NOW + 60_000 }), ban({ id: 'c' })], NOW), { written: 1, unsupported: 0 });
   const text = await read(dir);
   assert.equal(text.trim().split('\n').length, 1); assert.match(text, /\\exp\\-1\\/);
 });

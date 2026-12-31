@@ -40,16 +40,16 @@ export function PlayersWorkspace({ de, request, initialPlayers = null, initialBa
   }
   useEffect(() => { mounted.current = true; if (!initialPlayers) void run(load); return () => { mounted.current = false; }; }, []);
   const ban = player => run(async () => {
-    const { banlist } = await call('/api/bans', { playerId: player.id, reason, durationMinutes: minutes === 'null' ? null : Number(minutes) });
-    setMessage(`${de ? `${player.names.at(-1) || player.id} gebannt.` : `${player.names.at(-1) || player.id} banned.`} ${banlistNote(banlist, de)}`.trim());
+    const { result } = await call('/api/bans', { playerId: player.id, reason, durationMinutes: minutes === 'null' ? null : Number(minutes) });
+    setMessage(`${de ? `${player.names.at(-1) || player.id} gebannt.` : `${player.names.at(-1) || player.id} banned.`} ${banlistNote(result.banlist, de)}`.trim());
     await load();
   });
-  const revoke = item => run(async () => { const { banlist } = await call(`/api/bans/${encodeURIComponent(item.id)}/revoke`, {}); setMessage(`${de ? 'Ban aufgehoben.' : 'Ban revoked.'} ${banlistNote(banlist, de, true)}`.trim()); await load(); });
+  const revoke = item => run(async () => { const { result } = await call(`/api/bans/${encodeURIComponent(item.id)}/revoke`, {}); setMessage(`${de ? 'Ban aufgehoben.' : 'Ban revoked.'} ${banlistNote(result.banlist, de, true)}`.trim()); await load(); });
   const cell = { padding: '4px 8px', textAlign: 'left', borderBottom: `1px solid ${T.border}` };
   return <section aria-label={say(['Spieler und Bans', 'Players and bans'])}>
     <p role="note" style={{ border: `1px solid ${T.border}`, background: T.code, padding: '8px 10px', borderRadius: 6, color: T.muted, fontSize: 12 }}>
-      {de ? 'Hinweis: Bans gelten nur, solange CONTROL läuft und die Instanz läuft. CONTROL kickt gebannte Spieler kurz nach dem Beitritt (alle 5 Sekunden geprüft); sie werden nicht im Spielserver eingetragen. Gilt für lokale Instanzen. Läuft auf einem Server das Plugin simplebanlist (unter Plugins freigegeben), trägt CONTROL die Bans auch in dessen banlist_v2.dat ein; der Server erzwingt sie dann nach dem nächsten Start selbst, auch ohne CONTROL. Nur Bans mit Spieler-ID, keine reinen IP-Bans.'
-        : 'Note: bans only work while CONTROL and the instance are running. CONTROL kicks banned players shortly after they join (checked every 5 seconds); bans are not written into the game server. Local instances only. If a server runs the simplebanlist plugin (approved under Plugins), CONTROL also writes bans into its banlist_v2.dat; after the next server start the server enforces them itself, even without CONTROL. Only bans with a player ID, no IP-only bans.'}
+      {de ? 'Hinweis: Bans gelten nur, solange CONTROL läuft und die Instanz läuft. CONTROL kickt gebannte Spieler kurz nach dem Beitritt (alle 5 Sekunden geprüft). Gilt für lokale Instanzen. Ausnahme: Läuft auf einem Server das Plugin simplebanlist (unter Plugins freigegeben), trägt CONTROL die Bans auch in dessen banlist_v2.dat ein; der Server erzwingt sie dann nach dem nächsten Start selbst, auch ohne CONTROL. Nur Bans mit Spieler-ID, keine reinen IP-Bans.'
+        : 'Note: bans only work while CONTROL and the instance are running. CONTROL kicks banned players shortly after they join (checked every 5 seconds). Local instances only. Exception: if a server runs the simplebanlist plugin (approved under Plugins), CONTROL also writes bans into its banlist_v2.dat; after the next server start the server enforces them itself, even without CONTROL. Only bans with a player ID, no IP-only bans.'}
     </p>
     <div style={{ display: 'flex', gap: 6, margin: '8px 0' }}>
       <div role="tablist" style={{ display: 'flex', gap: 6 }}>
