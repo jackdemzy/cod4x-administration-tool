@@ -15,6 +15,11 @@ Base: 4.23.4.
 - **Windows, stopping a server:** CONTROL first asks the core to `quit` over RCON. Before, the process was killed and the last lines of the game log could be lost. This needs a configured RCON password and an unlocked vault; without them, or with a wrong password, the process is still killed after about 7 s and the last lines are lost. The Windows server writes no `ShutdownGame` line on quit.
 - **Starting B3:** a B3 process that exits right away is no longer reported as `B3_IDENTITY_MISMATCH`.
 
+- **Damaged account files:** if `users.json` or `auth-user.json` cannot be read, or holds an invalid account record, CONTROL now stops with a message and leaves the file unchanged. Before, it was silently replaced by a file with only the first administrator, or the first-run setup was offered again. A backup with such a record is not restored (`BACKUP_RESTORE_INVALID_ACCOUNT`).
+- **Unknown roles:** a stored role this version does not know becomes `monitor`, not `admin`. A record without a role stays `admin`.
+- **Audit trail:** a user limited to some servers can no longer read it (it spans all servers); the Log tab is hidden for them. This changes the rule of 4.23.1.
+- **First administrator:** after a failed write, a retry works without a restart.
+
 ## Notes
 - sourcebansplugin and nehoscreenshotuploader need a web server address and key; without them the plugin table now says why they did not load. CONTROL has no fields for these values yet.
 - Promod mods such as fps_promod_276 set `g_log` to `games_mp.log` themselves after the first map. The statistics and the log limit cover that file. B3 and IW4MAdmin still read only the configured path: with such a mod, set `g_log` to `games_mp.log`.

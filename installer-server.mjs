@@ -2546,14 +2546,16 @@ function validateBackupPayload(payload) {
 // R-1: the restored user set must keep an enabled administrator, or nobody could log in to fix it.
 // Judged on the set loadAuthUsers would build: no invalid row, one entry per name
 // (case-insensitive, the last row wins).
-function backupUsersHaveAdmin(text) {
+function backupUsersRefusal(text) {
+  const invalid = { code: "BACKUP_RESTORE_INVALID_ACCOUNT", reason: "invalid_account", error: "Restore blocked: the backup holds a user list or account record this version cannot read." };
   try {
     const rows = JSON.parse(text)?.users;
-    if (!Array.isArray(rows)) return false;
+    if (!Array.isArray(rows)) return invalid;
     const users = new Map();
-    for (const row of rows) { const user = normalizeAuthUser(row); if (!user) return false; users.set(user.username.toLowerCase(), { role: user.role, disabled: row.disabled === true }); }
-    return [...users.values()].some(user => user.role === "admin" && !user.disabled);
-  } catch { return false; }
+    for (const row of rows) { const user = normalizeAuthUser(row); if (!user) return invalid; users.set(user.username.toLowerCase(), { role: user.role, disabled: row.disabled === true }); }
+    return [...users.values()].some(user => user.role === "admin" && !user.disabled) ? null
+      : { code: "BACKUP_RESTORE_NO_ADMIN", reason: "no_enabled_admin", error: "Restore blocked: the backup holds no enabled administrator." };
+  } catch { return invalid; }
 }
 // R-2: loads the restored accounts and ends every local and remote session of an account that
 // changed or is gone, as PATCH /api/users does for each narrowing change.
@@ -2650,9 +2652,10 @@ app.post("/api/backups/:id/restore", requirePermission("config.manage"), async (
         audit("warn", "backup.restore.blocked", {id:record.meta.id, correlationId, reason:"users_need_user_manage", actor:req.auth.username});
         return res.status(403).json({ok:false,code:"BACKUP_RESTORE_USERS_FORBIDDEN",error:"This backup holds other user accounts; only an administrator may restore it.",permission:"user.manage",correlationId});
       }
-      if (!backupUsersHaveAdmin(usersPayload)) {
-        audit("warn", "backup.restore.blocked", {id:record.meta.id, correlationId, reason:"no_enabled_admin", actor:req.auth.username});
-        return res.status(409).json({ok:false,code:"BACKUP_RESTORE_NO_ADMIN",error:"Restore blocked: the backup holds no enabled administrator.",correlationId});
+      const refusal = backupUsersRefusal(usersPayload);
+      if (refusal) {
+        audit("warn", "backup.restore.blocked", {id:record.meta.id, correlationId, reason:refusal.reason, actor:req.auth.username});
+        return res.status(409).json({ok:false,code:refusal.code,error:refusal.error,correlationId});
       }
     }
     // Pre-restore safety snapshot is created only after the requested backup passes integrity.

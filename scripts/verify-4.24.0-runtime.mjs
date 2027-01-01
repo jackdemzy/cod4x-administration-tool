@@ -30,7 +30,7 @@ const checks = [
   ["stop attempts non-forced termination before forced fallback", server.includes('["/PID",String(pid),"/T"]') && server.includes('["/PID",String(pid),"/T","/F"]')],
   ["Linux adapter preserves shared lifecycle", server.includes('linuxRuntimeAdapter') && server.includes('RUNTIME_PLATFORM_NOT_SUPPORTED') && !server.includes('Linux Runtime wird erst in Block 5 aktiviert.')],
   ["UI identifies 4.24.0", ui.includes('topbar-version">4.24.0') && ui.includes('COD4X CONTROL 4.24.0')],
-  ["build metadata identifies the IW4MAdmin release", info.version === "4.24.0" && info.validation === "preflight-4.24.0" && info.block === "Official plugins and Promod statistics"],
+  ["build metadata identifies this release", info.version === "4.24.0" && info.validation === "preflight-4.24.0" && info.block === "Official plugins and Promod statistics"],
   ["B3 start re-verifies the plugins (plugin service wired into the B3 service)", /new InstanceB3Service\(\{[^}]*plugins: b3PluginService/.test(server) && fs.readFileSync(path.join(root, "lib/instance-b3-service.mjs"), "utf8").includes("await this.plugins.plan(id, dependencies)")],
   ["B3 config always keeps public_ip 127.0.0.1 (publist suppressed)", fs.readFileSync(path.join(root, "lib/b3-config.mjs"), "utf8").includes("set('public_ip', '127.0.0.1')")],
   ["dashboard classifies the raw log, logs view stays redacted", fs.readFileSync(path.join(root, "lib/instance-b3-service.mjs"), "utf8").includes("runtime.inspectLog(parseB3Log)")],

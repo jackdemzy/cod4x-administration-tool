@@ -119,6 +119,17 @@ test('R-1: duplicate names in a backup are judged as loaded (the last row wins)'
   assert.equal(refused.json.code, 'BACKUP_RESTORE_NO_ADMIN');
 });
 
+test('R-1: a backup with an unreadable account record is not restored, and says so', { timeout: 60000 }, async t => {
+  const { call, admin, root, usersFile } = await setup(t);
+  const backup = (await call('/api/backups/create', { body: { label: 'x' }, token: admin })).json.backup;
+  await tamperUsers(root, backup.id, users => { users.users.push({ username: 'broken' }); });
+  const before = await fs.readFile(usersFile, 'utf8');
+  const refused = await call(`/api/backups/${backup.id}/restore`, { body: {}, token: admin });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.json.code, 'BACKUP_RESTORE_INVALID_ACCOUNT');
+  assert.equal(await fs.readFile(usersFile, 'utf8'), before);
+});
+
 test('R-2: a restore never moves the TOTP replay counter back', { timeout: 60000 }, async t => {
   const { call, admin, root, usersFile } = await setup(t);
   const { totp } = await import('../lib/totp.mjs');

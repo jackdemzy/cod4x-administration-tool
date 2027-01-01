@@ -2589,7 +2589,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="iw4madmin"&&<><Header title="IW4MAdmin" sub={de?"IW4MAdmin pro Serverinstanz: Installation, Einstellungen, Spieler, Admins, Bans und Logs":"IW4MAdmin per server instance: installation, settings, players, admins, bans and logs"}/><Iw4mPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></>}
         {tab==="remote"&&<><Header title="Remote Linux" sub={de?"Linux-Server über SSH verwalten":"Manage Linux servers over SSH"}/><div className="remote-linux"><RemoteHostsPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></div></>}
         {tab==="audit"&&<PageTabs de={de} tabs={[
-          {id:"log",label:["Protokoll","Log"],node:["admin","auditor","viewer"].includes(user?.role)&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>},
+          {id:"log",label:["Protokoll","Log"],node:(user?.role==="admin"||(["auditor","viewer"].includes(user?.role)&&!Array.isArray(user?.instances)))&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>},
           {id:"users",label:["Benutzer & Rollen","Users & roles"],node:<><RBACPanel lang={lang}/><UserAdministrationPanel lang={lang} user={user}/><SessionManagementPanel lang={lang} user={user}/></>},
           {id:"backup",label:["Backup","Backup"],node:<BackupRecoveryPanel lang={lang}/>},
           {id:"policy",label:["Config-Richtlinien","Config policy"],node:<><ConfigurationPolicyPanel lang={lang}/><ConfigurationProfilesPanel lang={lang}/></>}
