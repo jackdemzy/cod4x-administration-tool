@@ -121,8 +121,10 @@ export function PluginsWorkspace({ request, de, onOpenTab = () => {}, initialIns
   const shown = Object.fromEntries(list.map(entry => [entry.id, cells[`${definition.id}:${entry.id}`]]).filter(([, cell]) => cell));
   const Panel = { cod4x: InstancePluginManager, b3: InstanceB3Plugins, iw4m: InstanceIw4mPlugins }[definition.id];
   return <div>
-    <div role="tablist" aria-label={de ? 'Plugin-Arten' : 'Plugin systems'} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
-      {PLUGIN_SYSTEMS.map(entry => <button key={entry.id} type="button" role="tab" aria-selected={system === entry.id} onClick={() => setSystem(entry.id)} style={tabButton(system === entry.id)}>{entry.label}</button>)}
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+      <div role="tablist" aria-label={de ? 'Plugin-Arten' : 'Plugin systems'} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {PLUGIN_SYSTEMS.map(entry => <button key={entry.id} type="button" role="tab" aria-selected={system === entry.id} onClick={() => setSystem(entry.id)} style={tabButton(system === entry.id)}>{entry.label}</button>)}
+      </div>
       <button type="button" onClick={refreshAll} style={tabButton(false)}>{de ? 'Aktualisieren' : 'Refresh'}</button>
     </div>
     {error && <p role="alert" style={{ color: T.danger }}>{error}</p>}
