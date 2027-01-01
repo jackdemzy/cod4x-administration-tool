@@ -104,7 +104,7 @@ test('write is atomic with mode 0600, restore puts back the previous text or rem
   await restoreIw4mSettings(file, null, { home: directory });
   assert.equal(await readIw4mSettings(file, { home: directory }), null);
   assert.deepEqual(await fs.readdir(path.dirname(file)), [], 'no temp files left');
-  await fs.writeFile(file, '﻿{"b":true}');
+  await fs.writeFile(file, '\uFEFF{"b":true}');
   assert.deepEqual(await readIw4mSettings(file, { home: directory }), { b: true }, 'a BOM written by Windows tools is accepted');
   await fs.writeFile(file, '{broken');
   await assert.rejects(readIw4mSettings(file, { home: directory }), { code: 'IW4M_SETTINGS_INVALID' });
