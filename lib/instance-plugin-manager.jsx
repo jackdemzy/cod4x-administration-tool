@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PathPicker } from './path-picker.jsx';
+import { InstanceCredentialEditor } from './instance-credential-editor.jsx';
 import { OFFICIAL_PLUGINS } from './official-plugin-names.mjs';
 import { KNOWN_B3HIDE_HASHES } from './b3-integration-constants.mjs';
 
@@ -91,6 +92,7 @@ export function InstancePluginManager({ instance, request, de, page = false, onC
     <p>{de ? 'CoD4x lädt Plugins aus plugins/<name>.dll (Windows) bzw. .so (Linux) dieser Instanz. Jedes aktivierte Plugin wird vor dem Start gegen seinen freigegebenen SHA-256 geprüft; Abweichung oder fehlende Datei blockiert den Start. Änderungen nur bei gestopptem Server.' : 'CoD4x loads plugins from this instance’s plugins/<name>.dll (Windows) or .so (Linux). Each enabled plugin is checked against its approved SHA-256 before start; a mismatch or missing file blocks the start. Changes only while stopped.'}</p>
     <button disabled={busy} onClick={() => run(async () => {})}>{de ? 'Plugins erkennen' : 'Discover plugins'}</button>
     {running && <button disabled={busy} onClick={() => run(() => call('/versions', {}), de ? 'Versionen per RCON pluginInfo gelesen.' : 'Versions read via RCON pluginInfo.')}>{de ? 'Versionen lesen (RCON)' : 'Read versions (RCON)'}</button>}
+    {page && <InstanceCredentialEditor instance={instance} request={request} de={de} kinds={['sourcebans', 'neho']} title={de ? 'Plugin-Zugänge (SourceBans, Screenshot-Upload) – verschlüsselter Tresor' : 'Plugin access (SourceBans, screenshot upload) – encrypted vault'}/>}
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
     {data && <>

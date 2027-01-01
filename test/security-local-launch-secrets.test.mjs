@@ -115,3 +115,21 @@ test('the client port guard is taken before the launch-file wait ends', async t 
   assert.ok(done - events[0][1] >= 250, `first guard sync only ${done - events[0][1]} ms before the launch returned`);
   await manager.stop('argv-g');
 });
+test('plugin access reaches the core through the launch file, only while its plugin is enabled', async t => {
+  const { root, manager, children, create, credentialService, setRcon } = await fixture(t);
+  await create('argv-p');
+  await setRcon('argv-p', rcon);
+  await credentialService.set('argv-p', 'sourcebans', { value: JSON.stringify({ url: 'https://bans.example/api', key: 'Bans-Key-99' }), expectedSha256: (await credentialService.status()).sha256 });
+  const source = path.join(root, 'sourcebansplugin.dll');
+  await fs.writeFile(source, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(4096)]));
+  await manager.installPlugin('argv-p', { sourcePath: source });
+  const disabled = children.get((await manager.launch('argv-p')).pid);
+  assert.equal(disabled.execedSettings.sourcebans_identkey, undefined, 'a disabled plugin gets nothing');
+  await manager.stop('argv-p');
+  await manager.setPluginEnabled('argv-p', 'sourcebansplugin', true);
+  const child = children.get((await manager.launch('argv-p')).pid);
+  assert.equal(child.execedSettings.sourcebans_url, 'https://bans.example/api');
+  assert.equal(child.execedSettings.sourcebans_identkey, 'Bans-Key-99');
+  assert.ok(!child.args.join(' ').includes('Bans-Key-99'));
+  assert.ok(child.args.indexOf('+exec') < child.args.indexOf('+loadPlugin'), 'set before the plugin loads');
+});
