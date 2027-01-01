@@ -1,4 +1,5 @@
 import test from 'node:test';
+import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm, symlink, link } from 'node:fs/promises';
 import os from 'node:os';
@@ -79,4 +80,21 @@ test('a tail that starts right after a newline keeps its first line', async t =>
   const read = tailBytes => readPromodStats({ id: 'a', homePath: home, fsGame: '' }, [{ name: 'g_log', value: 'games_mp.log' }], { tailBytes });
   assert.equal((await read(14)).players[0].plants, 1);
   assert.deepEqual((await read(13)).players, []);
+  await writeFile(path.join(home, 'main', 'games_mp.log'), 'old\nP_P;1;0;Alpha'); // no newline inside the tail
+  assert.deepEqual((await read(12)).players, []);
+});
+
+test('a log folder swapped from a link to a real folder while reading is refused', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'promod-')); t.after(() => rm(root, { recursive: true, force: true }));
+  const home = path.join(root, 'home'), outside = path.join(root, 'outside'), logs = path.join(home, 'main', 'logs');
+  await mkdir(path.join(home, 'main'), { recursive: true }); await mkdir(outside);
+  await writeFile(path.join(outside, 'games_mp.log'), 'P_P;1;0;Alpha\n');
+  await symlink(outside, logs, 'junction');
+  const realpath = fs.realpath;
+  let swapped = false;
+  t.mock.method(fs, 'realpath', async target => {
+    if (!swapped) { swapped = true; await rm(logs, { recursive: true }); await mkdir(logs); await writeFile(path.join(logs, 'games_mp.log'), ''); }
+    return realpath(target);
+  });
+  await assert.rejects(readPromodStats({ id: 'a', homePath: home, fsGame: '' }, [{ name: 'g_log', value: 'logs/games_mp.log' }]), { code: 'UNSAFE_FILE' });
 });
