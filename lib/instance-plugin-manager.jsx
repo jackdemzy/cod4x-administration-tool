@@ -51,7 +51,8 @@ export function PluginConfigEditor({ plugin, de, busy, onSave, controlled = fals
   </fieldset>;
 }
 
-export function InstancePluginManager({ instance, request, de }) {
+// page: shown open on the Plugins page (loads at once); onChanged refreshes the matrix above it.
+export function InstancePluginManager({ instance, request, de, page = false, onChanged = () => {} }) {
   const [data, setData] = useState(null), [sourcePath, setSourcePath] = useState(''), [official, setOfficial] = useState(OFFICIAL_PLUGINS[1]);
   const [controlled, setControlled] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
@@ -72,7 +73,7 @@ export function InstancePluginManager({ instance, request, de }) {
       // The B3 integration state only locks the b3hide fields; a failed lookup keeps them editable.
       let hide = false;
       try { const response = await request(`/api/instances/${encodeURIComponent(instance.id)}/b3/integration`); if (response.ok) hide = (await response.json()).integration?.settings?.hideCommands === true; } catch { hide = false; }
-      if (mounted.current) { setData(listing.plugins); setControlled(hide); if (done) setMessage(done); }
+      if (mounted.current) { setData(listing.plugins); setControlled(hide); if (done) { setMessage(done); onChanged(); } }
     } catch (failure) { if (mounted.current) setError(failure.message); }
     finally { if (mounted.current) setBusy(false); }
   }
@@ -82,9 +83,11 @@ export function InstancePluginManager({ instance, request, de }) {
     if (kind === 'remove') return run(() => call(`/${name}/remove`, {}), de ? 'Plugin nach plugins/.removed archiviert.' : 'Plugin archived to plugins/.removed.');
     return run(() => call(`/${name}/${kind}`, {}), de ? 'Gespeichert; wirksam beim nächsten Start.' : 'Saved; effective on next start.');
   }
+  useEffect(() => { if (page) void run(async () => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const running = Boolean(data?.running);
-  return <details style={{ marginTop: 12 }}>
-    <summary>{de ? 'Plugins' : 'Plugins'}</summary>
+  const Wrapper = page ? 'div' : 'details';
+  return <Wrapper style={{ marginTop: 12 }}>
+    {page ? <h3 style={{ fontSize: 13 }}>{instance.name}</h3> : <summary>Plugins</summary>}
     <p>{de ? 'CoD4x lädt Plugins aus plugins/<name>.dll (Windows) bzw. .so (Linux) dieser Instanz. Jedes aktivierte Plugin wird vor dem Start gegen seinen freigegebenen SHA-256 geprüft; Abweichung oder fehlende Datei blockiert den Start. Änderungen nur bei gestopptem Server.' : 'CoD4x loads plugins from this instance’s plugins/<name>.dll (Windows) or .so (Linux). Each enabled plugin is checked against its approved SHA-256 before start; a mismatch or missing file blocks the start. Changes only while stopped.'}</p>
     <button disabled={busy} onClick={() => run(async () => {})}>{de ? 'Plugins erkennen' : 'Discover plugins'}</button>
     {running && <button disabled={busy} onClick={() => run(() => call('/versions', {}), de ? 'Versionen per RCON pluginInfo gelesen.' : 'Versions read via RCON pluginInfo.')}>{de ? 'Versionen lesen (RCON)' : 'Read versions (RCON)'}</button>}
@@ -100,5 +103,5 @@ export function InstancePluginManager({ instance, request, de }) {
         <PathPicker request={request} de={de} kind="file" label={de ? 'Plugin-Datei' : 'Plugin file'} value={sourcePath} onChange={setSourcePath} disabled={busy || running}/></div>
       <button disabled={busy || running || !sourcePath.trim()} onClick={() => run(() => call('/install', { sourcePath: sourcePath.trim() }), de ? 'Installiert und Hash festgelegt (deaktiviert).' : 'Installed and hash pinned (disabled).')}>{de ? 'Installieren' : 'Install'}</button>
     </>}
-  </details>;
+  </Wrapper>;
 }
