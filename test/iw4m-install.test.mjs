@@ -893,3 +893,14 @@ test('the capture refuses files beyond the store limit before reading them', asy
   await fs.writeFile(app('Plugins', 'Big.dll'), 'x'.repeat(4096));
   await assert.rejects(collectInstanceParts(instance(), ['iw4mfiles'], { maxBytes: 1024 }), { code: 'RESTORE_POINT_TOO_LARGE' });
 });
+
+test('an update keeps a switched-off bundled plugin off and brings its new version', async t => {
+  const { zip, install, app } = await installed(t);
+  await fs.mkdir(app('Plugins', 'disabled'), { recursive: true });
+  await fs.writeFile(app('Plugins', 'Welcome.dll'), 'unused');
+  await fs.rename(app('Plugins', 'Welcome.dll'), app('Plugins', 'disabled', 'Welcome.dll'));
+  zip(release('v2').url, { ...base, 'Plugins/Welcome.dll': 'welcome-2' });
+  await install(release('v2'));
+  assert.equal(await exists(app('Plugins', 'Welcome.dll')), false);
+  assert.equal(await read(app('Plugins', 'disabled', 'Welcome.dll')), 'welcome-2');
+});

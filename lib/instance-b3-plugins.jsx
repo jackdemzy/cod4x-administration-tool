@@ -131,7 +131,7 @@ export function B3PluginsPanel({ data, permissions = {}, de, busy, editor, onTog
   </fieldset>;
 }
 
-export function InstanceB3Plugins({ instance, request, de, embedded = false }) {
+export function InstanceB3Plugins({ instance, request, de, embedded = false, onChanged = () => {} }) {
   const [data, setData] = useState(null), [permissions, setPermissions] = useState({ manage: false, code: false });
   const [editor, setEditor] = useState(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [staleList, setStaleList] = useState(false);
@@ -151,6 +151,8 @@ export function InstanceB3Plugins({ instance, request, de, embedded = false }) {
     finally { if (mounted.current) setBusy(false); }
   }
   const refresh = async () => { const result = await call(base); if (mounted.current) setData(result); };
+  // After a change the plugin matrix above (Plugins page) is read again.
+  const changed = async () => { await refresh(); onChanged(); };
   const load = () => run(async () => {
     const me = await call('/api/rbac/me');
     if (mounted.current) setPermissions({ manage: me.permissions?.includes('config.manage') === true, code: me.permissions?.includes('b3.plugins.code') === true });
@@ -160,14 +162,14 @@ export function InstanceB3Plugins({ instance, request, de, embedded = false }) {
   return <B3Section embedded={embedded} title={de ? 'Plugins (eBc-B3)' : 'Plugins (eBc-B3)'} onOpen={() => { if (!data) void load(); }}>
     {error && <p role="alert">{b3PluginMessage(error.code, lang)}{Number.isInteger(error.line) && ` (${de ? 'Zeile' : 'line'} ${error.line})`}</p>}
     {data && <B3PluginsPanel data={data} permissions={permissions} de={de} busy={busy} editor={editor} staleList={staleList}
-      onToggle={(plugin, enabled) => run(async () => { await call(`${base}/${name(plugin)}/${enabled ? 'enable' : 'disable'}`, {}); await refresh(); })}
+      onToggle={(plugin, enabled) => run(async () => { await call(`${base}/${name(plugin)}/${enabled ? 'enable' : 'disable'}`, {}); await changed(); })}
       onApprove={(plugin, sha256) => run(async () => {
         try { await call(`${base}/${name(plugin)}/approve`, { sha256 }); } catch (failure) {
           // The file changed after the hash was shown: say so and re-read the list.
           if (failure.message === 'B3_PLUGIN_CONFLICT') { if (mounted.current) setStaleList(true); await refresh(); return; }
           throw failure;
         }
-        await refresh();
+        await changed();
       })}
       onReloadList={() => run(async () => { await refresh(); })}
       onOpenConfig={plugin => run(async () => { const { config } = await call(`${base}/${name(plugin)}/config`); if (mounted.current) setEditor({ kind: 'config', name: plugin, text: config.text, sha256: config.sha256 }); })}
@@ -184,7 +186,7 @@ export function InstanceB3Plugins({ instance, request, de, embedded = false }) {
           throw failure;
         }
         if (mounted.current) setEditor({ ...editor, text, sha256: saved.sha256, conflict: false });
-        await refresh();
+        await changed();
       })}
       onReloadEditor={() => run(async () => {
         const current = editor.kind === 'config'
@@ -193,7 +195,7 @@ export function InstanceB3Plugins({ instance, request, de, embedded = false }) {
         if (mounted.current) setEditor({ kind: editor.kind, name: editor.name, text: editor.kind === 'config' ? current.text : current.code, sha256: current.sha256 });
       })}
       onCloseEditor={() => setEditor(null)}
-      onCreate={body => run(async () => { await call(`${base}/custom`, body); await refresh(); })}
-      onDelete={plugin => run(async () => { await call(`${base}/custom/${name(plugin)}`, undefined, 'DELETE'); if (mounted.current && editor?.name === plugin) setEditor(null); await refresh(); })}/>}
+      onCreate={body => run(async () => { await call(`${base}/custom`, body); await changed(); })}
+      onDelete={plugin => run(async () => { await call(`${base}/custom/${name(plugin)}`, undefined, 'DELETE'); if (mounted.current && editor?.name === plugin) setEditor(null); await changed(); })}/>}
   </B3Section>;
 }

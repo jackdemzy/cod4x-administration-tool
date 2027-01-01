@@ -292,3 +292,19 @@ test('Block 25: invalid iw4m accounts, the generic path and a locked vault are r
   service.lock();
   await assert.rejects(service.setIw4mAccount('server-a', { account: { clientId: 5, password: 'goodpass1' }, expectedSha256 }), { code: 'VAULT_LOCKED' });
 }));
+
+test('SourceBans and Neho access are stored as address plus key and refused when they would break the launch file', () => fixture(async service => {
+  await service.initialize(passphrase); await service.unlock(passphrase);
+  const save = async (kind, access) => service.set('server-a', kind, { value: JSON.stringify(access), expectedSha256: (await service.status()).sha256 });
+  for (const access of [{ url: 'ftp://bans.example', key: 'k' }, { url: 'https://bans.example/"x', key: 'k' }, { url: 'https://bans.example', key: 'a;quit' },
+    { url: 'https://bans.example', key: 'a\\b' }, { url: 'https://bans.example', key: 'a\nquit' }, { url: 'https://bans.example' }, { url: 'https://bans.example', key: '' }, { url: 'https://', key: 'k' }]) {
+    await assert.rejects(save('sourcebans', access), { code: 'CREDENTIAL_INVALID' }, JSON.stringify(access));
+  }
+  await save('sourcebans', { url: 'https://bans.example/api', key: 'Key-1234' });
+  await save('neho', { url: 'http://shots.example/up.php', key: 'Shot-1234' });
+  const status = await service.instanceStatus('server-a');
+  assert.deepEqual([status.sourcebans.configured, status.neho.configured], [true, true]);
+  assert.ok(!JSON.stringify(status).includes('Key-1234'));
+  await service.remove('server-a', 'neho', { expectedSha256: (await service.status()).sha256 });
+  assert.equal((await service.instanceStatus('server-a')).neho.configured, false);
+}));

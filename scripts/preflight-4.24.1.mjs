@@ -209,7 +209,7 @@ if (iw4mGate.status !== 0) {
   console.error("4.24.1 IW4MAdmin gate FAIL");
   process.exit(iw4mGate.status || 1);
 }
-const iw4m = spawnSync(process.execPath, ["--test", "test/iw4m-api.test.mjs", "test/iw4m-config.test.mjs", "test/iw4m-dependencies.test.mjs", "test/iw4m-install.test.mjs", "test/iw4m-messages.test.mjs", "test/iw4m-routes.test.mjs", "test/iw4m-runtime.test.mjs", "test/iw4m-settings.test.mjs", "test/instance-iw4m-service.test.mjs", "test/instance-iw4m.test.mjs", "test/process-identity.test.mjs", "test/release-download.test.mjs", "test/safe-file.test.mjs"], { encoding: "utf8" });
+const iw4m = spawnSync(process.execPath, ["--test", "test/iw4m-api.test.mjs", "test/iw4m-config.test.mjs", "test/iw4m-dependencies.test.mjs", "test/iw4m-install.test.mjs", "test/iw4m-messages.test.mjs", "test/iw4m-routes.test.mjs", "test/iw4m-plugins.test.mjs", "test/iw4m-runtime.test.mjs", "test/iw4m-settings.test.mjs", "test/instance-iw4m-service.test.mjs", "test/instance-iw4m.test.mjs", "test/process-identity.test.mjs", "test/release-download.test.mjs", "test/safe-file.test.mjs"], { encoding: "utf8" });
 process.stdout.write(iw4m.stdout || "");
 process.stderr.write(iw4m.stderr || "");
 if (iw4m.status !== 0) {

@@ -7,7 +7,6 @@ import { useSelectedInstance } from './instance-context.mjs';
 const lazyPanel = (load, name) => lazy(() => load().then(module => ({ default: module[name] })));
 const InstanceB3Runtime = lazyPanel(() => import('./instance-b3-runtime.jsx'), 'InstanceB3Runtime');
 const B3RuntimeView = lazyPanel(() => import('./instance-b3-runtime.jsx'), 'B3RuntimeView');
-const InstanceB3Plugins = lazyPanel(() => import('./instance-b3-plugins.jsx'), 'InstanceB3Plugins');
 const InstanceB3Integration = lazyPanel(() => import('./instance-b3-integration.jsx'), 'InstanceB3Integration');
 const InstanceB3Database = lazyPanel(() => import('./instance-b3-database.jsx'), 'InstanceB3Database');
 const InstanceB3Admin = lazyPanel(() => import('./instance-b3-admin.jsx'), 'InstanceB3Admin');
@@ -120,7 +119,10 @@ export function B3Workspace({ request, de, onOpenTab = () => {}, initialInstance
         {section === 'overview' && <B3Overview instance={instance} request={request} de={de} onSection={setSection}/>}
         {props && section !== 'overview' && <div style={box}>
           {section === 'manager' && <InstanceB3Runtime key={key} {...props}/>}
-          {section === 'plugins' && <InstanceB3Plugins key={key} {...props}/>}
+          {section === 'plugins' && <>
+            <p style={{ marginTop: 0, fontSize: 12 }}>{de ? 'Die B3-Plugins aller Server findest du im Menüpunkt Plugins.' : 'The B3 plugins of all servers are under the Plugins menu item.'}</p>
+            <button type="button" onClick={() => onOpenTab('plugins', instance.id, 'b3')} style={tabButton(true)}>{de ? 'Plugins → B3 öffnen' : 'Open Plugins → B3'}</button>
+          </>}
           {section === 'integration' && <InstanceB3Integration key={key} {...props}/>}
           {section === 'database' && <InstanceB3Database key={key} {...props}/>}
           {section === 'admin' && <InstanceB3Admin key={key} {...props}/>}
