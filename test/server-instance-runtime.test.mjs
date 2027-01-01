@@ -361,3 +361,30 @@ test('load restores the client port guard of a running server', async t => {
   assert.deepEqual(calls, [['public-01', true], ['public-02', false]]);
   await manager.stop('public-01');
 });
+test('sv_maxclients reaches the core as a start argument, because server.cfg is too late for it', async t => {
+  const { manager, children } = await fixture(t);
+  const instance = manager.store.get('public-01');
+  const original = (await fs.readFile(instance.configPath, 'utf8')).replace(/^set sv_maxclients .*\n/m, '');
+  for (const [line, expected] of [['set sv_maxclients "24"\n', '24'], ['', null]]) {
+    await fs.writeFile(instance.configPath, original + line);
+    const state = await manager.launch('public-01');
+    const args = children.get(state.pid).args;
+    const at = args.indexOf('sv_maxclients');
+    if (expected === null) assert.equal(at, -1);
+    else {
+      assert.deepEqual(args.slice(at - 1, at + 2), ['+set', 'sv_maxclients', expected]);
+      assert.ok(at < args.indexOf('server.cfg'));
+    }
+    await manager.stop('public-01');
+  }
+});
+
+test('a server.cfg with sv_password does not start and says which setting to use', async t => {
+  const { manager, children } = await fixture(t);
+  const instance = manager.store.get('public-01');
+  await fs.writeFile(instance.configPath, (await fs.readFile(instance.configPath, 'utf8')) + 'set sv_password "s3cret"\n');
+  await assert.rejects(manager.launch('public-01'), { code: 'CONFIG_USE_G_PASSWORD' });
+  assert.equal(children.size, 0);
+  // The editor still opens it as a damaged config, so it can be replaced in the app.
+  assert.equal((await manager.configuration('public-01')).code, 'CONFIG_RECOVERY_REQUIRED');
+});
