@@ -144,7 +144,7 @@ export function InstanceCredentialEditor({ instance, request, de, kinds = KINDS,
       <label>{labels[kind]} <input ref={input => { secrets.current[kind] = input; }} type="password" autoComplete="new-password" minLength={kind === 'master' ? 32 : PAIR_KINDS.includes(kind) ? 1 : 8} maxLength={kind === 'master' ? 32 : kind === 'join' ? 64 : 128} required disabled={busy || !unlocked || (active && kind !== 'b3db')} /></label>
       <span> {credentials?.[kind]?.configured === true ? (de ? 'Gespeichert' : 'Stored') : credentials?.[kind]?.configured === false ? (de ? 'Nicht eingerichtet' : 'Not configured') : (de ? 'Unbekannt' : 'Unknown')}</span>
       <button type="submit" disabled={busy || !unlocked || (active && kind !== 'b3db')}>{de ? 'Verschlüsselt speichern' : 'Save encrypted'}</button>
-      <button type="button" disabled={busy || !unlocked || (active && kind !== 'b3db') || credentials?.[kind]?.configured !== true} onClick={() => action('remove', kind)}>{de ? 'Entfernen' : 'Remove'}</button>
+      <button type="button" disabled={busy || !unlocked || (active && kind !== 'b3db') || credentials?.[kind]?.configured !== true} onClick={() => window.confirm(de ? `${labels[kind]} aus dem Tresor entfernen? Der Wert kann nicht wiederhergestellt werden.` : `Remove ${labels[kind]} from the vault? The value cannot be recovered.`) && action('remove', kind)}>{de ? 'Entfernen' : 'Remove'}</button>
       {warning && <p role="status">{warning}</p>}
     </form>; })}
   </details>;

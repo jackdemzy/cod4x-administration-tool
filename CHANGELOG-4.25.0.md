@@ -11,6 +11,11 @@ Base: 4.24.0.
 ## Changed
 - The B3 plugins moved from the B3 page to the Plugins page.
 
+## Fixed
+- Deleting a custom B3 plugin or a config profile and removing a vault secret or SSH key now ask first.
+- The fixed "READY" labels and the fixed RCON port in the sidebar are gone.
+- Session messages follow the chosen language.
+
 ## Notes
 - IW4MAdmin changes need a stopped IW4MAdmin.
 - Not tested natively: SourceBans and screenshot upload with a real web server, and the IW4MAdmin plugin switches with a running IW4MAdmin.

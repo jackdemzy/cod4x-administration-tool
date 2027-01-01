@@ -196,6 +196,6 @@ export function InstanceB3Plugins({ instance, request, de, embedded = false, onC
       })}
       onCloseEditor={() => setEditor(null)}
       onCreate={body => run(async () => { await call(`${base}/custom`, body); await changed(); })}
-      onDelete={plugin => run(async () => { await call(`${base}/custom/${name(plugin)}`, undefined, 'DELETE'); if (mounted.current && editor?.name === plugin) setEditor(null); await changed(); })}/>}
+      onDelete={plugin => window.confirm(de ? `Eigenes Plugin ${plugin} löschen? Der Code wird endgültig entfernt.` : `Delete custom plugin ${plugin}? Its code is removed for good.`) && run(async () => { await call(`${base}/custom/${name(plugin)}`, undefined, 'DELETE'); if (mounted.current && editor?.name === plugin) setEditor(null); await changed(); })}/>}
   </B3Section>;
 }

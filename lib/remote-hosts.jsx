@@ -110,7 +110,7 @@ export function HostCredentialForm({ de, host, status, busy, onSave, onRemove })
     <span className="rl-tag"> {!known ? text(de, 'Status unbekannt', 'Status unknown') : configured ? text(de, 'Gespeichert', 'Stored') : text(de, 'Nicht eingerichtet', 'Not configured')}</span>
     <div className="rl-actions">
       <button type="submit" className="rl-primary" disabled={busy || !known}>{text(de, 'Verschlüsselt speichern', 'Save encrypted')}</button>
-      <button type="button" disabled={busy || !known || configured !== true} onClick={() => onRemove()}>{text(de, 'Entfernen', 'Remove')}</button>
+      <button type="button" disabled={busy || !known || configured !== true} onClick={() => window.confirm(text(de, 'Gespeicherten SSH-Schlüssel entfernen? Er kann nicht wiederhergestellt werden.', 'Remove the stored SSH key? It cannot be recovered.')) && onRemove()}>{text(de, 'Entfernen', 'Remove')}</button>
     </div>
   </form>;
 }
