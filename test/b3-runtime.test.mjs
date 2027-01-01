@@ -152,3 +152,15 @@ test('b3.xml uses the MySQL DSN when given, SQLite otherwise; the header says wh
   const sqlite = await fs.readFile((await prepareB3Runtime(instance, 'logs/games_mp.log')).config, 'utf8');
   assert.ok(sqlite.includes('<set name="database">sqlite://') && sqlite.includes('contains no credentials'));
 });
+
+test('an exit while the log handles are still closing is not lost', async t => {
+  const { runtime, fake, launch } = await fixture(t);
+  fake.behaviour.exitDuringStartup = 220;
+  const open = fs.open;
+  t.mock.method(fs, 'open', async (...args) => {
+    const handle = await open(...args), close = handle.close.bind(handle);
+    handle.close = async () => { await new Promise(resolve => setTimeout(resolve, 20)); await close(); };
+    return handle;
+  });
+  await assert.rejects(runtime.start(launch), error => error.code === 'B3_START_FAILED' && error.exitCode === 220);
+});

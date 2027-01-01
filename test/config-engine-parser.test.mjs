@@ -59,10 +59,10 @@ test('FastDL settings accept plain http(s) base URLs only', () => {
 
 test('promod_mode accepts the documented modes and tag syntax only; scr_motd stays one safe token', () => {
   const check = (name, value) => validateConfigModel([{ command: 'set', name, value }], { port: 28960 });
-  for (const mode of ['comp_public', 'comp_public_hc_lan', 'custom_public_lan', 'strat', 'match', 'match_mr10_knife_pb', 'knockout_mr5', 'match_1v1_3:2']) {
+  for (const mode of ['comp_public', 'comp_public_hc_lan', 'custom_public_lan', 'strat', 'match', 'match_mr10_knife_pb', 'knockout_mr5', 'match_1v1_3:2', 'mr10_match_knife', 'lan_knockout']) {
     assert.doesNotThrow(() => check('promod_mode', mode), mode);
   }
-  for (const mode of ['', 'comp', 'strat_hc', 'match_lan_pb', 'match_knife_3:2', 'match_mr10_mr5', 'knockout_match', 'match;quit', 'match_mr100', 'x'.repeat(65)]) {
+  for (const mode of ['', 'comp', 'strat_hc', 'match_lan_pb', 'match_knife_3:2', 'match_mr10_mr5', 'knockout_match', 'match;quit', 'match_mr100', 'match_mr0', 'match_mr01', 'match_1v1_2v2', 'mr10_lan', '3:2_knife_match', 'x'.repeat(65)]) {
     assert.throws(() => check('promod_mode', mode), { code: 'CONFIG_SCHEMA_INVALID' }, mode);
   }
   assert.doesNotThrow(() => check('scr_motd', "^2Welcome to Rafiki's server: be fair!"));
