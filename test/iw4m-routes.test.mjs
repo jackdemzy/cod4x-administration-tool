@@ -29,7 +29,7 @@ const freeUdpPort = async () => {
 test('install and environment routes sit in the server-code matrix area, and no gateway route exists', async () => {
   const server = await fs.readFile(path.join(here, 'installer-server.mjs'), 'utf8');
   const area = server.split('\n').find(line => line.includes('area: "server-code"'));
-  for (const route of ['PUT /api/iw4m/environment', 'POST /api/instances/:id/iw4m/install', 'POST /api/instances/:id/iw4m/update', 'POST /api/instances/:id/iw4m/rollback']) assert.ok(area.includes(route), route);
+  for (const route of ['PUT /api/iw4m/environment', 'POST /api/instances/:id/iw4m/install', 'POST /api/instances/:id/iw4m/update', 'POST /api/instances/:id/iw4m/rollback', 'POST /api/instances/:id/iw4m/plugins/install', 'POST /api/instances/:id/iw4m/plugins/:file/enable', 'POST /api/instances/:id/iw4m/plugins/:file/remove', 'PUT /api/instances/:id/iw4m/plugin-configs/:name']) assert.ok(area.includes(route), route);
   for (const file of await fs.readdir(path.join(here, 'lib'))) {
     if (/gateway|remote/.test(file)) assert.doesNotMatch(await fs.readFile(path.join(here, 'lib', file), 'utf8'), /iw4m/i, file);
   }
@@ -107,4 +107,14 @@ test('IW4MAdmin routes on the real backend: permissions, masking and no secrets'
   assert.equal(start.status, 400);
   assert.equal(start.json.code, 'IW4M_NOT_INSTALLED');
   assert.equal((await call(tokens.viewer, `${base}/players/abc`)).status, 400);
+  // Plugins: reading needs diagnostics.read; adding code or writing a config needs server.code.
+  const plugins = await call(tokens.viewer, `${base}/plugins`);
+  assert.deepEqual([plugins.status, plugins.json.installed, plugins.json.plugins], [200, false, []]);
+  for (const [route, body, method] of [[`${base}/plugins/install`, { sourcePath: core }], [`${base}/plugins/x.cs/enable`, { sha256: 'a' }], [`${base}/plugins/x.cs/remove`, { sha256: 'a' }], [`${base}/plugin-configs/x.json`, { text: '{}', expectedSha256: 'a' }, 'PUT']]) {
+    assert.equal((await call(tokens.operator, route, body, method)).status, 403, route);
+  }
+  assert.equal((await call(tokens.viewer, `${base}/plugin-configs/x.json`)).status, 403);
+  assert.equal((await call(tokens.operator, `${base}/plugins/x.cs/disable`, { sha256: 'a' })).json.code, 'IW4M_NOT_INSTALLED');
+  const put = await fetch(`${url}${base}/plugin-configs/x.json`, { method: 'OPTIONS' });
+  assert.match(put.headers.get('access-control-allow-methods') || '', /PUT/);
 });

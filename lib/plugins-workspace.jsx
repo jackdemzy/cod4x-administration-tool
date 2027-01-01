@@ -8,6 +8,7 @@ const lazyPanel = (load, name) => lazy(() => load().then(module => ({ default: m
 const InstancePluginManager = lazyPanel(() => import('./instance-plugin-manager.jsx'), 'InstancePluginManager');
 
 const InstanceB3Plugins = lazyPanel(() => import('./instance-b3-plugins.jsx'), 'InstanceB3Plugins');
+const InstanceIw4mPlugins = lazyPanel(() => import('./instance-iw4m-plugins.jsx'), 'InstanceIw4mPlugins');
 
 const T = { surface: '#0b120f', code: '#101915', border: '#26382f', accent: '#6bc47b', accentDim: '#12271a', text: '#e5eee8', muted: '#82938a', danger: '#d45c5c' };
 const box = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: 7, padding: 18, marginBottom: 14 };
@@ -17,12 +18,13 @@ const cellStyle = { border: `1px solid ${T.border}`, padding: '5px 9px', fontSiz
 const STATE_LABEL = {
   ENABLED: ['aktiv', 'enabled'], DISABLED: ['aus', 'disabled'], NOT_APPROVED: ['nicht freigegeben', 'not approved'],
   INTEGRITY_MISMATCH: ['Hash weicht ab', 'hash mismatch'], MISSING: ['Datei fehlt', 'file missing'],
-  WRONG_PLATFORM: ['falsche Plattform', 'wrong platform'], INVALID: ['ungültig', 'invalid'], UNAVAILABLE: ['nicht verfügbar', 'unavailable'],
+  WRONG_PLATFORM: ['falsche Plattform', 'wrong platform'], INVALID: ['ungültig', 'invalid'], FIXED: ['fest', 'fixed'], UNAVAILABLE: ['nicht verfügbar', 'unavailable'],
 };
 
 export const PLUGIN_SYSTEMS = [
   { id: 'cod4x', label: 'CoD4x', path: 'plugins', list: data => data.plugins?.plugins, known: OFFICIAL_PLUGINS },
   { id: 'b3', label: 'B3', path: 'b3/plugins', list: data => data.plugins },
+  { id: 'iw4m', label: 'IW4MAdmin', path: 'iw4m/plugins', list: data => data.plugins },
 ];
 
 export function matrixRows(cells, known = []) {
@@ -49,7 +51,7 @@ export function PluginMatrix({ instances, cells, known, selected, onSelect, de }
           const cell = cells[instance.id];
           const plugin = cell?.plugins?.find(entry => entry.name.toLowerCase() === name.toLowerCase());
           const label = plugin ? (STATE_LABEL[plugin.state] || [plugin.state, plugin.state])[de ? 0 : 1] : cell ? '–' : '…';
-          return <td key={instance.id} style={{ ...cellStyle, color: plugin?.state === 'ENABLED' ? T.accent : plugin?.state === 'INTEGRITY_MISMATCH' ? T.danger : T.muted }}>{label}</td>;
+          return <td key={instance.id} style={{ ...cellStyle, color: plugin?.state === 'ENABLED' || plugin?.state === 'FIXED' ? T.accent : plugin?.state === 'INTEGRITY_MISMATCH' ? T.danger : T.muted }}>{label}</td>;
         })}
       </tr>)}</tbody>
     </table>
@@ -117,7 +119,7 @@ export function PluginsWorkspace({ request, de, onOpenTab = () => {}, initialIns
     return () => { generation.current++; };
   }, [ids, system, revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = Object.fromEntries(list.map(entry => [entry.id, cells[`${definition.id}:${entry.id}`]]).filter(([, cell]) => cell));
-  const Panel = { cod4x: InstancePluginManager, b3: InstanceB3Plugins }[definition.id];
+  const Panel = { cod4x: InstancePluginManager, b3: InstanceB3Plugins, iw4m: InstanceIw4mPlugins }[definition.id];
   return <div>
     <div role="tablist" aria-label={de ? 'Plugin-Arten' : 'Plugin systems'} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
       {PLUGIN_SYSTEMS.map(entry => <button key={entry.id} type="button" role="tab" aria-selected={system === entry.id} onClick={() => setSystem(entry.id)} style={tabButton(system === entry.id)}>{entry.label}</button>)}

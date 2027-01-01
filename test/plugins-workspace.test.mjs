@@ -43,5 +43,6 @@ test('page: system tabs and the hint without servers', async () => {
   const b3 = render('PluginsWorkspace', { de: false, request, initialInstances: instances, initialSystem: 'b3' });
   assert.match(b3, /role="tab" aria-selected="true"[^>]*>B3</);
   assert.doesNotMatch(b3, /Install an official plugin/);
+  assert.match(b3, /role="tab"[^>]*>IW4MAdmin</);
   assert.match(render('PluginsWorkspace', { de: false, request, initialInstances: [] }), /No server instance yet/);
 });
