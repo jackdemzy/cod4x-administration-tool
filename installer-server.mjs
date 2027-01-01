@@ -141,7 +141,8 @@ function normalizeAuthUser(raw) {
   if (!raw || typeof raw !== "object") return null;
   if (typeof raw.username !== "string" || !AUTH_USERNAME_RE.test(raw.username)) return null;
   if (typeof raw.passwordHash !== "string" || !/^scrypt\$[0-9a-f]+\$[0-9a-f]+\$N[0-9]+r[0-9]+p[0-9]+$/.test(raw.passwordHash)) return null;
-  const role = normalizeRole(raw.role) || "admin";
+  // A record without a role is the first administrator of an old version; a role this version does not know gets the weakest one.
+  const role = raw.role === undefined ? "admin" : normalizeRole(raw.role) || "monitor";
   return { version: 1, username: raw.username, role, passwordHash: raw.passwordHash };
 }
 
@@ -189,26 +190,35 @@ function verifyAuthPassword(password, encoded) {
   }
 }
 
-async function loadAuthUser() {
-  try {
-    const raw = JSON.parse(await fs.readFile(AUTH_USER_FILE, "utf8"));
-    authUser = normalizeAuthUser(raw);
-  } catch {
-    authUser = null;
+// Only a missing account file counts as empty: going on with a damaged one would let the next save overwrite
+// every account, or offer the first-run setup again.
+const authFileDamaged = (file, reason) => new Error(`${file} cannot be read (${reason}). Repair the file or put back a copy; it was not changed.`);
+async function readAuthFile(file) {
+  try { return JSON.parse(await fs.readFile(file, "utf8")); }
+  catch (error) {
+    if (error.code === "ENOENT") return undefined;
+    throw authFileDamaged(file, error.code || "invalid JSON");
   }
+}
+function storedAuthUser(file, row) {
+  const user = normalizeAuthUser(row);
+  if (!user) throw authFileDamaged(file, "invalid account record");
+  return user;
+}
+
+async function loadAuthUser() {
+  const raw = await readAuthFile(AUTH_USER_FILE);
+  authUser = raw === undefined ? null : storedAuthUser(AUTH_USER_FILE, raw);
   return authUser;
 }
 
 async function loadAuthUsers({ save = saveAuthUsers } = {}) {
+  const raw = await readAuthFile(AUTH_USERS_FILE);
+  const rows = raw === undefined ? [] : raw?.users;
+  if (!Array.isArray(rows)) throw authFileDamaged(AUTH_USERS_FILE, "no user list");
+  const loaded = rows.map(row => [storedAuthUser(AUTH_USERS_FILE, row), row]);
   authUsers.clear();
-  try {
-    const raw = JSON.parse(await fs.readFile(AUTH_USERS_FILE, "utf8"));
-    const rows = Array.isArray(raw?.users) ? raw.users : [];
-    for (const row of rows) {
-      const normalized = normalizeAuthUser(row);
-      if (normalized) authUsers.set(normalized.username.toLowerCase(), { ...normalized, disabled: row.disabled === true, createdAt: row.createdAt || null, updatedAt: row.updatedAt || null, ...normalizeRemoteFields(row) });
-    }
-  } catch {}
+  for (const [user, row] of loaded) authUsers.set(user.username.toLowerCase(), { ...user, disabled: row.disabled === true, createdAt: row.createdAt || null, updatedAt: row.updatedAt || null, ...normalizeRemoteFields(row) });
   if (authUser && !authUsers.has(authUser.username.toLowerCase())) {
     const now = new Date().toISOString();
     authUsers.set(authUser.username.toLowerCase(), { ...authUser, disabled: false, createdAt: now, updatedAt: now });
@@ -321,7 +331,7 @@ async function saveAuthUser(next) {
 }
 
 function queueAuthWrite(next) {
-  authWriteQueue = authWriteQueue.then(() => saveAuthUser(next));
+  authWriteQueue = authWriteQueue.catch(() => {}).then(() => saveAuthUser(next));
   return authWriteQueue;
 }
 
@@ -611,8 +621,13 @@ app.use((error, req, res, next) => {
   res.status(400).json({ ok: false, code: "CREDENTIAL_REQUEST_INVALID", error: "Credential request is invalid." });
 });
 
-await loadAuthUser();
-await loadAuthUsers();
+try {
+  await loadAuthUser();
+  await loadAuthUsers();
+} catch (error) {
+  console.error(`COD4X CONTROL does not start: ${error.message}`);
+  process.exit(1);
+}
 
 const { BACKEND_READY_LINE } = backendReady;
 const PORT = Number(process.env.PORT || 8787);
@@ -2529,16 +2544,18 @@ function validateBackupPayload(payload) {
 }
 
 // R-1: the restored user set must keep an enabled administrator, or nobody could log in to fix it.
-// Judged on the set loadAuthUsers would build: invalid rows dropped, one entry per name
+// Judged on the set loadAuthUsers would build: no invalid row, one entry per name
 // (case-insensitive, the last row wins).
-function backupUsersHaveAdmin(text) {
+function backupUsersRefusal(text) {
+  const invalid = { code: "BACKUP_RESTORE_INVALID_ACCOUNT", reason: "invalid_account", error: "Restore blocked: the backup holds a user list or account record this version cannot read." };
   try {
     const rows = JSON.parse(text)?.users;
-    if (!Array.isArray(rows)) return false;
+    if (!Array.isArray(rows)) return invalid;
     const users = new Map();
-    for (const row of rows) { const user = normalizeAuthUser(row); if (user) users.set(user.username.toLowerCase(), { role: user.role, disabled: row.disabled === true }); }
-    return [...users.values()].some(user => user.role === "admin" && !user.disabled);
-  } catch { return false; }
+    for (const row of rows) { const user = normalizeAuthUser(row); if (!user) return invalid; users.set(user.username.toLowerCase(), { role: user.role, disabled: row.disabled === true }); }
+    return [...users.values()].some(user => user.role === "admin" && !user.disabled) ? null
+      : { code: "BACKUP_RESTORE_NO_ADMIN", reason: "no_enabled_admin", error: "Restore blocked: the backup holds no enabled administrator." };
+  } catch { return invalid; }
 }
 // R-2: loads the restored accounts and ends every local and remote session of an account that
 // changed or is gone, as PATCH /api/users does for each narrowing change.
@@ -2635,9 +2652,10 @@ app.post("/api/backups/:id/restore", requirePermission("config.manage"), async (
         audit("warn", "backup.restore.blocked", {id:record.meta.id, correlationId, reason:"users_need_user_manage", actor:req.auth.username});
         return res.status(403).json({ok:false,code:"BACKUP_RESTORE_USERS_FORBIDDEN",error:"This backup holds other user accounts; only an administrator may restore it.",permission:"user.manage",correlationId});
       }
-      if (!backupUsersHaveAdmin(usersPayload)) {
-        audit("warn", "backup.restore.blocked", {id:record.meta.id, correlationId, reason:"no_enabled_admin", actor:req.auth.username});
-        return res.status(409).json({ok:false,code:"BACKUP_RESTORE_NO_ADMIN",error:"Restore blocked: the backup holds no enabled administrator.",correlationId});
+      const refusal = backupUsersRefusal(usersPayload);
+      if (refusal) {
+        audit("warn", "backup.restore.blocked", {id:record.meta.id, correlationId, reason:refusal.reason, actor:req.auth.username});
+        return res.status(409).json({ok:false,code:refusal.code,error:refusal.error,correlationId});
       }
     }
     // Pre-restore safety snapshot is created only after the requested backup passes integrity.
