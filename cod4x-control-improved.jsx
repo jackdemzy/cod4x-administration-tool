@@ -1442,7 +1442,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
   return <>
     <Header
       title={de ? "Production Runtime" : "Production Runtime"}
-      sub={de ? "4.23.4 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.23.4 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
+      sub={de ? "4.24.0 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.24.0 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
     />
 
     <ServerInstancesPanel lang={lang} executablePath={executablePath} baseGamePath={baseGamePath} platform={platform} cod4x={cod4x} onOpenTab={onOpenTab}/>
@@ -2577,7 +2577,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
     <main className="app-main" style={{flex:1,padding:"0 30px 30px",overflow:"auto",maxWidth:"calc(100vw - 228px)"}}>
       <header className="topbar">
         <div><div className="topbar-kicker">COD4X CONTROL <span>/</span> {currentLabel.toUpperCase()}</div><div className="topbar-title">{tab==="overview"?"SERVER OVERVIEW":"SERVER ADMINISTRATION"}</div></div>
-        <div className="topbar-right"><span className="topbar-version">4.23.4</span><span className="topbar-user" style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
+        <div className="topbar-right"><span className="topbar-version">4.24.0</span><span className="topbar-user" style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
       </header>
       <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab} ids={menu.map(([id])=>id)}/>}
@@ -2592,7 +2592,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="iw4madmin"&&<><Header title="IW4MAdmin" sub={de?"IW4MAdmin pro Serverinstanz: Installation, Einstellungen, Spieler, Admins, Bans und Logs":"IW4MAdmin per server instance: installation, settings, players, admins, bans and logs"}/><Iw4mPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></>}
         {tab==="remote"&&<><Header title="Remote Linux" sub={de?"Linux-Server über SSH verwalten":"Manage Linux servers over SSH"}/><div className="remote-linux"><RemoteHostsPanel de={de} request={(route,options)=>apiFetch(apiUrl(route),options)}/></div></>}
         {tab==="audit"&&<PageTabs de={de} tabs={[
-          {id:"log",label:["Protokoll","Log"],node:["admin","auditor","viewer"].includes(user?.role)&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>},
+          {id:"log",label:["Protokoll","Log"],node:(user?.role==="admin"||(["auditor","viewer"].includes(user?.role)&&!Array.isArray(user?.instances)))&&<><AuditTrailPanel lang={lang}/><PersistentAuditPanel lang={lang}/><PersistentLogHardeningPanel lang={lang}/></>},
           {id:"users",label:["Benutzer & Rollen","Users & roles"],node:<><RBACPanel lang={lang}/><UserAdministrationPanel lang={lang} user={user}/><SessionManagementPanel lang={lang} user={user}/></>},
           {id:"backup",label:["Backup","Backup"],node:<BackupRecoveryPanel lang={lang}/>},
           {id:"policy",label:["Config-Richtlinien","Config policy"],node:<><ConfigurationPolicyPanel lang={lang}/><ConfigurationProfilesPanel lang={lang}/></>}
@@ -2601,7 +2601,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="versions"&&<VersionManager t={t} lang={lang}/>}
         {tab==="tools"&&<PageTabs de={de} tabs={[{id:"dvars",label:["DVARs","DVARs"],node:<DvarBrowser t={t}/>},{id:"gsc",label:["GSC-Assistent","GSC assistant"],node:<GSCAssistant t={t} lang={lang}/>}]}/>}
       </Suspense></TabErrorBoundary></div>
-      <footer className="app-footer"><span>COD4X CONTROL 4.23.4</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
+      <footer className="app-footer"><span>COD4X CONTROL 4.24.0</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
     </main>
   </div>;
 }

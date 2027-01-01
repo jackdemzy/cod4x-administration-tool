@@ -151,3 +151,27 @@ test('instances keep separate RCON targets, state and history', async t => {
   assert.notEqual(rconService.status('rcon-a').target.port, rconService.status('rcon-b').target.port);
   assert.match((await rconService.execute('rcon-b', 'serverinfo')).response, /RCON rcon-b/);
 });
+
+// The Windows core ignores a polite taskkill and a hard kill loses the buffered game log, so it is asked to quit first.
+test('stop and restart end a Windows core with rcon quit, so it can flush its logs', async t => {
+  const { manager, children, create, setRcon } = await fixture(t);
+  await create('rcon-a');
+  await setRcon('rcon-a', secret);
+  const first = await manager.launch('rcon-a');
+  const second = await manager.launch('rcon-a', true);
+  const stopped = await manager.stop('rcon-a');
+  assert.equal(stopped.status, 'STOPPED');
+  for (const pid of [first.pid, second.pid]) {
+    const child = children.get(pid);
+    assert.ok(child.server.state.commands.includes('quit'), 'quit was sent');
+    assert.deepEqual(child.taskkills, [], 'no kill was needed');
+  }
+});
+
+test('without RCON a stop still ends the core through the process', async t => {
+  const { manager, children, create } = await fixture(t);
+  await create('rcon-a');
+  const state = await manager.launch('rcon-a');
+  assert.equal((await manager.stop('rcon-a')).status, 'STOPPED');
+  assert.equal(children.get(state.pid).taskkills.length, 1);
+});
