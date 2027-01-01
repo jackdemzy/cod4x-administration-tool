@@ -15,6 +15,7 @@ Base: 4.24.0.
 - The B3 plugins moved from the B3 page to the Plugins page.
 
 ## Fixed
+- The config generator writes the friendly fire setting as `scr_team_fftype`; `g_friendlyfire` had no effect. Remove or rename that line in `.cfg` files generated earlier.
 - Deleting a custom B3 plugin or a config profile and removing a vault secret or SSH key now ask first.
 - Removing a remote host, the IW4MAdmin account, the Discord webhook or the B3 database settings asks first.
 - Switching pages no longer silently drops input: the config page keeps it, and open editors ask before you leave.

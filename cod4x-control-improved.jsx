@@ -209,7 +209,6 @@ const DVARS = [
   ["g_gametype","war","Gameplay","Aktiver Spielmodus."],
   ["g_maxping","0","Gameplay","Maximaler Ping für Join; 0 = unbegrenzt."],
   ["g_allowvote","1","Gameplay","Abstimmungen erlauben."],
-  ["g_friendlyfire","2","Gameplay","Teamfeuer-Modus."],
   ["g_deadchat","1","Gameplay","Tote Spieler dürfen chatten."],
   ["g_voicechat","1","Gameplay","Sprachchat."],
   ["g_inactivity","0","Gameplay","Inaktivitätskick in Sekunden; 0 = aus."],
@@ -449,7 +448,7 @@ const DVARS = [
 
 // 4.18.31: English descriptions of the reference tables (the German text stays in the tables).
 const RCON_DESC_EN = {"status": "Lists connected clients with slot, name and network data.", "clientkick": "Kick by client slot from status.", "kick": "Kick by player name; quote/escape special characters properly.", "banClient": "Ban a client slot.", "banUser": "Ban a user/player name.", "tempBanClient": "Temporary ban of a client slot.", "tempBanUser": "Temporary ban of a user.", "unbanuser": "Lift a user ban.", "map": "Change the map immediately.", "map_rotate": "Load the next entry of the rotation.", "fast_restart": "Quickly restart the current map.", "map_restart": "Reload the current map.", "say": "Server broadcast.", "set": "Set a CVar/Dvar.", "get": "Query a CVar/Dvar.", "exec": "Run a CFG.", "serverinfo": "Print public server information.", "dumpuser": "Print the userinfo of a client slot.", "users": "Show connected users.", "rcon_password": "Change the RCON password at runtime.", "g_password": "Set the join password.", "heartbeat": "Send a heartbeat to the master server.", "player": "Extended player info for a slot (CoD4x)."};
-const DVAR_DESC_EN = {"sv_hostname": "Server name in the browser.", "sv_maxclients": "Maximum number of clients.", "g_password": "Join password; empty = public.", "sv_pure": "Client file check.", "sv_floodProtect": "Flood protection.", "sv_allowDownload": "Allow downloads.", "sv_maxRate": "Maximum network rate.", "sv_fps": "Server FPS; engine value, not a freely definable tick rate.", "sv_timeout": "Time limit for missing client messages.", "sv_kickBots": "Remove bots when real players join, if needed.", "sv_privateClients": "Reserved private client slots.", "sv_connectTimeout": "Timeout while connecting.", "sv_mapRotation": "Map rotation.", "sv_mapRotationCurrent": "Current rotation state.", "sv_randomMapRotation": "Random map rotation.", "g_gametype": "Active game type.", "g_maxping": "Maximum ping to join; 0 = unlimited.", "g_allowvote": "Allow votes.", "g_friendlyfire": "Friendly fire mode.", "g_deadchat": "Dead players may chat.", "g_voicechat": "Voice chat.", "g_inactivity": "Inactivity kick in seconds; 0 = off.", "g_spectatormode": "Allow spectating.", "g_teamkillpointloss": "Point loss per team kill.", "scr_war_scorelimit": "Score limit TDM.", "scr_war_timelimit": "Time limit TDM in minutes.", "scr_sd_scorelimit": "Rounds to win in S&D.", "scr_sd_timelimit": "Round time limit S&D.", "scr_sd_roundlimit": "Maximum rounds S&D.", "scr_sd_bombtimer": "Bomb countdown in seconds.", "scr_dom_scorelimit": "Score limit Domination.", "scr_dm_scorelimit": "Kill limit FFA.", "scr_dm_timelimit": "Time limit FFA.", "scr_koth_scorelimit": "Score limit Headquarters.", "scr_ctf_scorelimit": "Score limit CTF.", "scr_player_respawndelay": "Respawn delay.", "scr_player_sprinttime": "Sprint duration.", "scr_game_killstreaks": "Killstreaks.", "scr_game_perks": "Perks.", "scr_team_fftype": "Friendly fire type for scripted modes.", "net_port": "UDP port.", "net_ip": "Bind address.", "rate": "Client network rate.", "fs_game": "Mod folder; empty = base game.", "fs_basepath": "Base file system path.", "developer": "Developer mode.", "developer_script": "Script debugging; mind the CVAR_INIT/startup context.", "logfile": "Log mode.", "g_log": "Log file name.", "g_logSync": "Synchronous log flushing."};
+const DVAR_DESC_EN = {"sv_hostname": "Server name in the browser.", "sv_maxclients": "Maximum number of clients.", "g_password": "Join password; empty = public.", "sv_pure": "Client file check.", "sv_floodProtect": "Flood protection.", "sv_allowDownload": "Allow downloads.", "sv_maxRate": "Maximum network rate.", "sv_fps": "Server FPS; engine value, not a freely definable tick rate.", "sv_timeout": "Time limit for missing client messages.", "sv_kickBots": "Remove bots when real players join, if needed.", "sv_privateClients": "Reserved private client slots.", "sv_connectTimeout": "Timeout while connecting.", "sv_mapRotation": "Map rotation.", "sv_mapRotationCurrent": "Current rotation state.", "sv_randomMapRotation": "Random map rotation.", "g_gametype": "Active game type.", "g_maxping": "Maximum ping to join; 0 = unlimited.", "g_allowvote": "Allow votes.", "g_deadchat": "Dead players may chat.", "g_voicechat": "Voice chat.", "g_inactivity": "Inactivity kick in seconds; 0 = off.", "g_spectatormode": "Allow spectating.", "g_teamkillpointloss": "Point loss per team kill.", "scr_war_scorelimit": "Score limit TDM.", "scr_war_timelimit": "Time limit TDM in minutes.", "scr_sd_scorelimit": "Rounds to win in S&D.", "scr_sd_timelimit": "Round time limit S&D.", "scr_sd_roundlimit": "Maximum rounds S&D.", "scr_sd_bombtimer": "Bomb countdown in seconds.", "scr_dom_scorelimit": "Score limit Domination.", "scr_dm_scorelimit": "Kill limit FFA.", "scr_dm_timelimit": "Time limit FFA.", "scr_koth_scorelimit": "Score limit Headquarters.", "scr_ctf_scorelimit": "Score limit CTF.", "scr_player_respawndelay": "Respawn delay.", "scr_player_sprinttime": "Sprint duration.", "scr_game_killstreaks": "Killstreaks.", "scr_game_perks": "Perks.", "scr_team_fftype": "Friendly fire type for scripted modes.", "net_port": "UDP port.", "net_ip": "Bind address.", "rate": "Client network rate.", "fs_game": "Mod folder; empty = base game.", "fs_basepath": "Base file system path.", "developer": "Developer mode.", "developer_script": "Script debugging; mind the CVAR_INIT/startup context.", "logfile": "Log mode.", "g_log": "Log file name.", "g_logSync": "Synchronous log flushing."};
 const localizedDesc = (t, table, key, desc) => t.code === "de" ? desc : (table[key] || desc);
 
 const QUICK_PROMPTS_EN = [
@@ -482,7 +481,7 @@ const I18N = {
     identity:"Server Identity", network:"Netzwerk", gameplay:"Gameplay", security:"Sicherheit", logging:"Logging",
     hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"g_password", rconPassword:"RCON-Passwort",
     port:"net_port", fps:"sv_fps", maxrate:"sv_maxRate", mod:"Mod / fs_game", customMod:"Benutzerdefinierter Mod-Pfad",
-    mode:"g_gametype", friendlyfire:"g_friendlyfire", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
+    mode:"g_gametype", friendlyfire:"scr_team_fftype", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
     killstreaks:"scr_game_killstreaks", perks:"scr_game_perks", logfile:"logfile", preview:"server.cfg-Vorschau",
     close:"Schließen", copy:"Kopieren", copied:"✓ kopiert", generated:"→ als server.cfg speichern",
     public:"leer = öffentlich", recommended:"empfohlen", noRcon:"RCON-Passwort ist leer. Für Remote-RCON ein Passwort setzen.",
@@ -521,7 +520,7 @@ const I18N = {
     identity:"Server Identity", network:"Network", gameplay:"Gameplay", security:"Security", logging:"Logging",
     hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"g_password", rconPassword:"RCON password",
     port:"net_port", fps:"sv_fps", maxrate:"sv_maxRate", mod:"Mod / fs_game", customMod:"Custom mod path",
-    mode:"g_gametype", friendlyfire:"g_friendlyfire", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
+    mode:"g_gametype", friendlyfire:"scr_team_fftype", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
     killstreaks:"scr_game_killstreaks", perks:"scr_game_perks", logfile:"logfile", preview:"server.cfg Preview",
     close:"Close", copy:"Copy", copied:"✓ copied", generated:"→ save as server.cfg",
     public:"empty = public", recommended:"recommended", noRcon:"RCON password is empty. Set one for remote RCON.",
@@ -641,7 +640,7 @@ function ConfigBuilder({t,lang}) {
   const [cfg,setCfg] = useState({
     sv_hostname:"^1My ^7CoD4x Server",sv_maxclients:"18",g_password:"",rcon_password:"",
     sv_pure:"1",sv_maxrate:"25000",sv_floodProtect:"4",sv_allowDownload:"1",sv_fps:"20",
-    net_port:"28960",g_gametype:"war",g_allowvote:"1",g_friendlyfire:"2",g_inactivity:"0",
+    net_port:"28960",g_gametype:"war",g_allowvote:"1",scr_team_fftype:"2",g_inactivity:"0",
     scr_game_killstreaks:"1",scr_game_perks:"1",logfile:"2",g_log:"games_mp.log",fs_game:""
   });
   const [open,setOpen]=useState(false);
@@ -740,7 +739,7 @@ set sv_pure ${cfg.sv_pure}
 
 set g_gametype ${cfg.g_gametype}
 set g_allowvote ${cfg.g_allowvote}
-set g_friendlyfire ${cfg.g_friendlyfire}
+set scr_team_fftype ${cfg.scr_team_fftype}
 set g_inactivity ${cfg.g_inactivity}
 set scr_game_killstreaks ${cfg.scr_game_killstreaks}
 set scr_game_perks ${cfg.scr_game_perks}
@@ -801,7 +800,7 @@ set g_log "${cfg.g_log}"
       <div>
         <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:12}}>{t.gameplay}</div>
         <Field label={t.mode}><select style={selectStyle} value={cfg.g_gametype} onChange={e=>set("g_gametype",e.target.value)}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id} — {m.name}</option>)}</select></Field>
-        <Field label={t.friendlyfire}><select style={selectStyle} value={cfg.g_friendlyfire} onChange={e=>set("g_friendlyfire",e.target.value)}>{["0 — Off","1 — On","2 — Reflect","3 — Shared"].map((x,i)=><option key={i} value={i}>{x}</option>)}</select></Field>
+        <Field label={t.friendlyfire}><select style={selectStyle} value={cfg.scr_team_fftype} onChange={e=>set("scr_team_fftype",e.target.value)}>{["0 — Off","1 — On","2 — Reflect","3 — Shared"].map((x,i)=><option key={i} value={i}>{x}</option>)}</select></Field>
         <Field label={t.vote}><select style={selectStyle} value={cfg.g_allowvote} onChange={e=>set("g_allowvote",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
         <Field label={t.pure}><select style={selectStyle} value={cfg.sv_pure} onChange={e=>set("sv_pure",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
         <Field label={t.inactivity} error={fieldError.g_inactivity}><input style={inputStyle} type="number" min="0" value={cfg.g_inactivity} onChange={e=>set("g_inactivity",e.target.value)}/></Field>
