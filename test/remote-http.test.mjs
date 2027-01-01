@@ -78,6 +78,9 @@ test('remote gateway: settings, remote access, TOTP enrolment, recovery code and
   assert.equal(setup.status, 200);
   assert.match(setup.json.uri, /^otpauth:\/\/totp\/COD4X%20CONTROL:remoteAdmin\?secret=/);
   assert.equal((await call(admin, '/api/auth/totp/confirm', { code: '000000' })).status, 400);
+  // The previous step's code is refused once the next step begins: do not send it just before a boundary.
+  const left = 30e3 - (Date.now() % 30e3);
+  if (left < 5e3) await new Promise(resolve => setTimeout(resolve, left + 100));
   const confirmed = await call(admin, '/api/auth/totp/confirm', { code: totp(setup.json.secret, Date.now() - 30e3) });
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.json));
   assert.equal(confirmed.json.recoveryCodes.length, 10);

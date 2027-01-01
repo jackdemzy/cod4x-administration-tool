@@ -193,8 +193,10 @@ function verifyAuthPassword(password, encoded) {
 // Only a missing account file counts as empty: going on with a damaged one would let the next save overwrite
 // every account, or offer the first-run setup again.
 const authFileDamaged = (file, reason) => new Error(`${file} cannot be read (${reason}). Repair the file or put back a copy; it was not changed.`);
+// Windows PowerShell and some editors save a byte order mark, which JSON.parse refuses.
+const parseAccounts = text => JSON.parse(text.replace(/^\uFEFF/, ""));
 async function readAuthFile(file) {
-  try { return JSON.parse(await fs.readFile(file, "utf8")); }
+  try { return parseAccounts(await fs.readFile(file, "utf8")); }
   catch (error) {
     if (error.code === "ENOENT") return undefined;
     throw authFileDamaged(file, error.code || "invalid JSON");
@@ -2551,7 +2553,7 @@ function validateBackupPayload(payload) {
 function backupUsersRefusal(text) {
   const invalid = { code: "BACKUP_RESTORE_INVALID_ACCOUNT", reason: "invalid_account", error: "Restore blocked: the backup holds a user list or account record this version cannot read." };
   try {
-    const rows = JSON.parse(text)?.users;
+    const rows = parseAccounts(text)?.users;
     if (!Array.isArray(rows)) return invalid;
     const users = new Map();
     for (const row of rows) { const user = normalizeAuthUser(row); if (!user) return invalid; users.set(user.username.toLowerCase(), { role: user.role, disabled: row.disabled === true }); }
