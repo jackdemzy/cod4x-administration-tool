@@ -505,3 +505,18 @@ test('status does not overwrite a state written after it was read', { skip }, as
   const stored = await realRead('public-01');
   assert.deepEqual([stored.status, stored.runId], ['STARTING', newer.runId]);
 });
+
+test('start passes sv_maxclients as an argument and refuses sv_password before any process exists', { skip }, async t => {
+  const f = await createRemoteFixture(t);
+  const instance = await f.install('public-01');
+  const cfg = instance.home + '/main/server.cfg';
+  const original = await fs.readFile(cfg, 'utf8');
+  await fs.writeFile(cfg, original + 'set sv_password "s3cret"\n');
+  await rejects(f.manager.start('public-01'), 'CONFIG_USE_G_PASSWORD');
+  assert.equal(await f.state.read('public-01'), null);
+  await fs.writeFile(cfg, original + 'set sv_maxclients "24"\n');
+  const { runtime } = await f.manager.start('public-01');
+  const args = await cmdline(runtime.pid), at = args.indexOf('sv_maxclients');
+  assert.deepEqual(args.slice(at - 1, at + 2), ['+set', 'sv_maxclients', '24']);
+  assert.ok(at < args.indexOf('server.cfg'));
+});
