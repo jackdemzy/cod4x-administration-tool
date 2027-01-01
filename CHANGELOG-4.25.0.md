@@ -1,0 +1,16 @@
+# COD4X CONTROL 4.25.0 (not released, version not bumped yet)
+
+Base: 4.24.0.
+
+## New
+- **Plugins page:** one menu item for the plugins of all local servers, with a table of plugin by server for CoD4x, B3 and IW4MAdmin. The official CoD4x plugins can be installed on several servers at once.
+- **SourceBans and screenshot upload:** address and key are stored in the encrypted vault and passed to the server at start when the plugin is enabled.
+- **IW4MAdmin plugins:** switch on and off, install your own files, edit their JSON configuration. Switched-off bundled plugins stay off after an IW4MAdmin update.
+- **IW4MAdmin code editor:** script plugins (.cs, .js) can be edited with the new permission "IW4MAdmin plugin code" (admin only). The previous version is kept in `Plugins/backup`.
+
+## Changed
+- The B3 plugins moved from the B3 page to the Plugins page.
+
+## Notes
+- IW4MAdmin changes need a stopped IW4MAdmin.
+- Not tested natively: SourceBans and screenshot upload with a real web server, and the IW4MAdmin plugin switches with a running IW4MAdmin.

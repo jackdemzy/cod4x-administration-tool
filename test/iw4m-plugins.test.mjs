@@ -71,6 +71,9 @@ test('code: only script plugins, the previous version is kept, a stale or binary
   assert.equal(await fs.readFile(path.join(app, 'Plugins', 'Mine.cs'), 'utf8'), 'v2');
   const [backup] = await fs.readdir(path.join(app, 'Plugins', 'backup'));
   assert.equal(await fs.readFile(path.join(app, 'Plugins', 'backup', backup), 'utf8'), 'v1');
+  await fs.writeFile(path.join(app, 'Plugins', 'Crlf.js'), 'a\r\nb\r\n');
+  await writeIw4mPluginCode(instance, 'Crlf.js', 'a\nc\n', (await readIw4mPluginCode(instance, 'Crlf.js')).sha256);
+  assert.equal(await fs.readFile(path.join(app, 'Plugins', 'Crlf.js'), 'utf8'), 'a\r\nc\r\n', 'line endings kept');
 });
 
 test('a linked Plugins folder is refused', { skip: process.platform === 'win32' }, async t => {
