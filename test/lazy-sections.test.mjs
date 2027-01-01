@@ -30,7 +30,10 @@ test('phase G: rarely used panels are own chunks, and the start file does not co
   assert.ok(workspaceFile, 'b3-workspace chunk');
   assert.ok(start.includes('./b3-workspace-'), 'the start file loads the B3 page on demand');
   const workspace = fs.readFileSync(path.join(built.outDir, 'assets', workspaceFile), 'utf8');
-  for (const name of LAZY) assert.ok(start.includes(`./${name}-`) || (name.includes('b3') && workspace.includes(`./${name}-`)), `${name} loads on demand`);
+  const pluginsFile = assets.find(file => file.startsWith('plugins-workspace-') && file.endsWith('.js'));
+  assert.ok(pluginsFile && start.includes('./plugins-workspace-'), 'the Plugins page is its own chunk');
+  const pluginsPage = fs.readFileSync(path.join(built.outDir, 'assets', pluginsFile), 'utf8');
+  for (const name of LAZY) assert.ok(start.includes(`./${name}-`) || pluginsPage.includes(`./${name}-`) || (name.includes('b3') && workspace.includes(`./${name}-`)), `${name} loads on demand`);
   assert.ok(!/<link rel="modulepreload"[^>]*(remote-hosts|monitor-dashboard|instance-b3)/.test(html), 'no preload of lazy chunks in the page');
 });
 

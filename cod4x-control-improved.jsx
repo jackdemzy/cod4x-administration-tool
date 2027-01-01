@@ -19,8 +19,8 @@ const InstanceRconConsole = lazyPanel(() => import("./lib/instance-rcon-console.
 const InstanceMasterStatus = lazyPanel(() => import("./lib/instance-master-status.jsx"), "InstanceMasterStatus");
 const InstanceJoinDiagnosis = lazyPanel(() => import("./lib/instance-join-diagnosis.jsx"), "InstanceJoinDiagnosis");
 const InstanceSchedules = lazyPanel(() => import("./lib/instance-schedules.jsx"), "InstanceSchedules");
-const InstancePluginManager = lazyPanel(() => import("./lib/instance-plugin-manager.jsx"), "InstancePluginManager");
 // B3 main menu item (2026-12-09): every B3 panel lives on its own page and loads from there.
+const PluginsWorkspace = lazyPanel(() => import("./lib/plugins-workspace.jsx"), "PluginsWorkspace");
 const B3Workspace = lazyPanel(() => import("./lib/b3-workspace.jsx"), "B3Workspace");
 const Iw4mPanel = lazyPanel(() => import("./lib/instance-iw4m.jsx"), "Iw4mPanel");
 const Iw4mStatusRow = lazyPanel(() => import("./lib/instance-iw4m.jsx"), "Iw4mStatusRow");
@@ -1404,7 +1404,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x,o
       <InstanceMasterStatus instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceJoinDiagnosis instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceSchedules instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
-      <InstancePluginManager instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
+      <div style={{marginTop:12,fontSize:11,color:C.muted}}>{de?"CoD4x-, B3- und IW4MAdmin-Plugins aller Server haben einen eigenen Menüpunkt.":"CoD4x, B3 and IW4MAdmin plugins of all servers have their own menu item."} <button type="button" style={{...buttonStyle,padding:"3px 8px"}} onClick={()=>onOpenTab("plugins",instance.id)}>{de?"Plugins öffnen":"Open plugins"}</button></div>
       <div style={{marginTop:12,fontSize:11,color:C.muted}}>{de?"B3 (Manager, Plugins, Datenbank, Administration) hat einen eigenen Menüpunkt.":"B3 (manager, plugins, database, administration) has its own menu item."} <button type="button" style={{...buttonStyle,padding:"3px 8px"}} onClick={()=>onOpenTab("b3",instance.id)}>{de?"B3 öffnen":"Open B3"}</button></div>
       <Iw4mStatusRow instance={instance} de={de} onOpen={onOpenTab} />
       <RestorePointsPanel de={de} basePath={`/api/instances/${encodeURIComponent(instance.id)}`} allowB3Database request={(route, options)=>apiFetch(apiUrl(route),options)} />
@@ -1624,7 +1624,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
 
 }
 
-const TABS=[["overview","⌂"],["runtime","▶"],["config","⚙"],["versions","⇩"],["monitor","◷"],["diagnostics","◉"],["b3","β"],["iw4madmin","◆"],["players","☰"],["demoradar","◎"],["rcon","⌘"],["remote","⇄"],["audit","≡"],["tools","•"]];
+const TABS=[["overview","⌂"],["runtime","▶"],["config","⚙"],["versions","⇩"],["monitor","◷"],["diagnostics","◉"],["plugins","⧉"],["b3","β"],["iw4madmin","◆"],["players","☰"],["demoradar","◎"],["rcon","⌘"],["remote","⇄"],["audit","≡"],["tools","•"]];
 
 
 // Debug phase (4.18.31): the backend describes permissions in German only; the panel shows them in
@@ -1641,6 +1641,7 @@ export const RBAC_PERMISSION_TEXT={
   "user.manage":["Benutzer, Rollen und Benutzer-Sessions verwalten.","Manage users, roles and user sessions."],
   "monitor.read":["Serverstatus, Spielerzahlen, Verlauf und Ausfälle lesen.","Read server status, player counts, history and outages."],
   "b3.plugins.code":["Eigene B3-Plugins anlegen, hochladen und bearbeiten.","Create, upload and edit custom B3 plugins."],
+  "iw4m.plugins.code":["Code der IW4MAdmin-Skript-Plugins lesen und ändern.","Read and change the code of IW4MAdmin script plugins."],
   "server.code":["Server-Core wählen und übernehmen, CoD4x-Plugins installieren, freie Startargumente.","Choose and adopt the server core, install CoD4x plugins, free start arguments."],
 };
 function RBACPanel({lang}){
@@ -2552,7 +2553,8 @@ function App(){ return <AuthGate/>; }
 export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
   const [tab,setTab]=useState("overview");
   // "Open B3" on an instance card opens the B3 page with that instance selected (Codex review of #125).
-  const openTab=(id,instanceId)=>{if(instanceId)setSelectedInstance(instanceId);setTab(id)};
+  const [pluginSystem,setPluginSystem]=useState("cod4x");
+  const openTab=(id,instanceId,system)=>{if(instanceId)setSelectedInstance(instanceId);if(system)setPluginSystem(system);setTab(id)};
   const t=I18N[lang];
   const de=lang==="de";
   const labels={...Object.fromEntries(Object.entries(MENU_LABELS).map(([id,pair])=>[id,pick(de,pair)]))};
@@ -2583,6 +2585,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="config"&&<><ConfigBuilder t={t} lang={lang}/><MapRotationBuilder t={t}/></>}
         {tab==="diagnostics"&&<PageTabs de={de} tabs={[{id:"diagnostics",label:["Diagnose","Diagnostics"],node:<DiagnosticsPanel t={t} lang={lang}/>},{id:"security",label:["Sicherheit","Security"],node:<SecurityPanel t={t} lang={lang}/>}]}/>}
         {tab==="runtime"&&<ProductionRuntimePanel lang={lang} onOpenTab={openTab}/>}
+        {tab==="plugins"&&<><Header title="Plugins" sub={de?"Alle Plugins aller lokalen Server an einer Stelle":"All plugins of all local servers in one place"}/><PluginsWorkspace initialSystem={pluginSystem} de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab}/></>}
         {tab==="b3"&&<><Header title="B3" sub={de?"eBc-B3 pro Serverinstanz: Manager, Plugins, CoD4x-Verbindung, Datenbank und Administration":"eBc-B3 per server instance: manager, plugins, CoD4x connection, database and administration"}/><B3Workspace de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab}/></>}
         {tab==="players"&&<><Header title={de?"Spieler & Bans":"Players & bans"} sub={de?"Spielerhistorie und Banliste ohne B3: wer war wann auf welcher Instanz, Bans über alle lokalen Instanzen.":"Player history and ban list without B3: who was on which instance and when, bans across all local instances."}/><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:11}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}><PlayersWorkspace de={de} request={pickerRequest}/></Suspense></>}
         {tab==="demoradar"&&<><Header title="Demo Radar" sub={de?"CoD1-, CoD2- und CoD4/CoD4X-Demos (.dm_1) als 2D-Replay mit Kill-Feed und Heatmaps ansehen. Die Demo wird nur auf diesem Rechner gelesen.":"Watch CoD1, CoD2 and CoD4/CoD4X demos (.dm_1) as a 2D replay with kill feed and heatmaps. The demo is read on this computer only."}/><DemoRadarPage de={de} request={pickerRequest}/></>}
