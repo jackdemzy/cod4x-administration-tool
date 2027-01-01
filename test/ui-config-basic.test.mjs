@@ -15,3 +15,8 @@ test('server config: expert fields live inside the collapsed advanced section', 
   for (const key of ['t.port', 't.maxrate', 't.logfile', 'g_log', 't.cod4xVersion']) assert.ok(rest.includes(key), key);
   assert.ok(!body.includes('t.maxrate') && !body.includes('t.logfile'));
 });
+
+test('server config: the join password is written as g_password, the cvar CoD4x knows', () => {
+  assert.ok(src.includes('set g_password "'));
+  assert.ok(!src.includes('sv_password'));
+});

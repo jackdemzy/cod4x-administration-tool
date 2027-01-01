@@ -31,6 +31,14 @@ for (const [label, file, damage] of [
   });
 }
 
+test('account files saved with a byte order mark still load', { timeout: 60000 }, async t => {
+  const api = await setup(t);
+  for (const file of [api.usersFile, api.ownerFile]) await fs.writeFile(file, `\uFEFF${await fs.readFile(file, 'utf8')}`);
+  await api.restart();
+  assert.equal((await login(api.call, 'helper', api.secret)).status, 200);
+  assert.equal((await login(api.call, 'owner', api.ownerPassword)).status, 200);
+});
+
 test('a role this version does not know gets the weakest rights, a record without a role stays admin', { timeout: 60000 }, async t => {
   const api = await setup(t);
   const stored = JSON.parse(await fs.readFile(api.usersFile, 'utf8'));

@@ -203,7 +203,7 @@ async function createWindow(){
     callback({requestHeaders:details.requestHeaders});
   });
   const ok=await waitForBackend();
-  if(!ok){ dialog.showErrorBox('COD4X CONTROL','The local backend could not be started. Is port 8787 used by another program? Details: '+BACKEND_LOG()); app.quit(); return; }
+  if(!ok){ dialog.showErrorBox('COD4X CONTROL','The local backend could not be started. The log names the reason, for example a damaged account file or port 8787 used by another program. Log: '+BACKEND_LOG()); app.quit(); return; }
   backendReady=true;
   win.loadFile(APP_INDEX);
 }

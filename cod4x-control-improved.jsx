@@ -191,7 +191,7 @@ const RCON_CMDS = [
 const DVARS = [
   ["sv_hostname","CoD4 Server","Server","Servername im Browser"],
   ["sv_maxclients","18","Server","Maximale Client-Anzahl."],
-  ["sv_password","","Server","Join-Passwort; leer = öffentlich."],
+  ["g_password","","Server","Join-Passwort; leer = öffentlich."],
   ["sv_pure","1","Server","Client-Dateiprüfung."],
   ["sv_floodProtect","4","Server","Flood-Protection."],
   ["sv_allowDownload","1","Server","Downloads erlauben."],
@@ -447,7 +447,7 @@ const DVARS = [
 
 // 4.18.31: English descriptions of the reference tables (the German text stays in the tables).
 const RCON_DESC_EN = {"status": "Lists connected clients with slot, name and network data.", "clientkick": "Kick by client slot from status.", "kick": "Kick by player name; quote/escape special characters properly.", "banClient": "Ban a client slot.", "banUser": "Ban a user/player name.", "tempBanClient": "Temporary ban of a client slot.", "tempBanUser": "Temporary ban of a user.", "unbanuser": "Lift a user ban.", "map": "Change the map immediately.", "map_rotate": "Load the next entry of the rotation.", "fast_restart": "Quickly restart the current map.", "map_restart": "Reload the current map.", "say": "Server broadcast.", "set": "Set a CVar/Dvar.", "get": "Query a CVar/Dvar.", "exec": "Run a CFG.", "serverinfo": "Print public server information.", "dumpuser": "Print the userinfo of a client slot.", "users": "Show connected users.", "rcon_password": "Change the RCON password at runtime.", "g_password": "Set the join password.", "heartbeat": "Send a heartbeat to the master server.", "player": "Extended player info for a slot (CoD4x)."};
-const DVAR_DESC_EN = {"sv_hostname": "Server name in the browser.", "sv_maxclients": "Maximum number of clients.", "sv_password": "Join password; empty = public.", "sv_pure": "Client file check.", "sv_floodProtect": "Flood protection.", "sv_allowDownload": "Allow downloads.", "sv_maxRate": "Maximum network rate.", "sv_fps": "Server FPS; engine value, not a freely definable tick rate.", "sv_timeout": "Time limit for missing client messages.", "sv_kickBots": "Remove bots when real players join, if needed.", "sv_privateClients": "Reserved private client slots.", "sv_connectTimeout": "Timeout while connecting.", "sv_mapRotation": "Map rotation.", "sv_mapRotationCurrent": "Current rotation state.", "sv_randomMapRotation": "Random map rotation.", "g_gametype": "Active game type.", "g_maxping": "Maximum ping to join; 0 = unlimited.", "g_allowvote": "Allow votes.", "g_friendlyfire": "Friendly fire mode.", "g_deadchat": "Dead players may chat.", "g_voicechat": "Voice chat.", "g_inactivity": "Inactivity kick in seconds; 0 = off.", "g_spectatormode": "Allow spectating.", "g_teamkillpointloss": "Point loss per team kill.", "scr_war_scorelimit": "Score limit TDM.", "scr_war_timelimit": "Time limit TDM in minutes.", "scr_sd_scorelimit": "Rounds to win in S&D.", "scr_sd_timelimit": "Round time limit S&D.", "scr_sd_roundlimit": "Maximum rounds S&D.", "scr_sd_bombtimer": "Bomb countdown in seconds.", "scr_dom_scorelimit": "Score limit Domination.", "scr_dm_scorelimit": "Kill limit FFA.", "scr_dm_timelimit": "Time limit FFA.", "scr_koth_scorelimit": "Score limit Headquarters.", "scr_ctf_scorelimit": "Score limit CTF.", "scr_player_respawndelay": "Respawn delay.", "scr_player_sprinttime": "Sprint duration.", "scr_game_killstreaks": "Killstreaks.", "scr_game_perks": "Perks.", "scr_team_fftype": "Friendly fire type for scripted modes.", "net_port": "UDP port.", "net_ip": "Bind address.", "rate": "Client network rate.", "fs_game": "Mod folder; empty = base game.", "fs_basepath": "Base file system path.", "developer": "Developer mode.", "developer_script": "Script debugging; mind the CVAR_INIT/startup context.", "logfile": "Log mode.", "g_log": "Log file name.", "g_logSync": "Synchronous log flushing."};
+const DVAR_DESC_EN = {"sv_hostname": "Server name in the browser.", "sv_maxclients": "Maximum number of clients.", "g_password": "Join password; empty = public.", "sv_pure": "Client file check.", "sv_floodProtect": "Flood protection.", "sv_allowDownload": "Allow downloads.", "sv_maxRate": "Maximum network rate.", "sv_fps": "Server FPS; engine value, not a freely definable tick rate.", "sv_timeout": "Time limit for missing client messages.", "sv_kickBots": "Remove bots when real players join, if needed.", "sv_privateClients": "Reserved private client slots.", "sv_connectTimeout": "Timeout while connecting.", "sv_mapRotation": "Map rotation.", "sv_mapRotationCurrent": "Current rotation state.", "sv_randomMapRotation": "Random map rotation.", "g_gametype": "Active game type.", "g_maxping": "Maximum ping to join; 0 = unlimited.", "g_allowvote": "Allow votes.", "g_friendlyfire": "Friendly fire mode.", "g_deadchat": "Dead players may chat.", "g_voicechat": "Voice chat.", "g_inactivity": "Inactivity kick in seconds; 0 = off.", "g_spectatormode": "Allow spectating.", "g_teamkillpointloss": "Point loss per team kill.", "scr_war_scorelimit": "Score limit TDM.", "scr_war_timelimit": "Time limit TDM in minutes.", "scr_sd_scorelimit": "Rounds to win in S&D.", "scr_sd_timelimit": "Round time limit S&D.", "scr_sd_roundlimit": "Maximum rounds S&D.", "scr_sd_bombtimer": "Bomb countdown in seconds.", "scr_dom_scorelimit": "Score limit Domination.", "scr_dm_scorelimit": "Kill limit FFA.", "scr_dm_timelimit": "Time limit FFA.", "scr_koth_scorelimit": "Score limit Headquarters.", "scr_ctf_scorelimit": "Score limit CTF.", "scr_player_respawndelay": "Respawn delay.", "scr_player_sprinttime": "Sprint duration.", "scr_game_killstreaks": "Killstreaks.", "scr_game_perks": "Perks.", "scr_team_fftype": "Friendly fire type for scripted modes.", "net_port": "UDP port.", "net_ip": "Bind address.", "rate": "Client network rate.", "fs_game": "Mod folder; empty = base game.", "fs_basepath": "Base file system path.", "developer": "Developer mode.", "developer_script": "Script debugging; mind the CVAR_INIT/startup context.", "logfile": "Log mode.", "g_log": "Log file name.", "g_logSync": "Synchronous log flushing."};
 const localizedDesc = (t, table, key, desc) => t.code === "de" ? desc : (table[key] || desc);
 
 const QUICK_PROMPTS_EN = [
@@ -478,7 +478,7 @@ const I18N = {
     config:"Server Config", rotation:"Map Rotation", rcon:"RCON Referenz", dvars:"Dvar Browser", gsc:"GSC Assistent", versionManager:"Versionen & Mods", antiCheat:"Anti-Cheat",
     subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Erzeugt eine server.cfg aus validierten Eingaben",
     identity:"Server Identity", network:"Netzwerk", gameplay:"Gameplay", security:"Sicherheit", logging:"Logging",
-    hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"sv_password", rconPassword:"RCON-Passwort",
+    hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"g_password", rconPassword:"RCON-Passwort",
     port:"net_port", fps:"sv_fps", maxrate:"sv_maxRate", mod:"Mod / fs_game", customMod:"Benutzerdefinierter Mod-Pfad",
     mode:"g_gametype", friendlyfire:"g_friendlyfire", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
     killstreaks:"scr_game_killstreaks", perks:"scr_game_perks", logfile:"logfile", preview:"server.cfg-Vorschau",
@@ -517,7 +517,7 @@ const I18N = {
     config:"Server Config", rotation:"Map Rotation", rcon:"RCON Reference", dvars:"Dvar Browser", gsc:"GSC Assistant", versionManager:"Versions & Mods", antiCheat:"Anti-Cheat",
     subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Generate a server.cfg from validated inputs",
     identity:"Server Identity", network:"Network", gameplay:"Gameplay", security:"Security", logging:"Logging",
-    hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"sv_password", rconPassword:"RCON password",
+    hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"g_password", rconPassword:"RCON password",
     port:"net_port", fps:"sv_fps", maxrate:"sv_maxRate", mod:"Mod / fs_game", customMod:"Custom mod path",
     mode:"g_gametype", friendlyfire:"g_friendlyfire", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
     killstreaks:"scr_game_killstreaks", perks:"scr_game_perks", logfile:"logfile", preview:"server.cfg Preview",
@@ -637,7 +637,7 @@ function fsGameError(value,de=false){
 function ConfigBuilder({t,lang}) {
   const de=lang==="de";
   const [cfg,setCfg] = useState({
-    sv_hostname:"^1My ^7CoD4x Server",sv_maxclients:"18",sv_password:"",rcon_password:"",
+    sv_hostname:"^1My ^7CoD4x Server",sv_maxclients:"18",g_password:"",rcon_password:"",
     sv_pure:"1",sv_maxrate:"25000",sv_floodProtect:"4",sv_allowDownload:"1",sv_fps:"20",
     net_port:"28960",g_gametype:"war",g_allowvote:"1",g_friendlyfire:"2",g_inactivity:"0",
     scr_game_killstreaks:"1",scr_game_perks:"1",logfile:"2",g_log:"games_mp.log",fs_game:""
@@ -691,7 +691,7 @@ function ConfigBuilder({t,lang}) {
   if (!Number.isInteger(port) || port<1 || port>65535) fail("net_port","net_port: 1–65535");
   if (Number(cfg.sv_maxrate)<0) fail("sv_maxrate","sv_maxRate: >= 0");
   if (Number(cfg.g_inactivity)<0) fail("g_inactivity","g_inactivity: >= 0");
-  for (const [key,label,max] of [["sv_hostname","Hostname",128],["sv_password",lang==="de"?"Server-Passwort":"Server password",128],["g_log","g_log",128]]) {
+  for (const [key,label,max] of [["sv_hostname","Hostname",128],["g_password",lang==="de"?"Server-Passwort":"Server password",128],["g_log","g_log",128]]) {
     const err=cfgTextError(cfg[key],label,max,lang==="de"); if(err) fail(key,err);
   }
   // A bad fs_game can only come from the custom-mod field (presets and Bot Warfare are fixed names).
@@ -702,7 +702,7 @@ function ConfigBuilder({t,lang}) {
 
 set sv_hostname "${cfg.sv_hostname.replaceAll('"','\\"')}"
 set sv_maxclients ${cfg.sv_maxclients}
-${cfg.sv_password ? `set sv_password "${cfg.sv_password.replaceAll('"','\\"')}"` : (lang==="de"?"// sv_password leer — öffentlicher Server":"// sv_password empty — public server")}
+${cfg.g_password ? `set g_password "${cfg.g_password.replaceAll('"','\\"')}"` : (lang==="de"?"// g_password leer — öffentlicher Server":"// g_password empty — public server")}
 ${cfg.fs_game ? `set fs_game "${cfg.fs_game.replaceAll('"','\\"')}"` : "// fs_game leer — Basisspiel"}
 // Anti-cheat profile: ${anticheat}${anticheat==="fpschallenge" ? ` / FPSAC ${fpsacVersion}` : ""}
 // FPSChallenge FPSAC client/server integration is selected in the control panel.
@@ -763,7 +763,7 @@ set g_log "${cfg.g_log}"
         <div style={{color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".09em",marginBottom:12}}>{t.identity}</div>
         <Field label={t.hostname} error={fieldError.sv_hostname}><input style={inputStyle} value={cfg.sv_hostname} onChange={e=>set("sv_hostname",e.target.value)}/></Field>
         <Field label={t.clients} error={fieldError.sv_maxclients}><input style={inputStyle} type="number" min="1" max="64" value={cfg.sv_maxclients} onChange={e=>set("sv_maxclients",e.target.value)}/></Field>
-        <Field label={t.joinPassword} help={t.public} error={fieldError.sv_password}><input type="password" style={inputStyle} value={cfg.sv_password} onChange={e=>set("sv_password",e.target.value)}/></Field>
+        <Field label={t.joinPassword} help={t.public} error={fieldError.g_password}><input type="password" style={inputStyle} value={cfg.g_password} onChange={e=>set("g_password",e.target.value)}/></Field>
         <Field label={t.rconPassword}>
           <div style={{display:"flex",gap:6}}><input type={showRcon?"text":"password"} autoComplete="new-password" spellCheck={false} style={{...inputStyle,flex:1}} value={cfg.rcon_password} onChange={e=>set("rcon_password",e.target.value)} placeholder="••••••••"/>
           <button onClick={()=>setShowRcon(x=>!x)} style={{...inputStyle,width:70,cursor:"pointer"}}>{showRcon?"Hide":"Show"}</button></div>
@@ -1442,7 +1442,7 @@ function ProductionRuntimePanel({lang,onOpenTab=()=>{}}){
   return <>
     <Header
       title={de ? "Production Runtime" : "Production Runtime"}
-      sub={de ? "4.24.0 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.24.0 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
+      sub={de ? "4.24.1 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3-Datenbank, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Fernzugriff · Wiederherstellungspunkte" : "4.24.1 · Windows / Linux Dedicated Runtime · Remote Linux (SSH, RCON, B3 database, Docker) · Config Engine · RCON · Master List · Plugins · B3 Manager · B3 Database · B3 Administration · Live Kick · Monitoring · Remote Access · Restore points"}
     />
 
     <ServerInstancesPanel lang={lang} executablePath={executablePath} baseGamePath={baseGamePath} platform={platform} cod4x={cod4x} onOpenTab={onOpenTab}/>
@@ -2577,7 +2577,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
     <main className="app-main" style={{flex:1,padding:"0 30px 30px",overflow:"auto",maxWidth:"calc(100vw - 228px)"}}>
       <header className="topbar">
         <div><div className="topbar-kicker">COD4X CONTROL <span>/</span> {currentLabel.toUpperCase()}</div><div className="topbar-title">{tab==="overview"?"SERVER OVERVIEW":"SERVER ADMINISTRATION"}</div></div>
-        <div className="topbar-right"><span className="topbar-version">4.24.0</span><span className="topbar-user" style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
+        <div className="topbar-right"><span className="topbar-version">4.24.1</span><span className="topbar-user" style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button><span className="live-status"><i></i> LOCAL CONTROL READY</span></div>
       </header>
       <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab} ids={menu.map(([id])=>id)}/>}
@@ -2601,7 +2601,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         {tab==="versions"&&<VersionManager t={t} lang={lang}/>}
         {tab==="tools"&&<PageTabs de={de} tabs={[{id:"dvars",label:["DVARs","DVARs"],node:<DvarBrowser t={t}/>},{id:"gsc",label:["GSC-Assistent","GSC assistant"],node:<GSCAssistant t={t} lang={lang}/>}]}/>}
       </Suspense></TabErrorBoundary></div>
-      <footer className="app-footer"><span>COD4X CONTROL 4.24.0</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
+      <footer className="app-footer"><span>COD4X CONTROL 4.24.1</span><span>DEDICATED SERVER MANAGEMENT</span><span>BUILD / CONFIG / CONTROL</span></footer>
     </main>
   </div>;
 }
