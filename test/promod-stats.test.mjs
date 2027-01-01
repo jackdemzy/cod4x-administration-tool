@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, symlink, link } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { parsePromodStats, readPromodStats, readPromodEntries } from '../lib/promod-stats.mjs';
@@ -58,4 +58,25 @@ test('with a mod, games_mp.log written after a map change counts together with t
   assert.deepEqual((await read('logs/games_mp.log')).map(player => [player.plants, player.defuses]), [[2, 1]]);
   // The same file is not read twice when g_log already points at it.
   assert.deepEqual((await read('games_mp.log')).map(player => [player.plants, player.defuses]), [[1, 1]]);
+});
+
+test('a linked log folder or a hardlinked log is not read', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'promod-')); t.after(() => rm(root, { recursive: true, force: true }));
+  const home = path.join(root, 'home'), outside = path.join(root, 'outside');
+  await mkdir(path.join(home, 'main'), { recursive: true }); await mkdir(outside);
+  await writeFile(path.join(outside, 'games_mp.log'), 'P_P;1;0;Alpha\n');
+  await symlink(outside, path.join(home, 'main', 'logs'), 'junction');
+  await link(path.join(outside, 'games_mp.log'), path.join(home, 'main', 'games_mp.log'));
+  for (const value of ['logs/games_mp.log', 'games_mp.log']) {
+    await assert.rejects(readPromodStats({ id: 'a', homePath: home, fsGame: '' }, [{ name: 'g_log', value }]), { code: 'UNSAFE_FILE' }, value);
+  }
+});
+
+test('a tail that starts right after a newline keeps its first line', async t => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'promod-')); t.after(() => rm(home, { recursive: true, force: true }));
+  await mkdir(path.join(home, 'main'));
+  await writeFile(path.join(home, 'main', 'games_mp.log'), 'old\nP_P;1;0;Alpha\n');
+  const read = tailBytes => readPromodStats({ id: 'a', homePath: home, fsGame: '' }, [{ name: 'g_log', value: 'games_mp.log' }], { tailBytes });
+  assert.equal((await read(14)).players[0].plants, 1);
+  assert.deepEqual((await read(13)).players, []);
 });
