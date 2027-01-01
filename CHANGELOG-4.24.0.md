@@ -12,6 +12,7 @@ Base: 4.23.4.
 - **Promod statistics:** a linked log folder or hardlinked log is refused, and a tail that starts at a line boundary keeps its first line.
 - **`promod_mode`:** parts are accepted in any order; `mr0`, `mr01` and `1v1` with `2v2` are refused, as Promod LIVE 2.20 does.
 - **Modded servers:** `qconsole.log` is read from the `fs_game` folder. Before, a start with a mod took about 90 s, RCON counted as inactive and the console and plugin states stayed empty.
+- **Windows, stopping a server:** CONTROL first asks the core to `quit` over RCON. Before, the process was killed and the last lines of the game log could be lost. This needs a configured RCON password and an unlocked vault; without them the stop is as before.
 
 ## Notes
 - sourcebansplugin and nehoscreenshotuploader need a web server address and key; without them the plugin table now says why they did not load. CONTROL has no fields for these values yet.

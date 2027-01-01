@@ -51,7 +51,7 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
     onRuntimeEvent: event => runtimeEvents.push(event),
     spawn: (executable, args, options) => {
       const child = new EventEmitter();
-      Object.assign(child, { pid: ++pid, stdout: new EventEmitter(), stderr: new EventEmitter(), unref() {}, gone: false, executable, args: [...args], options, createdAt: `2026-10-18T12:00:${pid % 60}.0000000Z` });
+      Object.assign(child, { pid: ++pid, stdout: new EventEmitter(), stderr: new EventEmitter(), unref() {}, gone: false, taskkills: [], executable, args: [...args], options, createdAt: `2026-10-18T12:00:${pid % 60}.0000000Z` });
       child.commandLine = [executable, ...args].map(value => `"${value}"`).join(' ');
       children.set(child.pid, child);
       const home = argument(args, 'fs_homepath');
@@ -68,7 +68,7 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
           for (const [, key, value] of text.matchAll(/^set (\w+) "([^"]*)"$/gm)) child.execedSettings[key] = value;
         }
       };
-      readExecs().then(() => startFakeCod4xServer({ port: Number(argument(args, 'net_port')), password: child.execedSettings.rcon_password || argument(args, 'rcon_password') || '', hostname: instance.name, plugins })).then(async server => {
+      readExecs().then(() => startFakeCod4xServer({ port: Number(argument(args, 'net_port')), password: child.execedSettings.rcon_password || argument(args, 'rcon_password') || '', hostname: instance.name, plugins, onQuit: () => child.emit('exit', 0, null) })).then(async server => {
         child.server = server; servers.push(server);
         child.on('exit', () => { child.gone = true; void server.close(); });
         await fs.mkdir(path.join(home, 'main'), { recursive: true });
@@ -93,7 +93,7 @@ export async function createRconFixture({ masterOptions = {}, printExecing = tru
         const child = children.get(Number(args.at(-1).match(/ProcessId = (\d+)/)[1]));
         return { stdout: JSON.stringify(!child || child.gone ? { found: false } : { found: true, executablePath: child.executable, commandLine: child.commandLine, createdAt: child.createdAt }) };
       }
-      if (file === 'taskkill.exe') { const child = children.get(Number(args[1])); child.emit('exit', 0, null); return { stdout: '' }; }
+      if (file === 'taskkill.exe') { const child = children.get(Number(args[1])); child.taskkills.push([...args]); child.emit('exit', 0, null); return { stdout: '' }; }
       throw new Error(`Unexpected OS command ${file}`);
     },
   }, options) });
