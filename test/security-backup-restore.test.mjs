@@ -130,6 +130,17 @@ test('R-1: a backup with an unreadable account record is not restored, and says 
   assert.equal(await fs.readFile(usersFile, 'utf8'), before);
 });
 
+test('a backup of a users.json with a byte order mark restores', { timeout: 60000 }, async t => {
+  const { call, admin, usersFile } = await setup(t);
+  await fs.writeFile(usersFile, `\uFEFF${await fs.readFile(usersFile, 'utf8')}`);
+  const backup = (await call('/api/backups/create', { body: { label: 'bom' }, token: admin })).json.backup;
+  const was = await roleOf(call, admin, 'helper');
+  assert.equal((await call('/api/users/helper', { method: 'PATCH', body: { role: was === 'viewer' ? 'auditor' : 'viewer' }, token: admin })).status, 200);
+  const restored = await call(`/api/backups/${backup.id}/restore`, { body: {}, token: admin });
+  assert.equal(restored.status, 200, JSON.stringify(restored.json));
+  assert.equal(await roleOf(call, admin, 'helper'), was);
+});
+
 test('R-2: a restore never moves the TOTP replay counter back', { timeout: 60000 }, async t => {
   const { call, admin, root, usersFile } = await setup(t);
   const { totp } = await import('../lib/totp.mjs');
