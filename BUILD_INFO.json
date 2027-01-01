@@ -6,7 +6,7 @@
   "platform": "windows + linux",
   "validation": "preflight-4.24.1",
   "verifiedCore": "manifest + executable SHA-256 fingerprint",
-  "fix": "A start stopped by a damaged account file points to the log instead of port 8787; users.json and auth-user.json with a byte order mark are read.",
+  "fix": "A start stopped by a damaged account file points to the log instead of port 8787; users.json and auth-user.json with a byte order mark are read; the join password is g_password and sv_maxclients is passed at start.",
   "buildStatus": "release-candidate",
   "notes": "4.24.1 release candidate on top of 4.24.0. Cloud: preflight and full suite run before release. The packaged app is tested on a PC before publishing. Not tested natively: Linux.",
   "linuxExecutable": "cod4x18_dedrun",

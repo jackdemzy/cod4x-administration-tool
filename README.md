@@ -454,7 +454,7 @@ Die npm-Abhängigkeiten stehen unter eigenen, mit der AGPL vereinbaren Lizenzen 
 
 ## 4.24.1 release note
 
-4.24.1 fixes two points found in the PC test of 4.24.0: if a damaged account file stops the start, the message names the log instead of asking about port 8787, and an account file saved with a byte order mark (Windows Notepad) is read. See `CHANGELOG-4.24.1.md`.
+4.24.1 fixes two points found in the PC test of 4.24.0: if a damaged account file stops the start, the message names the log instead of asking about port 8787, and an account file saved with a byte order mark (Windows Notepad) is read. Generated configs now set the join password as `g_password` (a server with `sv_password` was open) and the configured `sv_maxclients` takes effect. See `CHANGELOG-4.24.1.md`.
 
 ## 4.24.0 release note
 
