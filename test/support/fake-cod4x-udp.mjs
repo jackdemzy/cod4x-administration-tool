@@ -7,7 +7,7 @@ import dgram from 'node:dgram';
 const OOB = Buffer.from([0xff, 0xff, 0xff, 0xff]);
 const REDIRECT_BUFFER = 1024;
 
-export async function startFakeCod4xServer({ port = 0, password = '', hostname = 'Fake CoD4x', mapname = 'mp_backlot', silent = false, plugins = [], statusPlayers = [], joinable = false, recordPackets = true } = {}) {
+export async function startFakeCod4xServer({ port = 0, password = '', hostname = 'Fake CoD4x', mapname = 'mp_backlot', silent = false, plugins = [], onQuit = null, statusPlayers = [], joinable = false, recordPackets = true } = {}) {
   const socket = dgram.createSocket('udp4');
   const state = { password, hostname, mapname, commands: [], denied: 0, lastDenyAt: 0, silent, rawPackets: [], joined: [] };
   const send = (text, remote) => socket.send(Buffer.concat([OOB, Buffer.from(text, 'latin1')]), remote.port, remote.address);
@@ -62,6 +62,7 @@ export async function startFakeCod4xServer({ port = 0, password = '', hostname =
     } else if (command === 'serverinfo') print(`Server info settings:\nsv_hostname    ${state.hostname}\nmapname        ${state.mapname}\nsv_maxclients  18\n`, remote);
     else if (command === 'systeminfo') print('System info settings:\nsv_serverid    1\n', remote);
     else if (command.startsWith('map ')) { state.mapname = command.slice(4); print(`------ Server Initialization ------\nServer: ${state.mapname}\n`, remote); }
+    else if (command === 'quit') { print('quitting...\n', remote); if (onQuit) setTimeout(onQuit, 20); }
     else if (command === 'map_rotate') print('Rotating map\n', remote);
     // Shape of src/plugin_handler.c PHandler_PluginInfo_f.
     else if (command.startsWith('pluginInfo ')) {
