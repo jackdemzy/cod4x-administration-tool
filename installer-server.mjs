@@ -73,6 +73,8 @@ import { MonitorCollector } from "./lib/monitor-collector.mjs";
 import { PlayerStore } from "./lib/player-store.mjs";
 import { syncBanlists } from "./lib/banlist-file.mjs";
 import { normalizePluginRecords } from "./lib/plugin-manager.mjs";
+import { readPromodEntries, readPromodStats } from "./lib/promod-stats.mjs";
+import { maskGuid } from "./lib/b3-admin.mjs";
 import { PlayerTracker } from "./lib/player-tracker.mjs";
 import { PlayerService } from "./lib/player-service.mjs";
 import { MonitorHost } from "./lib/monitor-host.mjs";
@@ -481,7 +483,7 @@ const RBAC_ENDPOINT_BINDINGS = Object.freeze([
   { area: "diagnostics", permission: "diagnostics.read", routes: ["GET /api/diagnostics", "GET /api/runtime/status"] },
   { area: "monitoring", permission: "monitor.read", routes: ["GET /api/monitor/overview", "GET /api/monitor/instances/:id/history", "GET /api/monitor/instances/:id/events"] },
   { area: "remote", permission: "user.manage", routes: ["GET /api/remote", "POST /api/remote/settings", "POST /api/remote/sessions/:sessionId/revoke", "POST /api/remote/sessions/revoke-all"] },
-  { area: "server-code", permission: "server.code", routes: ["POST /api/runtime/config", "POST /api/runtime/adopt", "POST /api/instances/:id/core", "POST /api/instances/:id/core/support", "POST /api/runtime/restore-points/:pointId/restore", "POST /api/instances", "POST /api/instances/:id/plugins/install", "POST /api/instances/:id/plugins/approve", "POST /api/runtime/start (core, arguments or another folder)", "POST /api/runtime/restart (core, arguments or another folder)", "POST /api/server/start (core, arguments or another folder)", "POST /api/instances/:id/clone (core or BaseGame)", "GET /api/runtime/preflight (chosen paths)", "GET /api/fs/browse", "GET /api/new-server/detect", "POST /api/instances/new-from-scratch", "POST /api/b3/environment", "PUT /api/iw4m/environment", "POST /api/instances/:id/iw4m/install", "POST /api/instances/:id/iw4m/update", "POST /api/instances/:id/iw4m/rollback"] },
+  { area: "server-code", permission: "server.code", routes: ["POST /api/runtime/config", "POST /api/runtime/adopt", "POST /api/instances/:id/core", "POST /api/instances/:id/core/support", "POST /api/runtime/restore-points/:pointId/restore", "POST /api/instances", "POST /api/instances/:id/plugins/install", "POST /api/instances/:id/plugins/install-official", "POST /api/instances/:id/plugins/approve", "POST /api/runtime/start (core, arguments or another folder)", "POST /api/runtime/restart (core, arguments or another folder)", "POST /api/server/start (core, arguments or another folder)", "POST /api/instances/:id/clone (core or BaseGame)", "GET /api/runtime/preflight (chosen paths)", "GET /api/fs/browse", "GET /api/new-server/detect", "POST /api/instances/new-from-scratch", "POST /api/b3/environment", "PUT /api/iw4m/environment", "POST /api/instances/:id/iw4m/install", "POST /api/instances/:id/iw4m/update", "POST /api/instances/:id/iw4m/rollback"] },
   { area: "b3-plugin-code", permission: "b3.plugins.code", routes: ["POST /api/instances/:id/b3/plugins/custom", "GET /api/instances/:id/b3/plugins/custom/:name/code", "PUT /api/instances/:id/b3/plugins/custom/:name/code", "DELETE /api/instances/:id/b3/plugins/custom/:name"] },
   ...REMOTE_LINUX_BINDINGS,
   { area: "audit", permission: "audit.read", routes: ["GET /api/audit", "GET /api/audit/persistent", "POST /api/audit/persist", "GET /api/audit/hardening", "GET /api/audit/checkpoint"] },
@@ -3085,6 +3087,12 @@ const pluginBody = (req, key) => {
   if (!req.body || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).join(",") !== key) throw Object.assign(new Error("PLUGIN_REQUEST_INVALID"), { code: "PLUGIN_REQUEST_INVALID" });
   return req.body[key];
 };
+// Promod match statistics from the instance game log; full ids only with config.manage.
+app.get("/api/instances/:id/promod-stats", requirePermission("diagnostics.read"), instanceRoute(async req => {
+  const instance = instanceStore.get(req.params.id);
+  const stats = await readPromodStats(instance, await readPromodEntries(instance));
+  return { stats: playersFull(req) ? stats : { ...stats, players: stats.players.map(player => ({ ...player, guid: player.guid ? maskGuid(player.guid) : "" })) } };
+}));
 app.get("/api/instances/:id/plugins", requirePermission("diagnostics.read"), instanceRoute(async req => ({ plugins: await instanceManager.plugins(req.params.id) })));
 // ─── Block 21 (4.18.27): restore points ─────────────────────────────────────────
 // Bodies have exact key sets; answers never carry file contents.
@@ -3133,12 +3141,14 @@ const scheduleService = new ScheduleService({
     backup: id => instanceManager.createRestorePoint(id, { actor: "schedule" }),
   },
 });
-app.get("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => { instanceStore.get(req.params.id); return { schedules: await scheduleService.list(req.params.id) }; }));
+// Jobs fire in the local time of the PC running the backend; the UI shows which zone that is.
+const scheduleZone = () => { const minutes = -new Date().getTimezoneOffset(), abs = Math.abs(minutes); return { name: Intl.DateTimeFormat().resolvedOptions().timeZone || "", offset: `UTC${minutes < 0 ? "-" : "+"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}` }; };
+app.get("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => { instanceStore.get(req.params.id); return { schedules: await scheduleService.list(req.params.id), timezone: scheduleZone() }; }));
 app.put("/api/instances/:id/schedules", requirePermission("server.manage"), instanceRoute(async req => {
   instanceStore.get(req.params.id);
   const jobs = req.body?.jobs;
   if (!req.body || typeof req.body !== "object" || Object.keys(req.body).join(",") !== "jobs" || !Array.isArray(jobs)) throw Object.assign(new Error("SCHEDULE_JOB_INVALID"), { code: "SCHEDULE_JOB_INVALID" });
-  return { schedules: await scheduleService.replace(req.params.id, jobs, { canBackup: hasPermission(req.auth.role, "config.manage") }) };
+  return { schedules: await scheduleService.replace(req.params.id, jobs, { canBackup: hasPermission(req.auth.role, "config.manage") }), timezone: scheduleZone() };
 }));
 app.post("/api/instances/:id/schedules/:jobId/run", requirePermission("server.manage"), instanceRoute(async req => {
   instanceStore.get(req.params.id);
@@ -3217,6 +3227,7 @@ app.post("/api/runtime/restore-points/:pointId/restore", requirePermission("serv
 }));
 
 app.post("/api/instances/:id/plugins/install", requirePermission("server.code"), pluginRoute("plugin.installed", req => instanceManager.installPlugin(req.params.id, req.body)));
+app.post("/api/instances/:id/plugins/install-official", requirePermission("server.code"), pluginRoute("plugin.installed", req => instanceManager.installOfficialPlugin(req.params.id, { name: pluginBody(req, "name") })));
 app.post("/api/instances/:id/plugins/approve", requirePermission("server.code"), pluginRoute("plugin.approved", req => instanceManager.approvePlugin(req.params.id, req.body)));
 app.post("/api/instances/:id/plugins/versions", requirePermission("server.manage"), instanceRoute(async req => ({ plugins: await instanceManager.readPluginVersions(req.params.id, req.auth.username) })));
 app.post("/api/instances/:id/plugins/:name/enable", requirePermission("server.manage"), pluginRoute("plugin.enabled", req => instanceManager.setPluginEnabled(req.params.id, req.params.name, true)));

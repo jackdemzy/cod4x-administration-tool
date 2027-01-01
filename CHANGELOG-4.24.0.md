@@ -1,0 +1,18 @@
+# COD4X CONTROL 4.24.0 (not released, version not bumped yet)
+
+Base: 4.23.4.
+
+## New
+- **Official plugins:** the plugin manager installs the eight plugins of the official CoD4x 21.3 release (b3hide, censor, legacybanlist, nehoscreenshotuploader, pchat, simplebanlist, sourcebansplugin, warn) from the release ZIP with a pinned SHA-256. They are installed disabled and need approval as before. Only for 21.3 servers.
+- **Promod statistics:** per player accuracy, damage, team damage, bomb, flag and HQ events from the last 8 MB of the server's game log. IDs are masked without the right to change the configuration.
+- **Config editor:** `promod_mode` (with suggestions) and `scr_motd`.
+- **Schedules:** the page shows the time zone of this PC.
+
+## Fixed
+- **Modded servers:** `qconsole.log` is read from the `fs_game` folder. Before, a start with a mod took about 90 s, RCON counted as inactive and the console and plugin states stayed empty.
+
+## Notes
+- sourcebansplugin and nehoscreenshotuploader need a web server address and key; without them the plugin table now says why they did not load. CONTROL has no fields for these values yet.
+- Promod mods such as fps_promod_276 set `g_log` to `games_mp.log` themselves after the first map. The statistics and the log limit cover that file. B3 and IW4MAdmin still read only the configured path: with such a mod, set `g_log` to `games_mp.log`.
+- Tested on Windows (c32ae5d): the eight plugins can be approved, six load, two ask for credentials, and the statistics show a real player's shots. The `qconsole.log` fix and Linux are not tested natively.
+- `promod_mode` values follow Promod LIVE 2.20; FPS Promod is unverified.

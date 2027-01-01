@@ -54,6 +54,7 @@ export function InstanceSchedules({ instance, request, de }) {
   const [drafts, setDrafts] = useState([]), [results, setResults] = useState({}), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [loaded, setLoaded] = useState(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const [zone, setZone] = useState(null);
   const apply = jobs => { setDrafts(jobs.map(jobToDraft)); setResults(Object.fromEntries(jobs.map(job => [job.id, job.lastResult]))); };
   async function call(url, options) {
     const response = await request(url, options), data = await response.json();
@@ -62,7 +63,7 @@ export function InstanceSchedules({ instance, request, de }) {
   }
   async function load() {
     setBusy(true); setError('');
-    try { const data = await call(base); if (mounted.current) { apply(data.schedules); setLoaded(true); } }
+    try { const data = await call(base); if (mounted.current) { apply(data.schedules); setZone(data.timezone || null); setLoaded(true); } }
     catch (failure) { if (mounted.current) setError(failure.message); }
     finally { if (mounted.current) setBusy(false); }
   }
@@ -77,6 +78,7 @@ export function InstanceSchedules({ instance, request, de }) {
   return <details style={{ marginTop: 12 }} onToggle={event => { if (event.target.open && !loaded) load(); }}>
     <summary>{t('Zeitpläne (Neustart, Sicherung, Ansagen, Map-Wechsel)', 'Schedules (restart, backup, announcements, map change)')}</summary>
     <p>{t('Aufgaben laufen nur bei laufendem Server und in der Zeit dieses PCs. Eine Aufgabe, die verpasst wurde, weil CONTROL aus war, wird nicht nachgeholt.', 'Jobs run only while the server runs, in this PC\'s local time. A job missed because CONTROL was closed is not caught up.')}</p>
+    {zone && <p role="status">{t('Zeitzone dieses PCs', 'Time zone of this PC')}: <strong>{zone.name ? `${zone.name} (${zone.offset})` : zone.offset}</strong></p>}
     <ul style={{ listStyle: 'none', paddingLeft: 0 }}>
       {drafts.map((draft, index) => <JobRow key={draft.id || `new-${index}`} draft={draft} last={results[draft.id]} de={de} busy={busy}
         onChange={next => setDrafts(drafts.map((entry, position) => position === index ? next : entry))} onRemove={() => setDrafts(drafts.filter((_, position) => position !== index))} onRun={() => run(draft.id)}/>)}

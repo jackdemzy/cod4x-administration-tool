@@ -56,3 +56,17 @@ test('FastDL settings accept plain http(s) base URLs only', () => {
   for (const bad of ['set sv_wwwBaseURL "ftp://x.org/a"', 'set sv_wwwBaseURL "http://x.org/a/"', 'set sv_wwwBaseURL "http://u:p@x.org"', 'set sv_wwwBaseURL "http://x.org/a?b=1"', 'set sv_wwwBaseURL "http://x.org/a b"', 'set sv_wwwDownload "2"'])
     assert.throws(() => validateConfigModel(parseConfigAssignments(bad), instance), { code: 'CONFIG_SCHEMA_INVALID' });
 });
+
+test('promod_mode accepts the documented modes and tag syntax only; scr_motd stays one safe token', () => {
+  const check = (name, value) => validateConfigModel([{ command: 'set', name, value }], { port: 28960 });
+  for (const mode of ['comp_public', 'comp_public_hc_lan', 'custom_public_lan', 'strat', 'match', 'match_mr10_knife_pb', 'knockout_mr5', 'match_1v1_3:2']) {
+    assert.doesNotThrow(() => check('promod_mode', mode), mode);
+  }
+  for (const mode of ['', 'comp', 'strat_hc', 'match_lan_pb', 'match_knife_3:2', 'match_mr10_mr5', 'knockout_match', 'match;quit', 'match_mr100', 'x'.repeat(65)]) {
+    assert.throws(() => check('promod_mode', mode), { code: 'CONFIG_SCHEMA_INVALID' }, mode);
+  }
+  assert.doesNotThrow(() => check('scr_motd', "^2Welcome to Rafiki's server: be fair!"));
+  assert.doesNotThrow(() => check('scr_motd', ''));
+  assert.doesNotThrow(() => check('scr_motd', '#codpromod @ Q & www.codpromod.com'));
+  for (const motd of ['say hi; quit', 'back\\slash', 'x'.repeat(121)]) assert.throws(() => check('scr_motd', motd), { code: 'CONFIG_SCHEMA_INVALID' });
+});

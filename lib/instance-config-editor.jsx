@@ -124,14 +124,14 @@ export function InstanceConfigEditor({ instance, request, de }) {
         return <div key={entry.name} style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
           <label>{entry.name}{schema?.type === 'enum'
             ? <select disabled={disabled} value={entry.value} onChange={event => edit(entries.map((value, position) => position === index ? { ...value, value: event.target.value } : value))}>{schema.values.map(value => <option key={value}>{value}</option>)}</select>
-            : <input disabled={disabled} type={schema?.type === 'integer' ? 'number' : 'text'} min={schema?.min} max={schema?.max} value={entry.value} onChange={event => edit(entries.map((value, position) => position === index ? { ...value, value: event.target.value } : value))}/>}</label>
+            : <input disabled={disabled} type={schema?.type === 'integer' ? 'number' : 'text'} list={schema?.suggestions ? `suggest-${entry.name}` : undefined} min={schema?.min} max={schema?.max} value={entry.value} onChange={event => edit(entries.map((value, position) => position === index ? { ...value, value: event.target.value } : value))}/>}{schema?.suggestions && <datalist id={`suggest-${entry.name}`}>{schema.suggestions.map(value => <option key={value} value={value}/>)}</datalist>}</label>
           {!schema?.managed && <button disabled={busy || active} onClick={() => edit(entries.filter((_, position) => position !== index))}>{de ? 'Entfernen' : 'Remove'}</button>}
         </div>;
       })}
       </fieldset>)}
       <label>{de ? 'Einstellung ergänzen' : 'Add setting'}<select disabled={busy || active} value="" onChange={event => {
         const name = event.target.value, schema = configuration.schema[name];
-        if (schema) edit([...entries, { command: 'set', name, value: schema.type === 'enum' ? schema.values[0] : schema.type === 'integer' ? String(schema.min) : '' }]);
+        if (schema) edit([...entries, { command: 'set', name, value: schema.type === 'enum' ? schema.values[0] : schema.type === 'integer' ? String(schema.min) : schema.suggestions ? schema.suggestions[0] : '' }]);
       }}><option value="">—</option>{available.map(([name, schema]) => <option key={name} value={name}>{schema.section} / {name}</option>)}</select></label>
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
         <button disabled={busy || active || configuration.valid === false} onClick={() => action('preview')}>{de ? 'Vorprüfen / Vergleich' : 'Preview / diff'}</button>

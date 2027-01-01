@@ -38,6 +38,7 @@ test('A1-1: an operator cannot bring code that CONTROL would run', { timeout: 60
     ['/api/instances/x/clone', { name: 'y', serverCore: core }],
     ['/api/instances/x/plugins/install', { sourcePath: '/tmp/evil.so' }],
     ['/api/instances/x/plugins/approve', { name: 'evil' }],
+    ['/api/instances/x/plugins/install-official', { name: 'censor' }],
   ];
   for (const [route, body] of attempts) {
     const refused = await call(route, { body, token: operator });

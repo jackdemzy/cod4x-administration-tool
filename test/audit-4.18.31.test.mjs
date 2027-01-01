@@ -98,6 +98,9 @@ test('S-7: game logs above the limit are rotated once before a start, links are 
   assert.equal((await fs.readFile(path.join(main, 'qconsole.log.1'), 'utf8')).length, 200);
   await assert.rejects(fs.access(path.join(main, 'qconsole.log')));
   assert.equal(await fs.readFile(path.join(main, 'logs', 'games_mp.log'), 'utf8'), 'small');
+  // A Promod mod sets g_log to "games_mp.log" itself, so that file is limited too.
+  await fs.writeFile(path.join(main, 'games_mp.log'), 'x'.repeat(200));
+  assert.deepEqual(await rotateGameLogs(main, { limit: 100 }), ['games_mp.log']);
   assert.match(await read('lib/server-instance-manager.mjs'), /await sweepLaunchFiles\(mainDir\);\n      await rotateGameLogs\(mainDir\);/);
 });
 
