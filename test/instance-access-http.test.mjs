@@ -82,6 +82,10 @@ test('rights per server on the real backend: a user with a server list cannot to
     const response = await raw(opA, rawPath);
     assert.ok(response.json?.code === 'INSTANCE_ACCESS_DENIED' || response.status === 404 || response.status === 400, `${rawPath}: ${response.status} ${response.json?.code}`);
   }
+  // The Plugins page: every route it calls for another server is refused, reads included.
+  for (const [method, route] of [['GET', 'plugins'], ['GET', 'b3/plugins'], ['GET', 'iw4m/plugins'], ['GET', 'iw4m/plugin-configs/a.json'], ['GET', 'iw4m/plugin-code/a.js'], ['POST', 'plugins/install-official'], ['POST', 'iw4m/plugins/install'], ['PUT', 'iw4m/plugin-code/a.js']]) {
+    assert.equal((await call(opA, `/api/instances/beta/${route}`, method === 'GET' ? undefined : {}, method)).json?.code, 'INSTANCE_ACCESS_DENIED', `${method} ${route}`);
+  }
   // Both spellings of the allowed server still work.
   assert.notEqual((await call(opA, '/api/instances/%61lpha/start/', {})).json?.code, 'INSTANCE_ACCESS_DENIED');
   // Global changes are refused for a restricted user, reads of the lists are filtered.
