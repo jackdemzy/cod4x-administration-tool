@@ -115,6 +115,9 @@ test('IW4MAdmin routes on the real backend: permissions, masking and no secrets'
   }
   assert.equal((await call(tokens.viewer, `${base}/plugin-configs/x.json`)).status, 403);
   assert.equal((await call(tokens.operator, `${base}/plugins/x.cs/disable`, { sha256: 'a' })).json.code, 'IW4M_NOT_INSTALLED');
+  assert.equal((await call(tokens.operator, `${base}/plugin-code/x.cs`)).status, 403);
+  assert.equal((await call(tokens.operator, `${base}/plugin-code/x.cs`, { text: '', expectedSha256: 'a' }, 'PUT')).status, 403);
+  assert.equal((await call(admin, `${base}/plugin-code/x.cs`, { text: '', expectedSha256: 'a' }, 'PUT')).json.code, 'IW4M_NOT_INSTALLED');
   const put = await fetch(`${url}${base}/plugin-configs/x.json`, { method: 'OPTIONS' });
   assert.match(put.headers.get('access-control-allow-methods') || '', /PUT/);
 });

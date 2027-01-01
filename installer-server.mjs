@@ -380,6 +380,7 @@ const RBAC_PERMISSIONS = [
   { id: "monitor.read", label: "Monitoring", description: "Read server status, player counts, history and outages (Block 24)." },
   // Block 16b: custom B3 plugin code runs as the B3 process user; admin only.
   { id: "b3.plugins.code", label: "B3 plugin code", description: "Create, upload and edit custom B3 plugins." },
+  { id: "iw4m.plugins.code", label: "IW4MAdmin plugin code", description: "Read and edit the code of IW4MAdmin script plugins." },
   // Security audit 4.18.26 (A1-1): code CONTROL runs as its own user; admin only.
   { id: "server.code", label: "Server program code", description: "Choose and apply the server core, install CoD4x plugins, free start arguments." },
 ];
@@ -485,6 +486,7 @@ const RBAC_ENDPOINT_BINDINGS = Object.freeze([
   { area: "remote", permission: "user.manage", routes: ["GET /api/remote", "POST /api/remote/settings", "POST /api/remote/sessions/:sessionId/revoke", "POST /api/remote/sessions/revoke-all"] },
   { area: "server-code", permission: "server.code", routes: ["POST /api/runtime/config", "POST /api/runtime/adopt", "POST /api/instances/:id/core", "POST /api/instances/:id/core/support", "POST /api/runtime/restore-points/:pointId/restore", "POST /api/instances", "POST /api/instances/:id/plugins/install", "POST /api/instances/:id/plugins/install-official", "POST /api/instances/:id/plugins/approve", "POST /api/runtime/start (core, arguments or another folder)", "POST /api/runtime/restart (core, arguments or another folder)", "POST /api/server/start (core, arguments or another folder)", "POST /api/instances/:id/clone (core or BaseGame)", "GET /api/runtime/preflight (chosen paths)", "GET /api/fs/browse", "GET /api/new-server/detect", "POST /api/instances/new-from-scratch", "POST /api/b3/environment", "PUT /api/iw4m/environment", "POST /api/instances/:id/iw4m/install", "POST /api/instances/:id/iw4m/update", "POST /api/instances/:id/iw4m/rollback", "POST /api/instances/:id/iw4m/plugins/install", "POST /api/instances/:id/iw4m/plugins/:file/enable", "POST /api/instances/:id/iw4m/plugins/:file/remove", "PUT /api/instances/:id/iw4m/plugin-configs/:name"] },
   { area: "b3-plugin-code", permission: "b3.plugins.code", routes: ["POST /api/instances/:id/b3/plugins/custom", "GET /api/instances/:id/b3/plugins/custom/:name/code", "PUT /api/instances/:id/b3/plugins/custom/:name/code", "DELETE /api/instances/:id/b3/plugins/custom/:name"] },
+  { area: "iw4m-plugin-code", permission: "iw4m.plugins.code", routes: ["GET /api/instances/:id/iw4m/plugin-code/:file", "PUT /api/instances/:id/iw4m/plugin-code/:file"] },
   ...REMOTE_LINUX_BINDINGS,
   { area: "audit", permission: "audit.read", routes: ["GET /api/audit", "GET /api/audit/persistent", "POST /api/audit/persist", "GET /api/audit/hardening", "GET /api/audit/checkpoint"] },
   // Security audit 4.18.26 (A5-5): writing to the audit log is not a read right.
@@ -546,7 +548,7 @@ app.use((req, res, next) => {
   const b3PluginDeletePath = /^\/api\/instances\/[^/]+\/b3\/plugins\/custom\/[^/]+\/?$/.test(req.path);
   // Block 18: the config of a remote server accepts PUT, an SSH host DELETE.
   // Block 25: IW4MAdmin settings, account and the host-wide environment accept PUT.
-  const iw4mPutPath = /^\/api\/(?:instances\/[^/]+\/iw4m\/(?:settings|account|plugin-configs\/[^/]+)|iw4m\/environment)\/?$/.test(req.path);
+  const iw4mPutPath = /^\/api\/(?:instances\/[^/]+\/iw4m\/(?:settings|account|plugin-configs\/[^/]+|plugin-code\/[^/]+)|iw4m\/environment)\/?$/.test(req.path);
   const remoteConfigPath = /^\/api\/remote-instances\/[^/]+\/config\/?$/.test(req.path);
   const remoteHostDeletePath = /^\/api\/remote-hosts\/[^/]+\/?$/.test(req.path);
   res.setHeader("Access-Control-Allow-Methods", `GET,POST,${instanceConfigPath || b3PluginPutPath || remoteConfigPath || iw4mPutPath ? "PUT," : ""}${b3PluginDeletePath || remoteHostDeletePath ? "DELETE," : ""}OPTIONS`);
@@ -3297,6 +3299,8 @@ app.post(`${iw4mPluginsBase}/:file/disable`, requirePermission("config.manage"),
 app.post(`${iw4mPluginsBase}/:file/remove`, requirePermission("server.code"), instanceRoute(async req => ({ plugin: await iw4mService.removePlugin(req.params.id, req.params.file, req.body?.sha256, iw4mActor(req)) })));
 app.get("/api/instances/:id/iw4m/plugin-configs/:name", requirePermission("config.manage"), instanceRoute(async req => ({ config: await iw4mService.pluginConfig(req.params.id, req.params.name) })));
 app.put("/api/instances/:id/iw4m/plugin-configs/:name", requirePermission("server.code"), instanceRoute(async req => ({ config: await iw4mService.savePluginConfig(req.params.id, req.params.name, req.body?.text, req.body?.expectedSha256, iw4mActor(req)) })));
+app.get("/api/instances/:id/iw4m/plugin-code/:file", requirePermission("iw4m.plugins.code"), instanceRoute(async req => ({ code: await iw4mService.pluginCode(req.params.id, req.params.file) })));
+app.put("/api/instances/:id/iw4m/plugin-code/:file", requirePermission("iw4m.plugins.code"), instanceRoute(async req => ({ code: await iw4mService.savePluginCode(req.params.id, req.params.file, req.body?.text, req.body?.expectedSha256, iw4mActor(req)) })));
 const iw4mQuery = (name, params) => instanceRoute(async req => ({ result: await iw4mService.query(req.params.id, name, params(req), { full: iw4mFull(req) }) }));
 const pageOf = req => ({ offset: queryInt(req.query.offset) ?? 0, limit: queryInt(req.query.limit) ?? 25 });
 // Native players and bans: read needs diagnostics.read, changes server.manage, full ids/IPs config.manage.

@@ -5,8 +5,9 @@ import { iw4mMessage } from './iw4m-messages.mjs';
 // IW4MAdmin part of the Plugins page: its own file plugins (.dll, .cs, .js) and their JSON configs.
 const STATE_TEXT = { ENABLED: ['aktiv', 'enabled'], DISABLED: ['aus', 'disabled'], FIXED: ['fest (braucht IW4MAdmin)', 'fixed (IW4MAdmin needs it)'], INVALID: ['ungültig', 'invalid'] };
 
-export function Iw4mPluginPanel({ data, permissions = {}, de, busy = false, editor = null, onToggle, onRemove, onOpenConfig, onEditorText, onSaveConfig, onCloseEditor }) {
-  const { manage, code } = permissions;
+export function Iw4mPluginPanel({ data, permissions = {}, de, busy = false, editor = null, onToggle, onRemove, onOpenConfig, onOpenCode, onEditorText, onSave, onCloseEditor }) {
+  const { manage, code, editCode } = permissions;
+  const isCode = editor?.kind === 'code', writable = isCode ? editCode : code;
   const locked = busy || data.running;
   return <>
     {data.running && <p role="status">{de ? 'IW4MAdmin läuft: Änderungen erst nach dem Stoppen.' : 'IW4MAdmin is running: stop it to make changes.'}</p>}
@@ -20,6 +21,7 @@ export function Iw4mPluginPanel({ data, permissions = {}, de, busy = false, edit
         <td>
           {plugin.state === 'ENABLED' && manage && <button disabled={locked} onClick={() => onToggle(plugin, false)}>{de ? 'Deaktivieren' : 'Disable'}</button>}
           {plugin.state === 'DISABLED' && code && <button disabled={locked} onClick={() => onToggle(plugin, true)}>{de ? 'Aktivieren' : 'Enable'}</button>}
+          {editCode && /\.(cs|js)$/i.test(plugin.name) && plugin.state !== 'FIXED' && <button disabled={busy} onClick={() => onOpenCode(plugin.name)}>Code</button>}
           {!plugin.bundled && code && <button disabled={locked} onClick={() => onRemove(plugin)}>{de ? 'Entfernen (archivieren)' : 'Remove (archive)'}</button>}
         </td>
       </tr>)}</tbody>
@@ -28,11 +30,13 @@ export function Iw4mPluginPanel({ data, permissions = {}, de, busy = false, edit
       <h4>{de ? 'Konfigurationsdateien' : 'Configuration files'}</h4>
       {data.configs.map(name => <button key={name} disabled={busy} onClick={() => onOpenConfig(name)}>{name}</button>)}
     </div>}
-    {editor && manage && <div role="group" aria-label={editor.name}>
+    {editor && (isCode ? editCode : manage) && <div role="group" aria-label={editor.name}>
       <p><strong>{editor.name}</strong></p>
-      {code && <p role="note">{de ? 'Manche Plugins führen Befehle aus ihrer Konfiguration aus. Nur Werte eintragen, die du verstehst.' : 'Some plugins run commands from their configuration. Only enter values you understand.'}</p>}
-      <textarea aria-label={editor.name} spellCheck={false} readOnly={!code} disabled={busy} value={editor.text} onChange={event => onEditorText(event.target.value)} style={{ fontFamily: 'monospace', width: '100%', minHeight: 220 }}/>
-      {code && <button disabled={locked} onClick={onSaveConfig}>{de ? 'Speichern' : 'Save'}</button>}
+      {writable && <p role="note">{isCode ? (de ? 'Dieser Code läuft mit den Rechten von IW4MAdmin. Die vorige Fassung liegt danach in Plugins/backup.' : 'This code runs with IW4MAdmin’s rights. The previous version is kept in Plugins/backup.')
+        : (de ? 'Manche Plugins führen Befehle aus ihrer Konfiguration aus. Nur Werte eintragen, die du verstehst.' : 'Some plugins run commands from their configuration. Only enter values you understand.')}</p>}
+      {isCode && editor.bundled && <p role="note">{de ? 'Mitgeliefertes Plugin: Ein IW4MAdmin-Update überschreibt deine Änderung.' : 'Bundled plugin: an IW4MAdmin update overwrites your change.'}</p>}
+      <textarea aria-label={editor.name} spellCheck={false} readOnly={!writable} disabled={busy} value={editor.text} onChange={event => onEditorText(event.target.value)} style={{ fontFamily: 'monospace', width: '100%', minHeight: 220 }}/>
+      {writable && <button disabled={locked} onClick={onSave}>{de ? 'Speichern' : 'Save'}</button>}
       <button disabled={busy} onClick={onCloseEditor}>{de ? 'Schließen' : 'Close'}</button>
     </div>}
   </>;
@@ -62,12 +66,15 @@ export function InstanceIw4mPlugins({ instance, request, de, onChanged = () => {
     mounted.current = true;
     void run(async () => {
       const me = await call('/api/rbac/me');
-      if (mounted.current) setPermissions({ manage: me.permissions?.includes('config.manage') === true, code: me.permissions?.includes('server.code') === true });
+      if (mounted.current) setPermissions({ manage: me.permissions?.includes('config.manage') === true, code: me.permissions?.includes('server.code') === true, editCode: me.permissions?.includes('iw4m.plugins.code') === true });
     });
     return () => { mounted.current = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const file = plugin => `${base}/plugins/${encodeURIComponent(plugin.name)}`;
-  const config = name => `${base}/plugin-configs/${encodeURIComponent(name)}`;
+  // Config and code share one editor; both routes answer { config } or { code } with { text, sha256 }.
+  const route = (kind, name) => `${base}/plugin-${kind}/${encodeURIComponent(name)}`;
+  const answer = { configs: 'config', code: 'code' };
+  const open = (kind, name) => run(async () => { const result = await call(route(kind, name)); if (mounted.current) setEditor({ ...result[answer[kind]], kind }); });
   const applied = de ? 'Gespeichert; wirksam beim nächsten Start von IW4MAdmin.' : 'Saved; effective at the next IW4MAdmin start.';
   return <div style={{ marginTop: 12 }}>
     {error && <p role="alert">{iw4mMessage(error, de ? 'de' : 'en')}</p>}
@@ -77,9 +84,10 @@ export function InstanceIw4mPlugins({ instance, request, de, onChanged = () => {
       <Iw4mPluginPanel data={data} permissions={permissions} de={de} busy={busy} editor={editor}
         onToggle={(plugin, enabled) => run(() => call(`${file(plugin)}/${enabled ? 'enable' : 'disable'}`, { sha256: plugin.sha256 }), applied)}
         onRemove={plugin => run(() => call(`${file(plugin)}/remove`, { sha256: plugin.sha256 }), de ? 'Nach Plugins/removed verschoben.' : 'Moved to Plugins/removed.')}
-        onOpenConfig={name => run(async () => { const { config: current } = await call(config(name)); if (mounted.current) setEditor(current); })}
+        onOpenConfig={name => open('configs', name)}
+        onOpenCode={name => open('code', name)}
         onEditorText={text => setEditor({ ...editor, text })}
-        onSaveConfig={() => run(async () => { const { config: saved } = await call(config(editor.name), { text: editor.text, expectedSha256: editor.sha256 }, 'PUT'); if (mounted.current) setEditor({ ...editor, sha256: saved.sha256 }); }, applied)}
+        onSave={() => run(async () => { const result = await call(route(editor.kind, editor.name), { text: editor.text, expectedSha256: editor.sha256 }, 'PUT'); if (mounted.current) setEditor({ ...editor, sha256: result[answer[editor.kind]].sha256 }); }, applied)}
         onCloseEditor={() => setEditor(null)}/>
       {permissions.code && <div style={{ marginTop: 10 }}>
         <div>{de ? 'Eigenes Plugin aus lokaler Datei installieren (.dll, .cs, .js). Es läuft mit den Rechten von IW4MAdmin; nur Dateien nutzen, denen du vertraust.' : 'Install your own plugin from a local file (.dll, .cs, .js). It runs with IW4MAdmin’s rights; only use files you trust.'}{' '}

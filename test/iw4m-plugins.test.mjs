@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { listIw4mPlugins, setIw4mPlugin, installIw4mPlugin, removeIw4mPlugin, listIw4mPluginConfigs, readIw4mPluginConfig, writeIw4mPluginConfig } from '../lib/iw4m-plugins.mjs';
+import { listIw4mPlugins, setIw4mPlugin, installIw4mPlugin, removeIw4mPlugin, listIw4mPluginConfigs, readIw4mPluginConfig, writeIw4mPluginConfig, readIw4mPluginCode, writeIw4mPluginCode } from '../lib/iw4m-plugins.mjs';
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cod4x-iw4m-plugins-'));
@@ -57,6 +57,20 @@ test('configs: the settings file with the RCON password is out of reach, writes 
   await assert.rejects(writeIw4mPluginConfig(instance, 'Welcome.json', '{"a":3}', sha256), { code: 'IW4M_PLUGIN_CHANGED' });
   assert.equal(await fs.readFile(path.join(app, 'Configuration', 'Welcome.json'), 'utf8'), '{"a":2}');
   assert.equal(await fs.readFile(path.join(app, 'Configuration', 'Welcome.json.bak'), 'utf8'), '{"a":1}');
+});
+
+test('code: only script plugins, the previous version is kept, a stale or binary write is refused', async t => {
+  const { app, instance } = await fixture(t);
+  await fs.writeFile(path.join(app, 'Plugins', 'Mine.cs'), 'v1');
+  for (const name of ['Welcome.dll', 'ParserCoD4x.js', '../Mine.cs']) await assert.rejects(readIw4mPluginCode(instance, name), /IW4M_PLUGIN_(NAME_INVALID|FIXED)/, name);
+  const { sha256, text, bundled } = await readIw4mPluginCode(instance, 'Mine.cs');
+  assert.deepEqual([text, bundled], ['v1', false]);
+  await assert.rejects(writeIw4mPluginCode(instance, 'Mine.cs', 'a\0b', sha256), { code: 'IW4M_PLUGIN_FILE_INVALID' });
+  await writeIw4mPluginCode(instance, 'Mine.cs', 'v2', sha256);
+  await assert.rejects(writeIw4mPluginCode(instance, 'Mine.cs', 'v3', sha256), { code: 'IW4M_PLUGIN_CHANGED' });
+  assert.equal(await fs.readFile(path.join(app, 'Plugins', 'Mine.cs'), 'utf8'), 'v2');
+  const [backup] = await fs.readdir(path.join(app, 'Plugins', 'backup'));
+  assert.equal(await fs.readFile(path.join(app, 'Plugins', 'backup', backup), 'utf8'), 'v1');
 });
 
 test('a linked Plugins folder is refused', { skip: process.platform === 'win32' }, async t => {

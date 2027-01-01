@@ -1641,6 +1641,7 @@ export const RBAC_PERMISSION_TEXT={
   "user.manage":["Benutzer, Rollen und Benutzer-Sessions verwalten.","Manage users, roles and user sessions."],
   "monitor.read":["Serverstatus, Spielerzahlen, Verlauf und Ausfälle lesen.","Read server status, player counts, history and outages."],
   "b3.plugins.code":["Eigene B3-Plugins anlegen, hochladen und bearbeiten.","Create, upload and edit custom B3 plugins."],
+  "iw4m.plugins.code":["Code der IW4MAdmin-Skript-Plugins lesen und ändern.","Read and change the code of IW4MAdmin script plugins."],
   "server.code":["Server-Core wählen und übernehmen, CoD4x-Plugins installieren, freie Startargumente.","Choose and adopt the server core, install CoD4x plugins, free start arguments."],
 };
 function RBACPanel({lang}){
