@@ -67,7 +67,8 @@ test('a linked log folder or a hardlinked log is not read', async t => {
   await mkdir(path.join(home, 'main'), { recursive: true }); await mkdir(outside);
   await writeFile(path.join(outside, 'games_mp.log'), 'P_P;1;0;Alpha\n');
   await symlink(outside, path.join(home, 'main', 'logs'), 'junction');
-  await link(path.join(outside, 'games_mp.log'), path.join(home, 'main', 'games_mp.log'));
+  await writeFile(path.join(outside, 'other.log'), ''); // its own source, so the folder case keeps one link
+  await link(path.join(outside, 'other.log'), path.join(home, 'main', 'games_mp.log'));
   for (const value of ['logs/games_mp.log', 'games_mp.log']) {
     await assert.rejects(readPromodStats({ id: 'a', homePath: home, fsGame: '' }, [{ name: 'g_log', value }]), { code: 'UNSAFE_FILE' }, value);
   }
