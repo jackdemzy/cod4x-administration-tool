@@ -55,7 +55,8 @@ export function InstanceSchedules({ instance, request, de }) {
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [zone, setZone] = useState(null);
-  const apply = jobs => { setDrafts(jobs.map(jobToDraft)); setResults(Object.fromEntries(jobs.map(job => [job.id, job.lastResult]))); };
+  const [dirty, setDirty] = useState(false);
+  const apply = jobs => { setDirty(false); setDrafts(jobs.map(jobToDraft)); setResults(Object.fromEntries(jobs.map(job => [job.id, job.lastResult]))); };
   async function call(url, options) {
     const response = await request(url, options), data = await response.json();
     if (!response.ok) throw new Error(data.code || data.error || `HTTP ${response.status}`);
@@ -75,16 +76,16 @@ export function InstanceSchedules({ instance, request, de }) {
   }
   const save = () => act(async () => { const data = await call(base, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobs: drafts.map(draftToJob) }) }); apply(data.schedules); }, t('Gespeichert.', 'Saved.'));
   const run = id => act(async () => { await call(`${base}/${encodeURIComponent(id)}/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); await load(); }, t('Ausgeführt.', 'Executed.'));
-  return <details style={{ marginTop: 12 }} onToggle={event => { if (event.target.open && !loaded) load(); }}>
+  return <details data-unsaved={dirty || undefined} style={{ marginTop: 12 }} onToggle={event => { if (event.target.open && !loaded) load(); }}>
     <summary>{t('Zeitpläne (Neustart, Sicherung, Ansagen, Map-Wechsel)', 'Schedules (restart, backup, announcements, map change)')}</summary>
     <p>{t('Aufgaben laufen nur bei laufendem Server und in der Zeit dieses PCs. Eine Aufgabe, die verpasst wurde, weil CONTROL aus war, wird nicht nachgeholt.', 'Jobs run only while the server runs, in this PC\'s local time. A job missed because CONTROL was closed is not caught up.')}</p>
     {zone && <p role="status">{t('Zeitzone dieses PCs', 'Time zone of this PC')}: <strong>{zone.name ? `${zone.name} (${zone.offset})` : zone.offset}</strong></p>}
     <ul style={{ listStyle: 'none', paddingLeft: 0 }}>
       {drafts.map((draft, index) => <JobRow key={draft.id || `new-${index}`} draft={draft} last={results[draft.id]} de={de} busy={busy}
-        onChange={next => setDrafts(drafts.map((entry, position) => position === index ? next : entry))} onRemove={() => setDrafts(drafts.filter((_, position) => position !== index))} onRun={() => run(draft.id)}/>)}
+        onChange={next => setDirty(true) || setDrafts(drafts.map((entry, position) => position === index ? next : entry))} onRemove={() => setDirty(true) || setDrafts(drafts.filter((_, position) => position !== index))} onRun={() => run(draft.id)}/>)}
     </ul>
     {drafts.length === 0 && loaded && <p>{t('Noch keine Zeitpläne.', 'No schedules yet.')}</p>}
-    {Object.keys(TYPES).map(type => <button key={type} type="button" disabled={busy || drafts.length >= 20} onClick={() => setDrafts([...drafts, newDraft(type)])}>+ {TYPES[type][de ? 0 : 1]}</button>)}
+    {Object.keys(TYPES).map(type => <button key={type} type="button" disabled={busy || drafts.length >= 20} onClick={() => { setDirty(true); setDrafts([...drafts, newDraft(type)]); }}>+ {TYPES[type][de ? 0 : 1]}</button>)}
     {' '}<button type="button" disabled={busy || !loaded} onClick={save}>{t('Speichern', 'Save')}</button>
     {message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}
   </details>;

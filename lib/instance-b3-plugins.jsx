@@ -38,7 +38,7 @@ const reasonText = (code, lang) => (EXTRA_REASON[code] ? EXTRA_REASON[code][lang
 
 function EditorForm({ editor, de, busy, onSave, onClose, onReload }) {
   const [text, setText] = useState(editor.text);
-  return <div role="group" aria-label={`${editor.kind} ${editor.name}`}>
+  return <div role="group" aria-label={`${editor.kind} ${editor.name}`} data-unsaved={text !== editor.text || undefined}>
     <p><strong>{editor.name}</strong> – {editor.kind === 'code' ? (de ? 'Code' : 'Code') : (de ? 'Konfiguration' : 'Config')}</p>
     {editor.kind === 'code' && <p role="note">{WARNING[de ? 0 : 1]}</p>}
     <textarea spellCheck={false} style={{ fontFamily: 'monospace', width: '100%', minHeight: 220 }} value={text} disabled={busy} onChange={event => setText(event.target.value)} aria-label={`${editor.kind} ${editor.name}`}/>

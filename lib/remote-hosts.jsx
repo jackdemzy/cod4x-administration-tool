@@ -280,7 +280,7 @@ export function RemoteHostsPanel({ de, request }) {
       setInstances((await call('/api/remote-instances')).instances || []);
     } else if (action === 'logs') setOutput({ kind: 'logs', instance, data: (await call(`${base}/logs`)).logs });
     else if (action === 'health') setOutput({ kind: 'health', instance, data: (await call(`${base}/health`)).health });
-    else if (action === 'config') { const configuration = (await call(`${base}/config`)).configuration; setConfigEdit({ instance, text: configuration.text, sha256: configuration.sha256 }); }
+    else if (action === 'config') { const configuration = (await call(`${base}/config`)).configuration; setConfigEdit({ instance, text: configuration.text, saved: configuration.text, sha256: configuration.sha256 }); }
     else if (action === 'backup') { const backup = (await call(`${base}/backups`, 'POST', {})).backup; setMessage(text(de, 'Backup erstellt: ', 'Backup created: ') + backup.backupId); }
     else if (action === 'backups') setOutput({ kind: 'backups', instance, data: (await call(`${base}/backups`)).backups });
   });
@@ -290,7 +290,7 @@ export function RemoteHostsPanel({ de, request }) {
   });
   const saveConfig = () => run(async () => {
     const saved = (await call(`/api/remote-instances/${encodeURIComponent(configEdit.instance.id)}/config`, 'PUT', { text: configEdit.text, expectedSha256: configEdit.sha256 })).configuration;
-    setConfigEdit(old => ({ ...old, sha256: saved.sha256 })); setMessage(text(de, 'Konfiguration gespeichert.', 'Configuration saved.'));
+    setConfigEdit(old => ({ ...old, saved: configEdit.text, sha256: saved.sha256 })); setMessage(text(de, 'Konfiguration gespeichert.', 'Configuration saved.'));
   });
 
   // 4.18.31: same look as the other pages: cards, field grid and buttons through the classes of
@@ -321,7 +321,7 @@ export function RemoteHostsPanel({ de, request }) {
           {!host.hostKeySha256 && <button type="button" disabled={busy} onClick={() => probe(host)}>{text(de, 'Host-Schlüssel prüfen', 'Verify host key')}</button>}
           <button type="button" disabled={busy} onClick={() => loadCredentials(host)}>{text(de, 'SSH-Schlüssel-Status', 'SSH key status')}</button>
           <button type="button" disabled={busy} onClick={() => loadDocker(host)}>{text(de, 'Docker-Status', 'Docker status')}</button>
-          <button type="button" className="rl-danger" disabled={busy} onClick={() => removeHost(host)}>{text(de, 'Host entfernen', 'Remove host')}</button>
+          <button type="button" className="rl-danger" disabled={busy} onClick={() => window.confirm(text(de, `Host ${host.id} entfernen?`, `Remove host ${host.id}?`)) && removeHost(host)}>{text(de, 'Host entfernen', 'Remove host')}</button>
         </div>
         {credentials[host.id] && <HostCredentialForm de={de} host={host} status={credentials[host.id]} busy={busy} onSave={body => saveKey(host, body)} onRemove={() => removeKey(host)} />}
         <DockerHostLine de={de} status={docker[host.id]} busy={busy} onConfirm={word => confirmDocker(host, word)} onBuild={() => buildImage(host)} onWithdraw={() => withdrawDocker(host)} />
@@ -334,7 +334,7 @@ export function RemoteHostsPanel({ de, request }) {
       {output?.kind === 'logs' && <div className="rl-output"><h5>Logs {output.instance.id}</h5><pre>{output.data.stdout}</pre><pre>{output.data.stderr}</pre><pre>{output.data.console}</pre></div>}
       {output?.kind === 'health' && <div className="rl-output"><h5>Health {output.instance.id}</h5><pre>{JSON.stringify(output.data, null, 2)}</pre></div>}
       {output?.kind === 'backups' && <div className="rl-output"><h5>Backups {output.instance.id}</h5><ul className="rl-list">{output.data.map(backup => <li key={backup.backupId} className="rl-row"><code>{backup.backupId}</code> {backup.invalid ? text(de, '(ungültig)', '(invalid)') : backup.createdAt} {backup.action ? <span>[{backup.action}]</span> : null} <button type="button" disabled={busy || backup.invalid} onClick={() => restore(output.instance, backup.backupId)}>{text(de, 'Wiederherstellen', 'Restore')}</button></li>)}</ul></div>}
-      {configEdit && <div className="rl-output"><h5>server.cfg {configEdit.instance.id}</h5>
+      {configEdit && <div className="rl-output" data-unsaved={configEdit.text !== configEdit.saved || undefined}><h5>server.cfg {configEdit.instance.id}</h5>
         <textarea rows={14} cols={72} spellCheck={false} value={configEdit.text} onChange={event => setConfigEdit({ ...configEdit, text: event.target.value })} disabled={busy} />
         <div className="rl-actions"><button type="button" className="rl-primary" disabled={busy} onClick={saveConfig}>{text(de, 'Speichern (Server muss gestoppt sein)', 'Save (server must be stopped)')}</button></div></div>}
     </div>

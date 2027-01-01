@@ -1,5 +1,6 @@
 import { Component, Fragment, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
 import { PageTabs } from "./lib/page-tabs.jsx";
+import { confirmLeave } from "./lib/unsaved.mjs";
 import { setSelectedInstance } from "./lib/instance-context.mjs";
 import { PathPicker } from "./lib/path-picker.jsx";
 import { RuntimePersistenceWarning } from "./lib/runtime-persistence-warning.mjs";
@@ -2555,7 +2556,10 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
   const [tab,setTab]=useState("overview");
   // "Open B3" on an instance card opens the B3 page with that instance selected (Codex review of #125).
   const [pluginSystem,setPluginSystem]=useState("cod4x");
-  const openTab=(id,instanceId,system)=>{if(instanceId)setSelectedInstance(instanceId);if(system)setPluginSystem(system);setTab(id)};
+  const goTab=id=>{if(id!==tab&&!confirmLeave(lang==="de"))return false;setTab(id);return true};
+  const openTab=(id,instanceId,system)=>{if(!goTab(id))return;if(instanceId)setSelectedInstance(instanceId);if(system)setPluginSystem(system)};
+  // The config page stays mounted after its first visit, so the generator and rotation keep their input.
+  const configSeen=useRef(false); if(tab==="config")configSeen.current=true;
   const t=I18N[lang];
   const de=lang==="de";
   const labels={...Object.fromEntries(Object.entries(MENU_LABELS).map(([id,pair])=>[id,pick(de,pair)]))};
@@ -2568,7 +2572,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         <div className="brand-meta"><span>COD4X {DEFAULT_COD4X_VERSION}</span></div>
       </div>
       <div className="sidebar-caption">CONTROL PANEL</div>
-      <nav style={{flex:1,minHeight:0,overflowY:"auto"}}>{menu.map(([id,caption])=>{const active=tab===id,icon=TABS.find(([other])=>other===id)[1];return <Fragment key={id}>{caption&&<div className="sidebar-caption">{pick(de,caption)}</div>}<button className={`nav-item ${active?"active":""}`} onClick={()=>setTab(id)} aria-current={active?"page":undefined} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"11px 16px",cursor:"pointer",background:active?C.accentDim:"transparent",border:0,borderLeft:`3px solid ${active?C.accent:"transparent"}`,color:active?C.accent:C.muted,fontSize:13,textAlign:"left"}}><span className="nav-icon" style={{fontFamily:"monospace",fontSize:15,minWidth:20}}>{icon}</span><span>{labels[id]}</span>{active&&<span className="nav-arrow">›</span>}</button></Fragment>})}</nav>
+      <nav style={{flex:1,minHeight:0,overflowY:"auto"}}>{menu.map(([id,caption])=>{const active=tab===id,icon=TABS.find(([other])=>other===id)[1];return <Fragment key={id}>{caption&&<div className="sidebar-caption">{pick(de,caption)}</div>}<button className={`nav-item ${active?"active":""}`} onClick={()=>goTab(id)} aria-current={active?"page":undefined} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"11px 16px",cursor:"pointer",background:active?C.accentDim:"transparent",border:0,borderLeft:`3px solid ${active?C.accent:"transparent"}`,color:active?C.accent:C.muted,fontSize:13,textAlign:"left"}}><span className="nav-icon" style={{fontFamily:"monospace",fontSize:15,minWidth:20}}>{icon}</span><span>{labels[id]}</span>{active&&<span className="nav-arrow">›</span>}</button></Fragment>})}</nav>
       <div className="sidebar-footer" style={{padding:"12px 14px",borderTop:`1px solid ${C.border}`}}>
         <div className="sidebar-caption" style={{padding:"0 0 6px"}}>{de?"SPRACHE":"LANGUAGE"}</div>
         <div role="group" aria-label={de?"Sprache":"Language"} style={{display:"flex",gap:5,marginBottom:9}}><button onClick={()=>setLang("en")} aria-pressed={!de} style={langBtn(!de)}>EN · English</button><button onClick={()=>setLang("de")} aria-pressed={de} style={langBtn(de)}>DE · Deutsch</button></div>
@@ -2580,10 +2584,9 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
         <div><div className="topbar-kicker">COD4X CONTROL <span>/</span> {currentLabel.toUpperCase()}</div><div className="topbar-title">{tab==="overview"?"SERVER OVERVIEW":"SERVER ADMINISTRATION"}</div></div>
         <div className="topbar-right"><span className="topbar-version">4.24.0</span><span className="topbar-user" style={{color:C.muted,fontSize:10}}>{user?.username||""}</span><button onClick={onLogout} style={{...langBtn(false),padding:"4px 8px"}}>{de?"Abmelden":"Logout"}</button></div>
       </header>
-      <div className="content-frame"><TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
-        {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={setTab} ids={menu.map(([id])=>id)}/>}
+      <div className="content-frame">{configSeen.current&&<div hidden={tab!=="config"}><TabErrorBoundary de={de}><ConfigBuilder t={t} lang={lang}/><MapRotationBuilder t={t}/></TabErrorBoundary></div>}<TabErrorBoundary key={tab} de={de}><Suspense fallback={<div role="status" style={{color:C.muted,fontSize:12,padding:"12px 0"}}>{de?"Bereich wird geladen …":"Loading section …"}</div>}>
+        {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={goTab} ids={menu.map(([id])=>id)}/>}
         {tab==="monitor"&&<><Header title="Monitoring" sub={lang==="de"?"Status, Spieler, Verlauf und Ausfälle aller Serverinstanzen":"Status, players, history and outages of all server instances"}/><MonitorDashboard de={lang==="de"} request={monitorRequest}/><RemoteAccessPanel de={lang==="de"} request={remoteRequest} isAdmin={user?.role==="admin"} canAlerts={["admin","operator"].includes(user?.role)}/></>}
-        {tab==="config"&&<><ConfigBuilder t={t} lang={lang}/><MapRotationBuilder t={t}/></>}
         {tab==="diagnostics"&&<PageTabs de={de} tabs={[{id:"diagnostics",label:["Diagnose","Diagnostics"],node:<DiagnosticsPanel t={t} lang={lang}/>},{id:"security",label:["Sicherheit","Security"],node:<SecurityPanel t={t} lang={lang}/>}]}/>}
         {tab==="runtime"&&<ProductionRuntimePanel lang={lang} onOpenTab={openTab}/>}
         {tab==="plugins"&&<><Header title="Plugins" sub={de?"Alle Plugins aller lokalen Server an einer Stelle":"All plugins of all local servers in one place"}/><PluginsWorkspace initialSystem={pluginSystem} de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab}/></>}
