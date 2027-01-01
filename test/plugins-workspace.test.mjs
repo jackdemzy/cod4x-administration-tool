@@ -40,5 +40,8 @@ test('page: system tabs and the hint without servers', async () => {
   const html = render('PluginsWorkspace', { de: false, request, initialInstances: instances });
   assert.match(html, /role="tab" aria-selected="true"[^>]*>CoD4x</);
   assert.match(html, /Install an official plugin on several servers/);
+  const b3 = render('PluginsWorkspace', { de: false, request, initialInstances: instances, initialSystem: 'b3' });
+  assert.match(b3, /role="tab" aria-selected="true"[^>]*>B3</);
+  assert.doesNotMatch(b3, /Install an official plugin/);
   assert.match(render('PluginsWorkspace', { de: false, request, initialInstances: [] }), /No server instance yet/);
 });

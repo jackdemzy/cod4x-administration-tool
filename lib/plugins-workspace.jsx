@@ -7,6 +7,8 @@ import { OFFICIAL_PLUGINS } from './official-plugin-names.mjs';
 const lazyPanel = (load, name) => lazy(() => load().then(module => ({ default: module[name] })));
 const InstancePluginManager = lazyPanel(() => import('./instance-plugin-manager.jsx'), 'InstancePluginManager');
 
+const InstanceB3Plugins = lazyPanel(() => import('./instance-b3-plugins.jsx'), 'InstanceB3Plugins');
+
 const T = { surface: '#0b120f', code: '#101915', border: '#26382f', accent: '#6bc47b', accentDim: '#12271a', text: '#e5eee8', muted: '#82938a', danger: '#d45c5c' };
 const box = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: 7, padding: 18, marginBottom: 14 };
 const tabButton = active => ({ background: active ? T.accentDim : T.surface, border: `1px solid ${active ? T.accent : T.border}`, color: active ? T.accent : T.muted, borderRadius: 6, padding: '7px 12px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' });
@@ -20,6 +22,7 @@ const STATE_LABEL = {
 
 export const PLUGIN_SYSTEMS = [
   { id: 'cod4x', label: 'CoD4x', path: 'plugins', list: data => data.plugins?.plugins, known: OFFICIAL_PLUGINS },
+  { id: 'b3', label: 'B3', path: 'b3/plugins', list: data => data.plugins },
 ];
 
 export function matrixRows(cells, known = []) {
@@ -114,7 +117,7 @@ export function PluginsWorkspace({ request, de, onOpenTab = () => {}, initialIns
     return () => { generation.current++; };
   }, [ids, system, revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = Object.fromEntries(list.map(entry => [entry.id, cells[`${definition.id}:${entry.id}`]]).filter(([, cell]) => cell));
-  const Panel = definition.id === 'cod4x' ? InstancePluginManager : null;
+  const Panel = { cod4x: InstancePluginManager, b3: InstanceB3Plugins }[definition.id];
   return <div>
     <div role="tablist" aria-label={de ? 'Plugin-Arten' : 'Plugin systems'} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
       {PLUGIN_SYSTEMS.map(entry => <button key={entry.id} type="button" role="tab" aria-selected={system === entry.id} onClick={() => setSystem(entry.id)} style={tabButton(system === entry.id)}>{entry.label}</button>)}
@@ -132,6 +135,7 @@ export function PluginsWorkspace({ request, de, onOpenTab = () => {}, initialIns
         {definition.id === 'cod4x' && <OfficialInstall instances={list} request={request} de={de} onDone={refreshAll}/>}
       </div>
       {instance && Panel && <div style={box}><Suspense fallback={<div role="status" style={{ color: T.muted, fontSize: 12 }}>{de ? 'Bereich wird geladen …' : 'Loading section …'}</div>}>
+        {definition.id !== 'cod4x' && <h3 style={{ fontSize: 13, margin: 0 }}>{instance.name}</h3>}
         <Panel key={`${definition.id}:${instance.id}:${reload}`} instance={instance} request={request} de={de} page embedded onChanged={refresh}/>
       </Suspense></div>}
     </div>}
