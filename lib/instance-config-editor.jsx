@@ -105,7 +105,7 @@ export function InstanceConfigEditor({ instance, request, de }) {
   }
   function edit(next) { setEntries(next); setPreview(null); setMessage(''); }
   const available = Object.entries(configuration?.schema || {}).filter(([name, schema]) => !schema.managed && !entries.some(entry => entry.name === name));
-  return <details style={{ marginTop: 12 }}>
+  return <details style={{ marginTop: 12 }} data-unsaved={(configuration && JSON.stringify(entries) !== JSON.stringify(configuration.entries)) || undefined}>
     <summary>{de ? 'Instanzkonfiguration – Schema / Backup / Restore' : 'Instance configuration – schema / backup / restore'}</summary>
     <p>{de ? 'Vorprüfen → Vergleich prüfen → Backup und Übernahme → Dateiprüfung. Änderungen nur bei gestopptem Server; Aktivierung beim nächsten Start.' : 'Preview → review diff → backup and apply → file verification. Changes require a stopped server; activation on next start.'}</p>
     <button disabled={busy} onClick={() => action('load')}>{de ? 'Datei laden / aktualisieren' : 'Load / refresh file'}</button>

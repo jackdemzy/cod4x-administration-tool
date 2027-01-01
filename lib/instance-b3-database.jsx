@@ -67,7 +67,7 @@ export function InstanceB3Database({ instance, request, de, initial = null, base
     <button disabled={busy || !migratable || state?.b3Running || (ebc && phrase !== EBC_CONFIRMATION)} onClick={() => migrate()}>{de ? 'Migration starten' : 'Start migration'}</button>
     </>}
     {!remote && database?.mysqlEnabled && !database?.ready && <p role="alert">{de ? 'B3 nutzt MySQL, die Datenbank ist aber nicht bereit: B3 startet erst nach erfolgreichem Test wieder.' : 'B3 uses MySQL but the database is not ready: B3 starts again only after a successful test.'}</p>}
-    {database?.settings && <button disabled={busy || state?.b3Running} onClick={() => run(() => call(`${base}/b3/database/remove`, {}))}>{remote ? (de ? 'DB-Einstellungen entfernen' : 'Remove database settings') : de ? 'DB-Einstellungen entfernen (B3 nutzt wieder SQLite)' : 'Remove database settings (B3 uses SQLite again)'}</button>}
+    {database?.settings && <button disabled={busy || state?.b3Running} onClick={() => window.confirm(de ? 'B3-Datenbankeinstellungen entfernen?' : 'Remove the B3 database settings?') && run(() => call(`${base}/b3/database/remove`, {}))}>{remote ? (de ? 'DB-Einstellungen entfernen' : 'Remove database settings') : de ? 'DB-Einstellungen entfernen (B3 nutzt wieder SQLite)' : 'Remove database settings (B3 uses SQLite again)'}</button>}
     {database?.ready && <p role="status"><strong>B3 Ready</strong> – {remote ? (de ? 'die B3-Verwaltung kann diese Datenbank nutzen.' : 'B3 administration can use this database.') : de ? 'B3 nutzt MySQL ab dem nächsten Start.' : 'B3 uses MySQL from its next start.'}</p>}
     {check?.backup && <p>{de ? 'Backup: ' : 'Backup: '}<code>{check.backup.path}</code> (SHA-256 <code>{check.backup.sha256}</code>)</p>}
   </B3Section>;

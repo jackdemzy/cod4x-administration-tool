@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSelectedInstance } from './instance-context.mjs';
+import { confirmLeave } from './unsaved.mjs';
 import { OFFICIAL_PLUGINS } from './official-plugin-names.mjs';
 
 // Plugins main menu item (2027-01-01): every local server next to each other, one tab per plugin system.
@@ -123,9 +124,9 @@ export function PluginsWorkspace({ request, de, onOpenTab = () => {}, initialIns
   return <div>
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
       <div role="tablist" aria-label={de ? 'Plugin-Arten' : 'Plugin systems'} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {PLUGIN_SYSTEMS.map(entry => <button key={entry.id} type="button" role="tab" aria-selected={system === entry.id} onClick={() => setSystem(entry.id)} style={tabButton(system === entry.id)}>{entry.label}</button>)}
+        {PLUGIN_SYSTEMS.map(entry => <button key={entry.id} type="button" role="tab" aria-selected={system === entry.id} onClick={() => { if (entry.id !== system && confirmLeave(de)) setSystem(entry.id); }} style={tabButton(system === entry.id)}>{entry.label}</button>)}
       </div>
-      <button type="button" onClick={refreshAll} style={tabButton(false)}>{de ? 'Aktualisieren' : 'Refresh'}</button>
+      <button type="button" onClick={() => { if (confirmLeave(de)) refreshAll(); }} style={tabButton(false)}>{de ? 'Aktualisieren' : 'Refresh'}</button>
     </div>
     {error && <p role="alert" style={{ color: T.danger }}>{error}</p>}
     {instances && !list.length && <div role="status" style={box}>
@@ -134,7 +135,7 @@ export function PluginsWorkspace({ request, de, onOpenTab = () => {}, initialIns
     </div>}
     {list.length > 0 && <div role="tabpanel" aria-label={definition.label}>
       <div style={box}>
-        <PluginMatrix instances={list} cells={shown} known={definition.known} selected={instance?.id} onSelect={setStored} de={de}/>
+        <PluginMatrix instances={list} cells={shown} known={definition.known} selected={instance?.id} onSelect={id => { if (id !== instance?.id && confirmLeave(de)) setStored(id); }} de={de}/>
         <p style={{ color: T.muted, fontSize: 11 }}>{de ? 'Server anklicken, um seine Plugins zu bearbeiten.' : 'Click a server to manage its plugins.'}</p>
         {definition.id === 'cod4x' && <OfficialInstall instances={list} request={request} de={de} onDone={refreshAll}/>}
       </div>

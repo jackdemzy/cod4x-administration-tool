@@ -43,7 +43,8 @@ export function PluginConfigEditor({ plugin, de, busy, onSave, controlled = fals
   const schema = plugin?.catalog?.configSchema;
   const [values, setValues] = useState(() => ({ ...Object.fromEntries(Object.entries(schema || {}).map(([key, definition]) => [key, definition.default])), ...(plugin?.config || {}) }));
   if (!schema || !plugin.pinnedSha256) return null;
-  return <fieldset>
+  const dirty = Object.entries(schema).some(([key, definition]) => String(values[key] ?? '') !== String(plugin.config?.[key] ?? definition.default ?? ''));
+  return <fieldset data-unsaved={dirty || undefined}>
     <legend>{plugin.name} – {de ? 'Plugin-Konfiguration (wird nach loadPlugin gesetzt)' : 'plugin configuration (set after loadPlugin)'}</legend>
     {controlled && <p>{de ? 'Wird von der B3-Integration gesteuert (B3 Manager → CoD4x-Verbindung).' : 'Controlled by the B3 integration (B3 manager → CoD4x connection).'}</p>}
     {Object.entries(schema).map(([key, definition]) => <label key={key} style={{ marginRight: 8 }}>{key}

@@ -30,7 +30,7 @@ export function Iw4mPluginPanel({ data, permissions = {}, de, busy = false, edit
       <h4>{de ? 'Konfigurationsdateien' : 'Configuration files'}</h4>
       {data.configs.map(name => <button key={name} disabled={busy} onClick={() => onOpenConfig(name)}>{name}</button>)}
     </div>}
-    {editor && (isCode ? editCode : manage) && <div role="group" aria-label={editor.name}>
+    {editor && (isCode ? editCode : manage) && <div data-unsaved={(editor.original !== undefined && editor.text !== editor.original) || undefined} role="group" aria-label={editor.name}>
       <p><strong>{editor.name}</strong></p>
       {writable && <p role="note">{isCode ? (de ? 'Dieser Code läuft mit den Rechten von IW4MAdmin. Die vorige Fassung liegt danach in Plugins/backup.' : 'This code runs with IW4MAdmin’s rights. The previous version is kept in Plugins/backup.')
         : (de ? 'Manche Plugins führen Befehle aus ihrer Konfiguration aus. Nur Werte eintragen, die du verstehst.' : 'Some plugins run commands from their configuration. Only enter values you understand.')}</p>}
@@ -74,7 +74,7 @@ export function InstanceIw4mPlugins({ instance, request, de, onChanged = () => {
   // Config and code share one editor; both routes answer { config } or { code } with { text, sha256 }.
   const route = (kind, name) => `${base}/plugin-${kind}/${encodeURIComponent(name)}`;
   const answer = { configs: 'config', code: 'code' };
-  const open = (kind, name) => run(async () => { const result = await call(route(kind, name)); if (mounted.current) setEditor({ ...result[answer[kind]], kind }); });
+  const open = (kind, name) => run(async () => { const result = await call(route(kind, name)); if (mounted.current) setEditor({ ...result[answer[kind]], original: result[answer[kind]].text, kind }); });
   const applied = de ? 'Gespeichert; wirksam beim nächsten Start von IW4MAdmin.' : 'Saved; effective at the next IW4MAdmin start.';
   return <div style={{ marginTop: 12 }}>
     {error && <p role="alert">{iw4mMessage(error, de ? 'de' : 'en')}</p>}
@@ -87,7 +87,7 @@ export function InstanceIw4mPlugins({ instance, request, de, onChanged = () => {
         onOpenConfig={name => open('configs', name)}
         onOpenCode={name => open('code', name)}
         onEditorText={text => setEditor({ ...editor, text })}
-        onSave={() => run(async () => { const result = await call(route(editor.kind, editor.name), { text: editor.text, expectedSha256: editor.sha256 }, 'PUT'); if (mounted.current) setEditor({ ...editor, sha256: result[answer[editor.kind]].sha256 }); }, applied)}
+        onSave={() => run(async () => { const result = await call(route(editor.kind, editor.name), { text: editor.text, expectedSha256: editor.sha256 }, 'PUT'); if (mounted.current) setEditor({ ...editor, original: editor.text, sha256: result[answer[editor.kind]].sha256 }); }, applied)}
         onCloseEditor={() => setEditor(null)}/>
       {permissions.code && <div style={{ marginTop: 10 }}>
         <div>{de ? 'Eigenes Plugin aus lokaler Datei installieren (.dll, .cs, .js). Es läuft mit den Rechten von IW4MAdmin; nur Dateien nutzen, denen du vertraust.' : 'Install your own plugin from a local file (.dll, .cs, .js). It runs with IW4MAdmin’s rights; only use files you trust.'}{' '}

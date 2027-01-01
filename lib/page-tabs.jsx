@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { confirmLeave } from './unsaved.mjs';
 
 // Tab row for pages that stacked unrelated panels (Audit, Tools, Checks). Only the active tab's
 // content is mounted. A tab whose node is falsy is left out (e.g. audit log for roles without audit.read).
@@ -12,7 +13,7 @@ export function PageTabs({ tabs, de, initial }) {
   if (!active) return null;
   return <div>
     <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-      {visible.map(tab => <button key={tab.id} type="button" role="tab" id={`pagetab-${tab.id}`} aria-selected={tab.id === active.id} aria-controls={`pagepanel-${tab.id}`} onClick={() => setSelected(tab.id)} style={tabStyle(tab.id === active.id)}>{de ? tab.label[0] : tab.label[1]}</button>)}
+      {visible.map(tab => <button key={tab.id} type="button" role="tab" id={`pagetab-${tab.id}`} aria-selected={tab.id === active.id} aria-controls={`pagepanel-${tab.id}`} onClick={() => { if (tab.id !== active.id && confirmLeave(de)) setSelected(tab.id); }} style={tabStyle(tab.id === active.id)}>{de ? tab.label[0] : tab.label[1]}</button>)}
     </div>
     <div role="tabpanel" id={`pagepanel-${active.id}`} aria-labelledby={`pagetab-${active.id}`}>{active.node}</div>
   </div>;

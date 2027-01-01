@@ -170,7 +170,7 @@ test('B3 plugin validation: bad byte input, path lines without option, XML edge 
   assert.throws(() => checkB3PluginText(new Uint8Array(256 * 1024 + 1)), error => error.code === 'B3_PLUGIN_CONFIG_INVALID');
   assert.equal(unsafeB3PathLine('[s]\n/etc/passwd\n', 'ini'), 2, 'a line without "=" is judged as a value');
   assert.equal(unsafeB3PathLine('[DEFAULT]\nbase: b3\n[s]\nx: %(base)s/log\n', 'ini'), 4, 'a DEFAULT reference counts');
-  assert.deepEqual(validateB3PluginXml('﻿<configuration/>'), { ok: true }, 'byte order mark');
+  assert.deepEqual(validateB3PluginXml('\uFEFF<configuration/>'), { ok: true }, 'byte order mark');
   assert.equal(validateB3PluginXml('<configuration><1/></configuration>').ok, false, 'tag name must start with a letter');
   assert.equal(validateB3PluginXml('<configuration a="1"').ok, false, 'unclosed start tag');
   assert.equal(validateB3PluginXml('<configuration a="x<y"/>').ok, false, '"<" inside an attribute');

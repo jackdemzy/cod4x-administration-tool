@@ -107,7 +107,7 @@ export function Iw4mSettings({ request, status, environment, de, busy = false, e
       <label>{de ? 'Client-ID' : 'Client ID'} <input type="number" min="1" value={clientId} onChange={event => setClientId(event.target.value)}/></label>
       <label>{de ? 'Passwort' : 'Password'} <input type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)}/></label>
       <button type="button" disabled={busy || !clientId || !password} onClick={() => { onSaveAccount({ clientId: Number(clientId), password }); setPassword(''); }}>{de ? 'Konto speichern' : 'Save account'}</button>
-      {status?.account?.configured && <button type="button" disabled={busy} onClick={() => onSaveAccount(null)}>{de ? 'Konto entfernen' : 'Remove account'}</button>}
+      {status?.account?.configured && <button type="button" disabled={busy} onClick={() => window.confirm(de ? 'IW4MAdmin-Konto entfernen? Das gespeicherte Passwort wird gelöscht.' : 'Remove the IW4MAdmin account? The stored password is deleted.') && onSaveAccount(null)}>{de ? 'Konto entfernen' : 'Remove account'}</button>}
     </fieldset>}
     {perm.code && <fieldset style={{ marginTop: 14, border: `1px solid ${T.border}` }}>
       <legend>.NET</legend>
