@@ -1,5 +1,6 @@
 import { Component, Fragment, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
 import { PageTabs } from "./lib/page-tabs.jsx";
+import { dvarHint, loadDvars, searchDvars, withDescriptions } from "./lib/dvar-info.mjs";
 import { confirmLeave } from "./lib/unsaved.mjs";
 import { setSelectedInstance } from "./lib/instance-context.mjs";
 import { PathPicker } from "./lib/path-picker.jsx";
@@ -475,7 +476,7 @@ const QUICK_PROMPTS = [
 
 const I18N = {
   de: {
-    code:"de", all:"Alle", dvarCatalogNote:"COD4 Stock-DVAR-Katalog: dokumentierte Legacy-CoD4-DVARs sind enthalten. Client-, Developer- und Server-DVARs werden getrennt gekennzeichnet; nicht jede Legacy-DVAR ist in CoD4x serverseitig verfügbar.",
+    code:"de", all:"Alle", dvarCatalogNote:"DVARs aus CoD4, CoD4x und Promod, auch reine Client-DVARs. Standardwerte und Grenzen stammen aus CoD4x bzw. dem Originalspiel (Datensammlung TiPSYSPiT, gemeinfrei); der eingesetzte Server kann abweichen.",
     config:"Server Config", rotation:"Map Rotation", rcon:"RCON Referenz", dvars:"Dvar Browser", gsc:"GSC Assistent", versionManager:"Versionen & Mods", antiCheat:"Anti-Cheat",
     subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Erzeugt eine server.cfg aus validierten Eingaben",
     identity:"Server Identity", network:"Netzwerk", gameplay:"Gameplay", security:"Sicherheit", logging:"Logging",
@@ -490,7 +491,7 @@ const I18N = {
     noMaps:"Keine Maps — links klicken zum Hinzufügen.", inline:"sv_mapRotation", rotationFile:"rotation.cfg",
     rconTitle:"RCON Befehlsreferenz", rconSub:"Dokumentierte Befehlsnamen als lokale Referenz; Verfügbarkeit kann von Build/Mod abhängen.",
     commandSearch:"Befehl oder Beschreibung suchen…", command:"Befehl", args:"Argumente", description:"Beschreibung",
-    dvarTitle:"Dvar Browser", dvarSub:"Lokale Referenz der im Panel hinterlegten CoD4x-Dvars.", dvarSearch:"Dvar-Name oder Beschreibung suchen…",
+    dvarTitle:"Dvar Browser", dvarSub:"Lokales Nachschlagewerk der CoD4- und CoD4x-Dvars.", dvarSearch:"Dvar-Name oder Beschreibung suchen…",
     name:"Name", default:"Default", subsystem:"Subsystem",
     gscTitle:"GSC Script-Assistent", gscSub:"KI-gestützte GSC-Scripting-Hilfe für CoD4x",
     ask:"GSC-Frage stellen, Code beschreiben oder Fehler einfügen…", send:"Senden", analyzing:"analysiere",
@@ -514,7 +515,7 @@ const I18N = {
     vanilla:"Vanilla / Basisspiel", custom:"Custom", modInstalled:"Mod-Preset",
   },
   en: {
-    code:"en", all:"All", dvarCatalogNote:"COD4 stock dvar catalog: documented legacy CoD4 dvars are included. Client, developer and server dvars are marked separately; not every legacy dvar is available server-side in CoD4x.",
+    code:"en", all:"All", dvarCatalogNote:"DVARs of CoD4, CoD4x and Promod, client-only ones included. Defaults and limits come from CoD4x or the stock game (data collection by TiPSYSPiT, public domain); your server build may differ.",
     config:"Server Config", rotation:"Map Rotation", rcon:"RCON Reference", dvars:"Dvar Browser", gsc:"GSC Assistant", versionManager:"Versions & Mods", antiCheat:"Anti-Cheat",
     subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Generate a server.cfg from validated inputs",
     identity:"Server Identity", network:"Network", gameplay:"Gameplay", security:"Security", logging:"Logging",
@@ -529,7 +530,7 @@ const I18N = {
     noMaps:"No maps — click a map on the left.", inline:"sv_mapRotation", rotationFile:"rotation.cfg",
     rconTitle:"RCON Command Reference", rconSub:"Local command reference; availability may depend on build/mod.",
     commandSearch:"Search command or description…", command:"Command", args:"Arguments", description:"Description",
-    dvarTitle:"Dvar Browser", dvarSub:"Local reference of CoD4x dvars included in this panel.", dvarSearch:"Search dvar or description…",
+    dvarTitle:"Dvar Browser", dvarSub:"Local reference of CoD4 and CoD4x dvars.", dvarSearch:"Search dvar or description…",
     name:"Name", default:"Default", subsystem:"Subsystem",
     gscTitle:"GSC Script Assistant", gscSub:"AI-assisted CoD4x GSC scripting help",
     ask:"Ask a GSC question, describe code or paste an error…", send:"Send", analyzing:"analyzing",
@@ -1029,28 +1030,33 @@ function RCONCommands({t}) {
   </div>;
 }
 
+// Names, types and limits come from dvar-data/; DVARS above only adds our own short descriptions.
+const DVAR_LIMIT=200;
 function DvarBrowser({t}) {
-  const [search,setSearch]=useState(""),[sub,setSub]=useState("*");
-  const rows=DVARS.map(d=>({...d,desc:localizedDesc(t,DVAR_DESC_EN,d.name,d.desc)}));
-  const subs=["*",...new Set(DVARS.map(d=>d.sub))];
-  const filtered=rows.filter(d=>(sub==="*"||d.sub===sub)&&(d.name.toLowerCase().includes(search.toLowerCase())||d.desc.toLowerCase().includes(search.toLowerCase())));
+  const [search,setSearch]=useState(""),[source,setSource]=useState("*"),[data,setData]=useState(null),[failed,setFailed]=useState(false);
+  useEffect(()=>{let live=true;loadDvars().then(rows=>{if(live)setData(rows);}).catch(()=>{if(live)setFailed(true);});return ()=>{live=false;};},[]);
+  const de=t.code==="de";
+  const rows=useMemo(()=>withDescriptions(data||[],Object.fromEntries(DVARS.map(d=>[d.name,localizedDesc(t,DVAR_DESC_EN,d.name,d.desc)]))),[data,t]);
+  const filtered=searchDvars(rows,search,source);
+  const sources=[["*",t.all],["stock","CoD4"],["cod4x","CoD4x"],["promod","Promod"]];
+  const columns="240px minmax(320px,1fr) minmax(240px,1fr)";
   return <div><SectionHeader sub={t.dvarSub}>{t.dvarTitle}</SectionHeader><div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:6,padding:"8px 11px",fontSize:11,color:C.muted,marginBottom:10}}>
       {t.dvarCatalogNote}
     </div><div style={{display:"flex",gap:10,marginBottom:12}}><input aria-label={t.dvarSearch} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.dvarSearch} style={{...inputStyle,flex:1}}/></div>
-    <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:14}}>{subs.map(s=><button key={s} onClick={()=>setSub(s)} style={{background:sub===s?C.accentDim:C.surface,border:`1px solid ${sub===s?C.accent:C.border}`,color:sub===s?C.accent:C.muted,borderRadius:6,padding:"5px 11px",fontSize:11,cursor:"pointer"}}>{s==="*"?t.all:s}</button>)}</div>
-    <div style={{color:C.muted,fontSize:11,marginBottom:8}}>{filtered.length} Dvars</div>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:14}}>{sources.map(([id,label])=><button key={id} aria-pressed={source===id} onClick={()=>setSource(id)} style={{background:source===id?C.accentDim:C.surface,border:`1px solid ${source===id?C.accent:C.border}`,color:source===id?C.accent:C.muted,borderRadius:6,padding:"5px 11px",fontSize:11,cursor:"pointer"}}>{label}</button>)}</div>
+    {failed&&<p role="alert">{de?"DVAR-Daten konnten nicht geladen werden.":"Could not load the dvar data."}</p>}
+    <div role="status" style={{color:C.muted,fontSize:11,marginBottom:8}}>{!data&&!failed?(de?"Lädt …":"Loading …"):`${filtered.length} Dvars`}{filtered.length>DVAR_LIMIT&&(de?` – die ersten ${DVAR_LIMIT} werden gezeigt, Suche eingrenzen`:` – showing the first ${DVAR_LIMIT}, narrow the search`)}</div>
     <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden"}}>
       <div style={{overflowX:"auto"}}>
         <div style={{minWidth:900}}>
-          <div style={{display:"grid",gridTemplateColumns:"190px 90px 205px minmax(360px,1fr)",padding:"7px 12px",borderBottom:`1px solid ${C.border}`,background:C.code,color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".07em",position:"sticky",top:0,zIndex:2}}>
-            <span>{t.name}</span><span>{t.default}</span><span>{t.subsystem}</span><span>{t.description}</span>
+          <div style={{display:"grid",gridTemplateColumns:columns,gap:12,padding:"7px 12px",borderBottom:`1px solid ${C.border}`,background:C.code,color:C.muted,fontSize:10,textTransform:"uppercase",letterSpacing:".07em"}}>
+            <span>{t.name}</span><span>{de?"Typ, Standard, Grenzen":"Type, default, limits"}</span><span>{t.description}</span>
           </div>
           <div tabIndex={0} role="region" aria-label={t.dvarTitle} style={{maxHeight:520,overflowY:"auto"}}>
-            {filtered.map((d,i)=><div key={`${d.name}-${i}`} style={{display:"grid",gridTemplateColumns:"190px 90px 205px minmax(360px,1fr)",padding:"6px 12px",minHeight:34,borderBottom:`1px solid ${C.border}`,alignItems:"center",background:i%2===0?"transparent":"rgba(255,255,255,.012)"}}>
-              <span style={{fontFamily:"monospace",color:C.accent,fontSize:11,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",paddingRight:10}}>{d.name}</span>
-              <span style={{fontFamily:"monospace",color:C.blue,fontSize:11,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",paddingRight:10}}>{d.def||'""'}</span>
-              <span style={{minWidth:0,paddingRight:14,overflow:"hidden"}}><span style={{display:"inline-block",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis",verticalAlign:"middle"}}><Tag>{d.sub}</Tag></span></span>
-              <span style={{color:C.text,fontSize:11,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}} title={d.desc}>{d.desc}</span>
+            {filtered.slice(0,DVAR_LIMIT).map((d,i)=><div key={d.n} style={{display:"grid",gridTemplateColumns:columns,gap:12,padding:"6px 12px",minHeight:34,borderBottom:`1px solid ${C.border}`,alignItems:"center",overflowWrap:"anywhere",background:i%2===0?"transparent":"rgba(255,255,255,.012)"}}>
+              <span style={{fontFamily:"monospace",color:C.accent,fontSize:11}}>{d.n}</span>
+              <span style={{fontFamily:"monospace",color:C.blue,fontSize:11}}>{dvarHint(d,de)||"—"}</span>
+              <span style={{color:C.text,fontSize:11}}>{d.desc}</span>
             </div>)}
           </div>
         </div>

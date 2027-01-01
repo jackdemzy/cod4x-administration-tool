@@ -35,3 +35,12 @@ test('config editor renders a readable diff, delegated sections and activation s
   const editor = render('InstanceConfigEditor', { de: true, instance: { id: 'test', runtime: { status: 'STOPPED' } }, request: () => { throw new Error('SSR must not fetch'); } });
   assert.match(editor, /Datei laden/);
 });
+
+test('config editor shows the looked-up hint under a setting', {
+  skip: nativeCompilerAvailable ? false : 'Shared Windows dependencies do not contain native Linux esbuild; UI renderer verified on Windows separately',
+}, async () => {
+  const render = await renderer();
+  const dvars = new Map([['sv_maxclients', { n: 'sv_maxclients', t: 'int', d: 16, mn: 1, mx: 64, f: ['init'] }]]);
+  assert.match(render('DvarHint', { name: 'SV_maxClients', dvars, de: false }), /<small[^>]*>int · default 16 · 1–64 · start only<\/small>/);
+  assert.equal(render('DvarHint', { name: 'unknown_dvar', dvars, de: false }), '');
+});

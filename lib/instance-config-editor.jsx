@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dvarHint, loadDvars } from './dvar-info.mjs';
 
 const ACTIVATION_TEXT = {
   ACTIVE: ['Laufender Server verwendet diese Datei.', 'Running server uses this file.'],
@@ -36,6 +37,11 @@ export function ConfigDiffTable({ diff, de }) {
   </table>;
 }
 
+export function DvarHint({ name, dvars, de }) {
+  const row = dvars?.get(name.toLowerCase());
+  return row ? <small style={{ alignSelf: 'center', opacity: 0.8 }}>{dvarHint(row, de)}</small> : null;
+}
+
 export function InstanceConfigEditor({ instance, request, de }) {
   const [configuration, setConfiguration] = useState(null), [entries, setEntries] = useState([]);
   const [preview, setPreview] = useState(null), [backupId, setBackupId] = useState('');
@@ -59,6 +65,11 @@ export function InstanceConfigEditor({ instance, request, de }) {
   // runs when the action ends (`busy` changes).
   const runKey = `${instance.runtime?.runId || ''}:${instance.runtime?.status || ''}`;
   const loaded = Boolean(configuration);
+  const [dvars, setDvars] = useState(null);
+  useEffect(() => {
+    // Hints only: the editor works without them, so a failed chunk load stays silent.
+    if (loaded) loadDvars().then(rows => { if (mounted.current) setDvars(new Map(rows.map(row => [row.n.toLowerCase(), row]))); }).catch(() => {});
+  }, [loaded]);
   const [activationRetry, setActivationRetry] = useState(0);
   useEffect(() => { setActivationRetry(0); }, [runKey]);
   useEffect(() => {
@@ -125,10 +136,12 @@ export function InstanceConfigEditor({ instance, request, de }) {
           <label>{entry.name}{schema?.type === 'enum'
             ? <select disabled={disabled} value={entry.value} onChange={event => edit(entries.map((value, position) => position === index ? { ...value, value: event.target.value } : value))}>{schema.values.map(value => <option key={value}>{value}</option>)}</select>
             : <input disabled={disabled} type={schema?.type === 'integer' ? 'number' : 'text'} list={schema?.suggestions ? `suggest-${entry.name}` : undefined} min={schema?.min} max={schema?.max} value={entry.value} onChange={event => edit(entries.map((value, position) => position === index ? { ...value, value: event.target.value } : value))}/>}{schema?.suggestions && <datalist id={`suggest-${entry.name}`}>{schema.suggestions.map(value => <option key={value} value={value}/>)}</datalist>}</label>
+          <DvarHint name={entry.name} dvars={dvars} de={de}/>
           {!schema?.managed && <button disabled={busy || active} onClick={() => edit(entries.filter((_, position) => position !== index))}>{de ? 'Entfernen' : 'Remove'}</button>}
         </div>;
       })}
       </fieldset>)}
+      {dvars && <p><small>{de ? 'Angaben neben den Feldern: CoD4x-Quelle bzw. Originalspiel. Der eingesetzte Server kann abweichen; die Vorprüfung entscheidet.' : 'Notes next to the fields: CoD4x source or stock game. Your server build may differ; the preview decides.'}</small></p>}
       <label>{de ? 'Einstellung ergänzen' : 'Add setting'}<select disabled={busy || active} value="" onChange={event => {
         const name = event.target.value, schema = configuration.schema[name];
         if (schema) edit([...entries, { command: 'set', name, value: schema.type === 'enum' ? schema.values[0] : schema.type === 'integer' ? String(schema.min) : schema.suggestions ? schema.suggestions[0] : '' }]);

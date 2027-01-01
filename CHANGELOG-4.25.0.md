@@ -8,7 +8,10 @@ Base: 4.24.0.
 - **IW4MAdmin plugins:** switch on and off, install your own files, edit their JSON configuration. Switched-off bundled plugins stay off after an IW4MAdmin update.
 - **IW4MAdmin code editor:** script plugins (.cs, .js) can be edited with the new permission "IW4MAdmin plugin code" (admin only). The previous version is kept in `Plugins/backup`.
 
+- **Server variables:** the DVAR browser searches about 1900 CoD4 / CoD4x / Promod variables with type, default and limits, and the instance config editor shows these next to each setting.
+
 ## Changed
+- The DVAR browser no longer lists names that the game does not know (for example `g_maxping`) and no longer groups by subsystem.
 - The B3 plugins moved from the B3 page to the Plugins page.
 
 ## Fixed
