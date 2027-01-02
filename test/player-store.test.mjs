@@ -118,3 +118,20 @@ test('a ban from before the player id was stored gets it once the player is seen
   store.recordSighting({ key: 'S1', name: 'Alpha', address: '1.2.3.4:1', instanceId: 'a', playerId: '2310346614794519525' });
   assert.equal(store.allBans()[0].playerId, '2310346614794519525');
 });
+
+test('a file that cannot be read is never replaced by an empty list', async () => {
+  const { store, file } = await fixture();
+  await fs.mkdir(file); // reading fails, and it is not "the JSON is broken"
+  await assert.rejects(store.load());
+  assert.throws(() => store.addBan({ key: 'S1' }), { code: 'PLAYERS_STORE_UNREADABLE' });
+  assert.throws(() => store.find(), { code: 'PLAYERS_STORE_UNREADABLE' });
+  await store.flush();
+  assert.ok((await fs.stat(file)).isDirectory());
+});
+
+test('broken JSON is kept as a copy and reported', async () => {
+  const { store, file } = await fixture();
+  await fs.writeFile(file, '{broken');
+  assert.deepEqual(await store.load(), { corrupt: true });
+  assert.equal(await fs.readFile(`${file}.corrupt`, 'utf8'), '{broken');
+});

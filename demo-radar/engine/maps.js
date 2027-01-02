@@ -1,60 +1,6 @@
 // Map images for the Demo Radar (public/images/demo-radar). Generated from the viewer's maps/index.js
 // (tools/extract-maps.js there dumps them from the game archives).
 
-/** CoD4 compass minimaps; the demo carries the minimap material and its world corners, so no calibration is needed. */
-export const COD4_MINIMAPS = new Set([
-    'compass_map_mp_4hanoi',
-    'compass_map_mp_4t4dawnville',
-    'compass_map_mp_backlot',
-    'compass_map_mp_bakaara',
-    'compass_map_mp_bloc',
-    'compass_map_mp_bog',
-    'compass_map_mp_breakout',
-    'compass_map_mp_broadcast',
-    'compass_map_mp_carentan',
-    'compass_map_mp_carentan44',
-    'compass_map_mp_cargoship',
-    'compass_map_mp_cellblock',
-    'compass_map_mp_citystreets',
-    'compass_map_mp_cluster',
-    'compass_map_mp_coastal',
-    'compass_map_mp_convoy',
-    'compass_map_mp_countdown',
-    'compass_map_mp_crash',
-    'compass_map_mp_crash_snow',
-    'compass_map_mp_creek',
-    'compass_map_mp_crossfire',
-    'compass_map_mp_dawnville',
-    'compass_map_mp_derail_desert',
-    'compass_map_mp_dusk',
-    'compass_map_mp_facility',
-    'compass_map_mp_farm',
-    'compass_map_mp_favela',
-    'compass_map_mp_firestation',
-    'compass_map_mp_firingrange',
-    'compass_map_mp_forest',
-    'compass_map_mp_hk2',
-    'compass_map_mp_invasion',
-    'compass_map_mp_killhouse',
-    'compass_map_mp_manorhouse',
-    'compass_map_mp_mansion',
-    'compass_map_mp_matmata',
-    'compass_map_mp_overgrown',
-    'compass_map_mp_palace',
-    'compass_map_mp_pipeline',
-    'compass_map_mp_rooftops',
-    'compass_map_mp_shantytown',
-    'compass_map_mp_shipment',
-    'compass_map_mp_showdown',
-    'compass_map_mp_strike',
-    'compass_map_mp_suburbs',
-    'compass_map_mp_test',
-    'compass_map_mp_trainstation',
-    'compass_map_mp_trainyard',
-    'compass_map_mp_vacant',
-    'mp_mw3_alpha_compass'
-]);
-
 /** CoD2 zPAM radars: image + calibration from zPAM's maps/mp/*.radar files (u = (x * scale + ox) / 100). */
 export const COD2_RADARS = {
     mp_burgundy: {

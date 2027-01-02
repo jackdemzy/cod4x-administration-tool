@@ -1,9 +1,7 @@
 // Demo Radar - derived match data and per-time lookups on top of the model built by extract.js.
 // Pure functions (no DOM), so the UI stays thin and the logic can run under node --test.
-import { COD1_MAPS, COD2_RADARS, COD4_MINIMAPS } from './maps.js';
+import { COD1_MAPS, COD2_RADARS } from './maps.js';
 import { killWeaponText, weaponLabel } from './format.js';
-
-export const MAP_IMAGE_BASE = '/images/demo-radar/';
 
 /** Snapshot index at (or just before) absolute demo time T. */
 export const idxAt = (m, T) => {
@@ -75,36 +73,6 @@ export const cod1Map = (m) => {
     const name = (m.meta.map || '').toLowerCase();
 
     return COD1_MAPS[name] ? { name, ...COD1_MAPS[name] } : null;
-};
-
-/** URL of the overhead image for the demo's map, null when there is none. */
-export const mapImageUrl = (m) => {
-    if (m.meta.game === 'cod2') {
-        const radar = cod2Radar(m);
-
-        return radar ? `${MAP_IMAGE_BASE}cod2/${radar.img}.webp` : null;
-    }
-
-    // CoD1 shares map names with CoD4 remakes, never fall through to those images
-    if (m.meta.game === 'cod1') {
-        const map = cod1Map(m);
-
-        return map ? `${MAP_IMAGE_BASE}cod1/${map.name}.png` : null;
-    }
-
-    const candidates = [];
-
-    if (m.meta.minimap) {
-        candidates.push(m.meta.minimap.material.toLowerCase());
-    }
-
-    if (m.meta.map) {
-        candidates.push('compass_map_' + m.meta.map.toLowerCase(), m.meta.map.toLowerCase() + '_compass');
-    }
-
-    const name = candidates.find((candidate) => COD4_MINIMAPS.has(candidate));
-
-    return name ? `${MAP_IMAGE_BASE}${name}.webp` : null;
 };
 
 /**
@@ -625,15 +593,6 @@ export const playerSummary = (m, cn) => {
         weapons: Object.entries(byWeapon).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
     };
 };
-
-/** Counters next to the timeline lane toggles. */
-export const laneCounts = (m) => ({
-    rounds: m.rounds.filter((r) => !r.knife).length,
-    kills: m.kills.filter((k) => k.attacker >= 0 || k.mod !== 'suicide').length,
-    grenades: m.grenades.filter((g) => g.type !== 'smoke').length,
-    smokes: m.grenades.filter((g) => g.type === 'smoke').length,
-    bomb: m.bombEvents.filter((e) => e.type === 'plant' || e.type === 'defuse').length,
-});
 
 /** Start of the first real round (after a knife round) in ms since the demo start. */
 export const firstRoundStart = (m) => {
