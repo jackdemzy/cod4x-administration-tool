@@ -3,6 +3,7 @@
 Base: 4.24.0.
 
 ## New
+- **Join password for local servers:** the "Join password" entry of the encrypted vault (Server → instance) is now set as `g_password` at start. While one is stored, the server only starts with the vault unlocked. If the server does not confirm that it read the password, it is stopped again. A join password stored earlier takes effect at the next start.
 - **New look (design A):** line icons in the menu, calmer cards, larger type, ripple on click; buttons that change something show a spinner, a check mark and a short "Done".
 - **Light theme and compact view:** two switches at the bottom of the menu, kept per computer. Demo Radar stays dark.
 - Server and player names show CoD4 colour codes; Monitoring cards have a curve of the players of the last 6 hours.

@@ -27,7 +27,7 @@ test('credential editor renders only password inputs, never renders supplied cre
   assert.equal((html.match(/type="password"/g) || []).length, 5);
   assert.match(html, /B3-Datenbank-Passwort/);
   assert.ok(!html.includes('private-test-secret')); assert.ok(!html.includes('private-master-secret'));
-  assert.match(html, /noch nicht an die Runtime angebunden/);
+  assert.match(html, /startet der Server nur bei entsperrtem Tresor/);
   assert.match(html, /autocomplete="new-password"/i);
   assert.ok(!html.includes('type="text"'));
   assert.match(html, /Status laden/);
