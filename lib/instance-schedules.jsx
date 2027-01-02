@@ -27,7 +27,7 @@ export const describeResult = (result, de) => !result ? '–' : `${result.ok ? '
 function JobRow({ draft, last, de, onChange, onRemove, onRun, busy }) {
   const set = patch => onChange({ ...draft, ...patch });
   const t = (a, b) => (de ? a : b);
-  return <li style={{ border: '1px solid #444', borderRadius: 6, padding: 8, marginBottom: 8 }}>
+  return <li style={{ border: '1px solid var(--border,#444)', borderRadius: 6, padding: 8, marginBottom: 8 }}>
     <label><input type="checkbox" checked={draft.enabled} onChange={event => set({ enabled: event.target.checked })}/> <strong>{TYPES[draft.type][de ? 0 : 1]}</strong></label>
     {' '}<input aria-label={t('Name (optional)', 'Name (optional)')} placeholder={t('Name (optional)', 'Name (optional)')} maxLength={60} value={draft.name} onChange={event => set({ name: event.target.value })}/>
     <div style={{ marginTop: 6 }}>

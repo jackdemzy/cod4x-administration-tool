@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { CodText, EmptyState, Skeleton, Sparkline, StatusBadge } from './ui-kit.jsx';
 
 // Block 24a: local monitoring view. Polls the overview every 15 s while it is
 // open; history and outages per server on demand. Read-only (monitor.read).
 const T = {
-  bg: '#0b120f', card: '#101915', border: '#26382f', text: '#e5eee8', muted: '#82938a',
-  good: '#6bc47b', warn: '#d9a441', bad: '#d45c5c', line: '#7ca8c2',
+  bg: 'var(--surface,#0b120f)', card: 'var(--card,#101915)', border: 'var(--border,#26382f)', text: 'var(--text,#e5eee8)', muted: 'var(--muted,#82938a)',
+  good: 'var(--accent,#6bc47b)', warn: 'var(--warn,#d9a441)', bad: 'var(--danger,#d45c5c)', line: 'var(--blue,#7ca8c2)',
 };
 const RANGES = ['24h', '7d', '30d'];
 const label = (de, deText, enText) => de ? deText : enText;
@@ -31,8 +32,8 @@ export function serverState(server) {
 const CAUSE = { crash: ['Absturz', 'Crash'], stopped: ['Gestoppt', 'Stopped'], unresponsive: ['Keine Antwort', 'Not answering'] };
 
 const card = { background: T.card, border: `1px solid ${T.border}`, borderRadius: 8, padding: 14 };
-const pill = tone => ({ display: 'inline-block', padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600, color: T[tone] || T.muted, border: `1px solid ${T[tone] || T.muted}`, whiteSpace: 'nowrap' });
-const small = { fontSize: 11, color: T.muted };
+const pill = tone => ({ display: 'inline-block', padding: '2px 8px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, color: T[tone] || T.muted, border: `1px solid ${T[tone] || T.muted}`, whiteSpace: 'nowrap' });
+const small = { fontSize: 12.5, color: T.muted };
 
 // Players per bucket as a line, unanswered buckets as red ticks under it.
 export function HistoryChart({ history, de }) {
@@ -91,13 +92,21 @@ function ServerDetails({ server, request, de }) {
 export function ServerCard({ server, request, de }) {
   const [open, setOpen] = useState(false);
   const state = serverState(server);
+  const [recent, setRecent] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => request(`/api/monitor/instances/${encodeURIComponent(server.id)}/history?range=24h`).then(data => { if (alive) setRecent(data.history); }, () => {});
+    void load();
+    const timer = setInterval(load, 5 * 60 * 1000); // the buckets move slowly; no need for the 15 s poll
+    return () => { alive = false; clearInterval(timer); };
+  }, [server.id]);
   return <div style={card}>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 650, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis' }}>{server.name}</div>
-        <div style={small}>{server.hostname || '—'} · {label(de, 'Port', 'port')} {server.port}</div>
+        <div style={small}>{server.hostname ? <CodText value={server.hostnameRaw || server.hostname} /> : '—'} · {label(de, 'Port', 'port')} {server.port}</div>
       </div>
-      <span style={pill(state.tone)}>{state[de ? 'de' : 'en']}</span>
+      <StatusBadge tone={state.tone}>{state[de ? 'de' : 'en']}</StatusBadge>
     </div>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, marginTop: 12 }}>
       <div><div style={small}>Map</div><div style={{ fontSize: 13 }}>{server.map || '—'}{server.gametype ? ` · ${server.gametype}` : ''}</div></div>
@@ -106,9 +115,10 @@ export function ServerCard({ server, request, de }) {
       <div><div style={small}>{label(de, 'Läuft seit', 'Up for')}</div><div style={{ fontSize: 13 }}>{server.startedAt ? duration(server.checkedAt - Date.parse(server.startedAt), de) : '—'}</div></div>
       <div><div style={small}>B3</div><div style={{ fontSize: 13 }}>{server.b3 === true ? label(de, 'läuft', 'running') : server.b3 === false ? label(de, 'aus', 'off') : '—'}</div></div>
     </div>
+    <Sparkline history={recent} label={label(de, 'Spieler der letzten 6 Stunden', 'Players in the last 6 hours')} />
     {server.up && server.players.length > 0 && <table style={{ width: '100%', marginTop: 10, fontSize: 12, borderCollapse: 'collapse' }}>
       <thead><tr style={small}><th style={{ textAlign: 'left' }}>Name</th><th style={{ textAlign: 'right' }}>Score</th><th style={{ textAlign: 'right' }}>Ping</th></tr></thead>
-      <tbody>{server.players.map((player, index) => <tr key={`${index}-${player.name}`}><td>{player.name}</td><td style={{ textAlign: 'right' }}>{player.score}</td><td style={{ textAlign: 'right' }}>{player.ping}</td></tr>)}</tbody>
+      <tbody>{server.players.map((player, index) => <tr key={`${index}-${player.name}`}><td><CodText value={player.rawName || player.name} /></td><td style={{ textAlign: 'right' }}>{player.score}</td><td style={{ textAlign: 'right' }}>{player.ping}</td></tr>)}</tbody>
     </table>}
     <button onClick={() => setOpen(!open)} aria-expanded={open} style={{ marginTop: 10, background: 'transparent', color: T.line, border: 0, padding: 0, cursor: 'pointer', fontSize: 12 }}>{open ? label(de, 'Verlauf ausblenden', 'Hide history') : label(de, 'Verlauf und Ausfälle', 'History and outages')}</button>
     {open && <ServerDetails server={server} request={request} de={de} />}
@@ -126,7 +136,7 @@ export function HostSummary({ host, de }) {
 }
 
 // request(route) resolves to the parsed JSON body or throws with its error code.
-export function MonitorDashboard({ request, de = true, initial = null, pollMs = 15000 }) {
+export function MonitorDashboard({ request, de = true, initial = null, pollMs = 15000, onCreate }) {
   const [monitor, setMonitor] = useState(initial);
   const [error, setError] = useState('');
   const mounted = useRef(true);
@@ -146,7 +156,8 @@ export function MonitorDashboard({ request, de = true, initial = null, pollMs = 
     {error && <p role="alert" style={{ color: T.bad, fontSize: 12, margin: 0 }}>{error === 'Permission denied' ? label(de, 'Keine Berechtigung (monitor.read).', 'No permission (monitor.read).') : error}</p>}
     <div style={small}>{monitor?.checkedAt ? `${label(de, 'Zuletzt geprüft', 'Last checked')} ${clock(monitor.checkedAt, de)} · ${label(de, 'alle', 'every')} ${Math.round((monitor.intervalMs || 15000) / 1000)} s` : label(de, 'Erste Abfrage läuft …', 'First poll running ...')}</div>
     <HostSummary host={monitor?.host} de={de} />
-    {monitor && !servers.length && <p style={small}>{label(de, 'Noch keine Serverinstanz angelegt.', 'No server instance yet.')}</p>}
+    {!monitor && !error && <Skeleton label={label(de, 'Serverstatus wird geladen …', 'Loading server status …')} />}
+    {monitor && !servers.length && <EmptyState text={label(de, 'Noch keine Serverinstanz angelegt.', 'No server instance yet.')} action={onCreate && label(de, 'Server anlegen', 'Create a server')} onClick={onCreate} />}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 12 }}>
       {servers.map(server => <ServerCard key={server.id} server={server} request={request} de={de} />)}
     </div>

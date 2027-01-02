@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Skeleton } from './ui-kit.jsx';
 import { useSelectedInstance } from './instance-context.mjs';
 
 // B3 main menu item (2026-12-09): one page for everything B3, with an instance selector and
@@ -12,7 +13,7 @@ const InstanceB3Database = lazyPanel(() => import('./instance-b3-database.jsx'),
 const InstanceB3Admin = lazyPanel(() => import('./instance-b3-admin.jsx'), 'InstanceB3Admin');
 const B3DependencyPanel = lazyPanel(() => import('./b3-dependency-panel.jsx'), 'B3DependencyPanel');
 
-const T = { surface: '#0b120f', code: '#101915', border: '#26382f', accent: '#6bc47b', accentDim: '#12271a', text: '#e5eee8', muted: '#82938a', danger: '#d45c5c' };
+const T = { surface: 'var(--surface,#0b120f)', code: 'var(--card,#101915)', border: 'var(--border,#26382f)', accent: 'var(--accent,#6bc47b)', accentDim: 'var(--accent-dim,#12271a)', text: 'var(--text,#e5eee8)', muted: 'var(--muted,#82938a)', danger: 'var(--danger,#d45c5c)' };
 
 export const B3_SECTIONS = [
   ['overview', 'Übersicht', 'Overview'],
@@ -60,18 +61,18 @@ function B3Status({ instance, request, de }) {
 export function B3Overview({ instance, request, de, onSection }) {
   return <>
     <div style={box}>
-      <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 10 }}>{de ? 'So richtest du B3 ein' : 'How to set up B3'}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>{de ? 'So richtest du B3 ein' : 'How to set up B3'}</div>
       <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6 }}>
         {B3_STEPS.map(([section, german, english], index) => <li key={index} style={{ fontSize: 12 }}>
-          {de ? german : english}{section !== 'overview' && <> <button type="button" onClick={() => onSection(section)} style={{ ...tabButton(false), padding: '2px 8px', fontSize: 11 }}>{de ? 'Öffnen' : 'Open'}</button></>}
+          {de ? german : english}{section !== 'overview' && <> <button type="button" onClick={() => onSection(section)} style={{ ...tabButton(false), padding: '2px 8px', fontSize: 12.5 }}>{de ? 'Öffnen' : 'Open'}</button></>}
         </li>)}
       </ol>
     </div>
     {instance && <div style={box}>
-      <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 10 }}>{de ? `B3-Prozess · ${instance.name}` : `B3 process · ${instance.name}`}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>{de ? `B3-Prozess · ${instance.name}` : `B3 process · ${instance.name}`}</div>
       <B3Status instance={instance} request={request} de={de}/>
     </div>}
-    <div style={box}><Suspense fallback={<div role="status" style={{ color: T.muted, fontSize: 12 }}>{de ? 'Bereich wird geladen …' : 'Loading section …'}</div>}><B3DependencyPanel de={de} request={request} embedded/></Suspense></div>
+    <div style={box}><Suspense fallback={<Skeleton label={de ? 'Bereich wird geladen …' : 'Loading section …'} />}><B3DependencyPanel de={de} request={request} embedded/></Suspense></div>
   </>;
 }
 
@@ -104,7 +105,7 @@ export function B3Workspace({ request, de, onOpenTab = () => {}, initialInstance
         </select>
       </label>
       <button type="button" onClick={() => void load()} style={tabButton(false)}>{de ? 'Aktualisieren' : 'Refresh'}</button>
-      <span style={{ color: T.muted, fontSize: 11 }}>{de ? 'B3 für Server auf Linux-Hosts (Datenbank, Administration) findest du unter Remote Linux.' : 'B3 for servers on Linux hosts (database, administration) is under Remote Linux.'}</span>
+      <span style={{ color: T.muted, fontSize: 12.5 }}>{de ? 'B3 für Server auf Linux-Hosts (Datenbank, Administration) findest du unter Remote Linux.' : 'B3 for servers on Linux hosts (database, administration) is under Remote Linux.'}</span>
     </div>
     {error && <p role="alert" style={{ color: T.danger }}>{error}</p>}
     {instances && !list.length && <div role="status" style={box}>
@@ -115,7 +116,7 @@ export function B3Workspace({ request, de, onOpenTab = () => {}, initialInstance
       {B3_SECTIONS.map(([id, german, english]) => <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => setSection(id)} style={tabButton(section === id)}>{de ? german : english}</button>)}
     </div>
     <div role="tabpanel" aria-label={(B3_SECTIONS.find(([id]) => id === section) || [])[de ? 1 : 2]}>
-      <Suspense fallback={<div role="status" style={{ color: T.muted, fontSize: 12 }}>{de ? 'Bereich wird geladen …' : 'Loading section …'}</div>}>
+      <Suspense fallback={<Skeleton label={de ? 'Bereich wird geladen …' : 'Loading section …'} />}>
         {section === 'overview' && <B3Overview instance={instance} request={request} de={de} onSection={setSection}/>}
         {props && section !== 'overview' && <div style={box}>
           {section === 'manager' && <InstanceB3Runtime key={key} {...props}/>}

@@ -130,7 +130,7 @@ export function InstanceRconConsole({ instance, request, de, basePath = null, re
       <button type="button" onClick={() => setCleared({ at: new Date().toISOString(), server: String(instance.consoleLog?.text || ''), runtime: String(instance.runtime?.output?.stdout || '') })}>{de ? 'Leeren' : 'Clear'}</button>
       <button type="button" onClick={exportLog}>{de ? 'Log exportieren' : 'Export log'}</button>
     </div>
-    <pre ref={output} tabIndex={0} aria-label={de ? 'Konsole' : 'Console'} style={{ maxHeight: 280, overflow: 'auto', fontSize: 10, whiteSpace: 'pre-wrap' }}>
+    <pre ref={output} tabIndex={0} aria-label={de ? 'Konsole' : 'Console'} style={{ maxHeight: 280, overflow: 'auto', fontSize: 11.5, whiteSpace: 'pre-wrap' }}>
       {lines.map((line, index) => <div key={index} style={{ color: COLORS[severity(line.text)] }}>{line.at ? `[${line.at.slice(11, 19)}] ` : ''}[{line.source}] {line.text}</div>)}
     </pre>
     <form onSubmit={send} style={{ display: 'flex', gap: 6 }}>

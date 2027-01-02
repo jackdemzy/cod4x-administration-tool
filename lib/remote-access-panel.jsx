@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 // factor (TOTP); admins switch the gateway on, choose the mode, see and revoke
 // remote sessions. request(route, { method, body }) resolves to the JSON body or
 // throws with the error code.
-const T = { card: '#101915', code: '#080d0a', border: '#26382f', text: '#e5eee8', muted: '#82938a', good: '#6bc47b', warn: '#d9a441', bad: '#d45c5c' };
+const T = { card: 'var(--card,#101915)', code: 'var(--input,#080d0a)', border: 'var(--border,#26382f)', text: 'var(--text,#e5eee8)', muted: 'var(--muted,#82938a)', good: 'var(--accent,#6bc47b)', warn: 'var(--warn,#d9a441)', bad: 'var(--danger,#d45c5c)' };
 const box = { background: T.card, border: `1px solid ${T.border}`, borderRadius: 7, padding: 16, display: 'grid', gap: 10 };
 const input = { background: T.code, color: T.text, border: `1px solid ${T.border}`, borderRadius: 4, padding: '7px 9px', fontSize: 12 };
-const btn = { background: '#173222', color: T.good, border: `1px solid ${T.good}55`, borderRadius: 4, padding: '7px 11px', fontSize: 11, cursor: 'pointer' };
-const small = { fontSize: 11, color: T.muted, margin: 0, lineHeight: 1.5 };
+const btn = { background: 'var(--accent-dim,#173222)', color: T.good, border: `1px solid color-mix(in srgb, ${T.good} 33%, transparent)`, borderRadius: 4, padding: '7px 11px', fontSize: 12.5, cursor: 'pointer' };
+const small = { fontSize: 12.5, color: T.muted, margin: 0, lineHeight: 1.5 };
 const mono = { fontFamily: 'monospace', fontSize: 12, color: T.text, wordBreak: 'break-all', background: T.code, border: `1px solid ${T.border}`, borderRadius: 4, padding: '6px 8px' };
 const L = (de, a, b) => de ? a : b;
 const when = (t, de) => t ? new Date(t).toLocaleString(de ? 'de-DE' : 'en-GB') : '—';
@@ -45,7 +45,7 @@ export function SecondFactorSection({ request, de = true, me, onChange = () => {
       <p style={{ ...small, color: T.good }}>{L(de, `Eingerichtet · ${me.recoveryRemaining} Wiederherstellungscodes übrig`, `Enabled · ${me.recoveryRemaining} recovery codes left`)}</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <input aria-label={L(de, 'Passwort', 'Password')} style={input} type="password" placeholder={L(de, 'Passwort', 'Password')} value={password} onChange={e => setPassword(e.target.value)} />
-        <button style={{ ...btn, color: T.bad, borderColor: `${T.bad}55`, background: 'transparent' }} onClick={() => run(async () => { await request('/api/auth/totp/disable', { method: 'POST', body: { password } }); setPassword(''); onChange(); })}>{L(de, 'Ausschalten', 'Disable')}</button>
+        <button style={{ ...btn, color: T.bad, borderColor: `color-mix(in srgb, ${T.bad} 33%, transparent)`, background: 'transparent' }} onClick={() => run(async () => { await request('/api/auth/totp/disable', { method: 'POST', body: { password } }); setPassword(''); onChange(); })}>{L(de, 'Ausschalten', 'Disable')}</button>
       </div>
     </> : setup ? <>
       <p style={small}>{L(de, 'In der Authenticator-App ein Konto hinzufügen und diesen Schlüssel eintippen (zeitbasiert, 6 Stellen, 30 s) oder den Link auf dem Handy öffnen:', 'Add an account in the authenticator app with this key (time-based, 6 digits, 30 s) or open the link on the phone:')}</p>
@@ -105,7 +105,7 @@ export function GatewaySection({ request, de = true, initial = null }) {
     {remote.sessions.length ? <div style={{ display: 'grid', gap: 6 }}>
       {remote.sessions.map(session => <div key={session.sessionId} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', background: T.code, border: `1px solid ${T.border}`, borderRadius: 5, padding: '7px 9px' }}>
         <span style={{ ...small, color: T.text }}>{session.username} · {session.role}{session.mfa ? ' · 2FA' : ''} · {session.tailscaleUser || session.client} · {L(de, 'zuletzt', 'last')} {when(session.lastSeenAt, de)}</span>
-        <button style={{ ...btn, color: T.bad, borderColor: `${T.bad}55`, background: 'transparent' }} onClick={() => run(() => request(`/api/remote/sessions/${encodeURIComponent(session.sessionId)}/revoke`, { method: 'POST', body: {} }))}>{L(de, 'Beenden', 'End')}</button>
+        <button style={{ ...btn, color: T.bad, borderColor: `color-mix(in srgb, ${T.bad} 33%, transparent)`, background: 'transparent' }} onClick={() => run(() => request(`/api/remote/sessions/${encodeURIComponent(session.sessionId)}/revoke`, { method: 'POST', body: {} }))}>{L(de, 'Beenden', 'End')}</button>
       </div>)}
     </div> : <p style={small}>{L(de, 'Keine.', 'None.')}</p>}
     {error && <p role="alert" style={{ ...small, color: T.bad }}>{error}</p>}
@@ -145,7 +145,7 @@ export function NotificationsSection({ request, de = true, initial = null }) {
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
       <input aria-label={L(de, 'Discord-Webhook-Adresse', 'Discord webhook URL')} style={{ ...input, flex: '1 1 260px' }} type="password" autoComplete="off" placeholder="https://discord.com/api/webhooks/…" value={webhook} onChange={e => setWebhook(e.target.value)} />
       <button style={btn} disabled={busy || !webhook.trim()} onClick={async () => { await save({ discordUrl: webhook.trim() }); setWebhook(''); }}>{L(de, 'Setzen', 'Set')}</button>
-      {alerts.discord.configured && <button style={{ ...btn, color: T.bad, borderColor: `${T.bad}55`, background: 'transparent' }} disabled={busy} onClick={() => window.confirm(L(de, 'Discord-Webhook entfernen?', 'Remove the Discord webhook?')) && save({ discordUrl: null })}>{L(de, 'Entfernen', 'Remove')}</button>}
+      {alerts.discord.configured && <button style={{ ...btn, color: T.bad, borderColor: `color-mix(in srgb, ${T.bad} 33%, transparent)`, background: 'transparent' }} disabled={busy} onClick={() => window.confirm(L(de, 'Discord-Webhook entfernen?', 'Remove the Discord webhook?')) && save({ discordUrl: null })}>{L(de, 'Entfernen', 'Remove')}</button>}
     </div>
     <strong style={{ fontSize: 12, marginTop: 6 }}>{L(de, 'Push aufs Handy', 'Push to the phone')}</strong>
     <label style={{ ...small, display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={alerts.push.enabled} disabled={busy} onChange={e => save({ push: e.target.checked })} />{L(de, `Push senden · ${alerts.push.subscriptions} Gerät(e)${alerts.push.users.length ? ` (${alerts.push.users.join(', ')})` : ''} · ${lastText(alerts.push.last, de)}`, `Send push · ${alerts.push.subscriptions} device(s)${alerts.push.users.length ? ` (${alerts.push.users.join(', ')})` : ''} · ${lastText(alerts.push.last, de)}`)}</label>
