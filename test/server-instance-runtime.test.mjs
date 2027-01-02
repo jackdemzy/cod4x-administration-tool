@@ -379,6 +379,22 @@ test('sv_maxclients reaches the core as a start argument, because server.cfg is 
   }
 });
 
+test('a Promod mod gets its game log after server.cfg, as a plain command that is not applied early', async t => {
+  const { manager, children } = await fixture(t);
+  for (const fsGame of ['mods/fps_promod_276', '']) {
+    manager.store.instances.get('public-01').fsGame = fsGame; // get() returns a copy
+    const args = children.get((await manager.launch('public-01')).pid).args;
+    const at = args.indexOf('+g_log');
+    if (!fsGame) assert.equal(at, -1);
+    else {
+      assert.equal(args[at + 1], 'games_mp.log');
+      // The core applies every "+set..." before the first +exec, so only a plain command can beat server.cfg.
+      assert.ok(args.indexOf('server.cfg') < at && at < args.indexOf('+map'));
+    }
+    await manager.stop('public-01');
+  }
+});
+
 test('a server.cfg with sv_password does not start and says which setting to use', async t => {
   const { manager, children } = await fixture(t);
   const instance = manager.store.get('public-01');
