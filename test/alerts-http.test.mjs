@@ -53,6 +53,10 @@ test('notifications and reverse-proxy mode on the real backend', { timeout: 6000
   assert.equal((await call(admin, '/api/users/phone', { remoteAccess: true }, 'PATCH')).status, 200);
   const viewer = (await call(null, '/api/auth/login', { username: 'phone', password })).json.token;
 
+  // Chat relay: config.manage, known instances only.
+  assert.equal((await call(viewer, '/api/instances/nope/chat-relay')).status, 403);
+  assert.equal((await call(admin, '/api/instances/nope/chat-relay', { url: WEBHOOK })).json.code, 'INSTANCE_NOT_FOUND');
+
   // Settings need config.manage; the webhook URL is only ever returned masked.
   assert.equal((await call(viewer, '/api/alerts')).status, 403);
   const initial = await call(admin, '/api/alerts');

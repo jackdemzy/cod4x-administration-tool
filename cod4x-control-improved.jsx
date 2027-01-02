@@ -29,6 +29,7 @@ const Iw4mPanel = lazyPanel(() => import("./lib/instance-iw4m.jsx"), "Iw4mPanel"
 const Iw4mStatusRow = lazyPanel(() => import("./lib/instance-iw4m.jsx"), "Iw4mStatusRow");
 const InstanceOnlinePlayers = lazyPanel(() => import("./lib/instance-online-players.jsx"), "InstanceOnlinePlayers");
 const InstancePromodStats = lazyPanel(() => import("./lib/instance-promod-stats.jsx"), "InstancePromodStats");
+const InstanceChatRelay = lazyPanel(() => import("./lib/instance-chat-relay.jsx"), "InstanceChatRelay");
 const MonitorDashboard = lazyPanel(() => import("./lib/monitor-dashboard.jsx"), "MonitorDashboard");
 const RemoteAccessPanel = lazyPanel(() => import("./lib/remote-access-panel.jsx"), "RemoteAccessPanel");
 const RestorePointsPanel = lazyPanel(() => import("./lib/restore-points-panel.jsx"), "RestorePointsPanel");
@@ -1402,6 +1403,7 @@ function ServerInstancesPanel({lang,executablePath,baseGamePath,platform,cod4x,o
       <InstanceRconConsole instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceOnlinePlayers instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstancePromodStats instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
+      <InstanceChatRelay instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceMasterStatus instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceJoinDiagnosis instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
       <InstanceSchedules instance={instance} de={de} request={(route, options)=>apiFetch(apiUrl(route),options)} />
