@@ -61,3 +61,13 @@ test('join password: a clone does not inherit the marker', async t => {
   const clone = await store.clone('join-e', { id: 'join-f', name: 'copy', port: store.get('join-e').port + 1 });
   assert.equal(clone.joinPassword, false);
 });
+
+test('join password: a server that never confirms the launch file is stopped, it could be open', async t => {
+  const value = await createRconFixture({ printExecing: false, managerOptions: { launchFileWaitMs: 300 } });
+  t.after(value.cleanup);
+  await value.create('join-g');
+  await value.setRcon('join-g', 'RconPass-join');
+  await value.manager.changeCredential('join-g', 'join', { expectedSha256: (await value.credentialService.status()).sha256, value: join });
+  await assert.rejects(value.manager.launch('join-g'), { code: 'JOIN_PASSWORD_UNCONFIRMED' });
+  assert.notEqual((await value.manager.status('join-g')).runtime.status, 'RUNNING');
+});
