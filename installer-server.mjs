@@ -74,6 +74,7 @@ import { PlayerStore } from "./lib/player-store.mjs";
 import { syncBanlists } from "./lib/banlist-file.mjs";
 import { normalizePluginRecords } from "./lib/plugin-manager.mjs";
 import { readPromodEntries, readPromodStats } from "./lib/promod-stats.mjs";
+import { ChatRelay } from "./lib/chat-relay.mjs";
 import { maskGuid } from "./lib/b3-admin.mjs";
 import { PlayerTracker } from "./lib/player-tracker.mjs";
 import { PlayerService } from "./lib/player-service.mjs";
@@ -492,7 +493,7 @@ const RBAC_ENDPOINT_BINDINGS = Object.freeze([
   { area: "updates", permission: "update.execute", routes: ["GET /api/fpschallenge/anticheat/download/:version"] },
   { area: "server", permission: "server.manage", routes: ["POST /api/server/start", "POST /api/runtime/start", "POST /api/runtime/stop", "POST /api/runtime/restart", "POST /api/rcon/execute", "POST /api/instances/:id/rcon/connect", "POST /api/instances/:id/rcon/command", "POST /api/instances/:id/join-diagnosis", "GET /api/instances/:id/schedules", "PUT /api/instances/:id/schedules", "POST /api/instances/:id/schedules/:jobId/run", "POST /api/admin/test"] },
   { area: "restore-points", permission: "config.manage", routes: ["GET /api/instances/:id/restore-points", "POST /api/instances/:id/restore-points", "GET /api/instances/:id/restore-points/:pointId/integrity", "POST /api/instances/:id/restore-points/:pointId/restore", "GET /api/runtime/restore-points", "POST /api/runtime/restore-points", "GET /api/runtime/restore-points/:pointId/integrity"] },
-  { area: "configuration", permission: "config.manage", routes: ["GET /api/policy", "POST /api/policy/validate", "POST /api/policy/save", "GET /api/config/profiles", "POST /api/config/profiles/save", "POST /api/config/profiles/activate", "POST /api/config/profiles/delete"] },
+  { area: "configuration", permission: "config.manage", routes: ["GET /api/policy", "POST /api/policy/validate", "POST /api/policy/save", "GET /api/config/profiles", "POST /api/config/profiles/save", "POST /api/config/profiles/activate", "POST /api/config/profiles/delete", "GET /api/instances/:id/chat-relay", "POST /api/instances/:id/chat-relay"] },
   { area: "diagnostics", permission: "diagnostics.read", routes: ["GET /api/diagnostics", "GET /api/runtime/status"] },
   { area: "monitoring", permission: "monitor.read", routes: ["GET /api/monitor/overview", "GET /api/monitor/instances/:id/history", "GET /api/monitor/instances/:id/events"] },
   { area: "remote", permission: "user.manage", routes: ["GET /api/remote", "POST /api/remote/settings", "POST /api/remote/sessions/:sessionId/revoke", "POST /api/remote/sessions/revoke-all"] },
@@ -3442,7 +3443,11 @@ app.post("/api/instances/:id/b3/admin/players/:clientId/group", requirePermissio
 app.post("/api/instances/:id/b3/admin/penalties/:penaltyId/lift", requirePermission("server.manage"), instanceRoute(async req => ({ result: await b3AdminService.liftWarning(req.params.id, queryInt(req.params.penaltyId), req.auth.username) })));
 app.post("/api/instances/:id/b3/database/migrate", requirePermission("server.manage"), instanceRoute(async req => ({ database: await b3DatabaseService.migrate(req.params.id, { ebcOptIn: req.body?.ebcOptIn === true, confirmation: typeof req.body?.confirmation === "string" ? req.body.confirmation : undefined }) })));
 // Logical deletion is recoverable: move owned home to .trash, never recursively erase it.
-app.delete("/api/instances/:id", requirePermission("server.manage"), instanceRoute(async req => ({ archive: await instanceManager.archive(req.params.id) })));
+app.delete("/api/instances/:id", requirePermission("server.manage"), instanceRoute(async req => {
+  const archive = await instanceManager.archive(req.params.id);
+  await chatRelay.remove(req.params.id, req.auth.username).catch(() => {}); // a later server with this id must not inherit the webhook
+  return { archive };
+}));
 
 // ─── Block 24: Monitoring ───────────────────────────────────────────────────
 // Polls every instance (runtime state + unauthenticated getstatus on loopback),
@@ -3457,6 +3462,9 @@ const alertNotifier = new AlertNotifier({
   eligible: username => { const user = findAuthUser(username); return Boolean(user && !user.disabled && user.remoteAccess === true && hasPermission(user.role, "monitor.read")); },
 });
 try { await alertNotifier.load(); } catch (error) { console.error(`[alerts] settings unavailable: ${error.code || error.message}`); }
+// Game chat of local instances to Discord (own webhook per instance, one direction).
+const chatRelay = new ChatRelay({ directory: dataPath("config"), audit, listInstances: () => instanceStore.list() });
+try { await chatRelay.load(); chatRelay.start(); } catch (error) { console.error(`[chat-relay] settings unavailable: ${error.code || error.message}`); }
 const monitorAlerts = new MonitorAlerts({ rules: () => alertNotifier.rules(), send: alert => alertNotifier.send(alert) });
 try { await monitorStore.load(); } catch (error) { console.error(`[monitor] history unavailable: ${error.code || error.message}`); }
 // Block 18b: remote servers take part as rmt_<id> (saved state, getstatus and console tail over the pooled SSH session).
@@ -3546,6 +3554,18 @@ const alertRoute = action => async (req, res) => {
   try { res.set("Cache-Control", "no-store").json({ ok: true, ...await action(req) }); }
   catch (error) { const code = /^(ALERT|DISCORD|PUSH)_/.test(error.code || "") ? error.code : "ALERT_FAILED"; res.status(code === "ALERT_FAILED" ? 500 : 400).json({ ok: false, code, field: error.field || null, error: code }); }
 };
+// The webhook is accepted but only returned masked.
+const chatRoute = action => async (req, res) => {
+  try {
+    const instance = instanceStore.get(req.params.id);
+    res.set("Cache-Control", "no-store").json({ ok: true, relay: await action(req, instance.id) });
+  } catch (error) {
+    const code = /^(CHAT_RELAY|DISCORD|INSTANCE)_/.test(error.code || "") ? error.code : "CHAT_RELAY_FAILED";
+    res.status(code === "CHAT_RELAY_FAILED" ? 500 : 400).json({ ok: false, code, field: error.field || null, error: code });
+  }
+};
+app.get("/api/instances/:id/chat-relay", requirePermission("config.manage"), chatRoute((_req, id) => chatRelay.status(id)));
+app.post("/api/instances/:id/chat-relay", requirePermission("config.manage"), chatRoute((req, id) => chatRelay.configure(id, req.body, req.auth.username)));
 app.get("/api/alerts", requirePermission("config.manage"), alertRoute(async () => ({ alerts: alertNotifier.status() })));
 app.post("/api/alerts/settings", requirePermission("config.manage"), alertRoute(async req => ({ alerts: await alertNotifier.configure({ rules: req.body?.rules, discordUrl: req.body?.discordUrl, push: req.body?.push }, req.auth.username) })));
 app.post("/api/alerts/test", requirePermission("config.manage"), alertRoute(async req => {

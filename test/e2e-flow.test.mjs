@@ -73,6 +73,10 @@ test('E2E flow: install to restart through the real backend, CONTROL answers aft
     assert.match(JSON.stringify(status.json.result), /map: mp_crash/);
   });
   await step('Master List: controlled state, no crash', async () => {
+    const relay = await request(`/api/instances/${id}/chat-relay`, { enabled: true, url: `https://discord.com/api/webhooks/123456789012345678/${'w'.repeat(68)}` });
+    assert.equal(relay.json.relay?.enabled, true, JSON.stringify(relay.json));
+    assert.ok(!JSON.stringify(relay.json).includes('w'.repeat(20)));
+    ok(await request(`/api/instances/${id}/chat-relay`, { url: null }), 'remove chat relay');
     const master = await request(`/api/instances/${id}/master`, undefined, 'GET', { timeoutMs: 30000 });
     ok(master, 'master status');
     // Without a token the instance is reported as not configured; the listing itself is only
