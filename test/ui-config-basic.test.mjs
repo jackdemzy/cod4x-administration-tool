@@ -20,3 +20,8 @@ test('server config: the join password is written as g_password, the cvar CoD4x 
   assert.ok(src.includes('set g_password "'));
   assert.ok(!src.includes('sv_password'));
 });
+
+test('server config: friendly fire is written as scr_team_fftype, the dvar the gametype scripts read', () => {
+  assert.ok(src.includes('set scr_team_fftype ${cfg.scr_team_fftype}'));
+  assert.ok(!src.includes('g_friendlyfire'));
+});

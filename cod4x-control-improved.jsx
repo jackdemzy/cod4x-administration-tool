@@ -1,5 +1,6 @@
 import { Component, Fragment, Suspense, lazy, useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from "react";
 import { PageTabs } from "./lib/page-tabs.jsx";
+import { dvarHint, loadDvars, searchDvars, withDescriptions } from "./lib/dvar-info.mjs";
 import { confirmLeave } from "./lib/unsaved.mjs";
 import { setSelectedInstance } from "./lib/instance-context.mjs";
 import { PathPicker } from "./lib/path-picker.jsx";
@@ -212,7 +213,6 @@ const DVARS = [
   ["g_gametype","war","Gameplay","Aktiver Spielmodus."],
   ["g_maxping","0","Gameplay","Maximaler Ping für Join; 0 = unbegrenzt."],
   ["g_allowvote","1","Gameplay","Abstimmungen erlauben."],
-  ["g_friendlyfire","2","Gameplay","Teamfeuer-Modus."],
   ["g_deadchat","1","Gameplay","Tote Spieler dürfen chatten."],
   ["g_voicechat","1","Gameplay","Sprachchat."],
   ["g_inactivity","0","Gameplay","Inaktivitätskick in Sekunden; 0 = aus."],
@@ -452,7 +452,7 @@ const DVARS = [
 
 // 4.18.31: English descriptions of the reference tables (the German text stays in the tables).
 const RCON_DESC_EN = {"status": "Lists connected clients with slot, name and network data.", "clientkick": "Kick by client slot from status.", "kick": "Kick by player name; quote/escape special characters properly.", "banClient": "Ban a client slot.", "banUser": "Ban a user/player name.", "tempBanClient": "Temporary ban of a client slot.", "tempBanUser": "Temporary ban of a user.", "unbanuser": "Lift a user ban.", "map": "Change the map immediately.", "map_rotate": "Load the next entry of the rotation.", "fast_restart": "Quickly restart the current map.", "map_restart": "Reload the current map.", "say": "Server broadcast.", "set": "Set a CVar/Dvar.", "get": "Query a CVar/Dvar.", "exec": "Run a CFG.", "serverinfo": "Print public server information.", "dumpuser": "Print the userinfo of a client slot.", "users": "Show connected users.", "rcon_password": "Change the RCON password at runtime.", "g_password": "Set the join password.", "heartbeat": "Send a heartbeat to the master server.", "player": "Extended player info for a slot (CoD4x)."};
-const DVAR_DESC_EN = {"sv_hostname": "Server name in the browser.", "sv_maxclients": "Maximum number of clients.", "g_password": "Join password; empty = public.", "sv_pure": "Client file check.", "sv_floodProtect": "Flood protection.", "sv_allowDownload": "Allow downloads.", "sv_maxRate": "Maximum network rate.", "sv_fps": "Server FPS; engine value, not a freely definable tick rate.", "sv_timeout": "Time limit for missing client messages.", "sv_kickBots": "Remove bots when real players join, if needed.", "sv_privateClients": "Reserved private client slots.", "sv_connectTimeout": "Timeout while connecting.", "sv_mapRotation": "Map rotation.", "sv_mapRotationCurrent": "Current rotation state.", "sv_randomMapRotation": "Random map rotation.", "g_gametype": "Active game type.", "g_maxping": "Maximum ping to join; 0 = unlimited.", "g_allowvote": "Allow votes.", "g_friendlyfire": "Friendly fire mode.", "g_deadchat": "Dead players may chat.", "g_voicechat": "Voice chat.", "g_inactivity": "Inactivity kick in seconds; 0 = off.", "g_spectatormode": "Allow spectating.", "g_teamkillpointloss": "Point loss per team kill.", "scr_war_scorelimit": "Score limit TDM.", "scr_war_timelimit": "Time limit TDM in minutes.", "scr_sd_scorelimit": "Rounds to win in S&D.", "scr_sd_timelimit": "Round time limit S&D.", "scr_sd_roundlimit": "Maximum rounds S&D.", "scr_sd_bombtimer": "Bomb countdown in seconds.", "scr_dom_scorelimit": "Score limit Domination.", "scr_dm_scorelimit": "Kill limit FFA.", "scr_dm_timelimit": "Time limit FFA.", "scr_koth_scorelimit": "Score limit Headquarters.", "scr_ctf_scorelimit": "Score limit CTF.", "scr_player_respawndelay": "Respawn delay.", "scr_player_sprinttime": "Sprint duration.", "scr_game_killstreaks": "Killstreaks.", "scr_game_perks": "Perks.", "scr_team_fftype": "Friendly fire type for scripted modes.", "net_port": "UDP port.", "net_ip": "Bind address.", "rate": "Client network rate.", "fs_game": "Mod folder; empty = base game.", "fs_basepath": "Base file system path.", "developer": "Developer mode.", "developer_script": "Script debugging; mind the CVAR_INIT/startup context.", "logfile": "Log mode.", "g_log": "Log file name.", "g_logSync": "Synchronous log flushing."};
+const DVAR_DESC_EN = {"sv_hostname": "Server name in the browser.", "sv_maxclients": "Maximum number of clients.", "g_password": "Join password; empty = public.", "sv_pure": "Client file check.", "sv_floodProtect": "Flood protection.", "sv_allowDownload": "Allow downloads.", "sv_maxRate": "Maximum network rate.", "sv_fps": "Server FPS; engine value, not a freely definable tick rate.", "sv_timeout": "Time limit for missing client messages.", "sv_kickBots": "Remove bots when real players join, if needed.", "sv_privateClients": "Reserved private client slots.", "sv_connectTimeout": "Timeout while connecting.", "sv_mapRotation": "Map rotation.", "sv_mapRotationCurrent": "Current rotation state.", "sv_randomMapRotation": "Random map rotation.", "g_gametype": "Active game type.", "g_maxping": "Maximum ping to join; 0 = unlimited.", "g_allowvote": "Allow votes.", "g_deadchat": "Dead players may chat.", "g_voicechat": "Voice chat.", "g_inactivity": "Inactivity kick in seconds; 0 = off.", "g_spectatormode": "Allow spectating.", "g_teamkillpointloss": "Point loss per team kill.", "scr_war_scorelimit": "Score limit TDM.", "scr_war_timelimit": "Time limit TDM in minutes.", "scr_sd_scorelimit": "Rounds to win in S&D.", "scr_sd_timelimit": "Round time limit S&D.", "scr_sd_roundlimit": "Maximum rounds S&D.", "scr_sd_bombtimer": "Bomb countdown in seconds.", "scr_dom_scorelimit": "Score limit Domination.", "scr_dm_scorelimit": "Kill limit FFA.", "scr_dm_timelimit": "Time limit FFA.", "scr_koth_scorelimit": "Score limit Headquarters.", "scr_ctf_scorelimit": "Score limit CTF.", "scr_player_respawndelay": "Respawn delay.", "scr_player_sprinttime": "Sprint duration.", "scr_game_killstreaks": "Killstreaks.", "scr_game_perks": "Perks.", "scr_team_fftype": "Friendly fire type for scripted modes.", "net_port": "UDP port.", "net_ip": "Bind address.", "rate": "Client network rate.", "fs_game": "Mod folder; empty = base game.", "fs_basepath": "Base file system path.", "developer": "Developer mode.", "developer_script": "Script debugging; mind the CVAR_INIT/startup context.", "logfile": "Log mode.", "g_log": "Log file name.", "g_logSync": "Synchronous log flushing."};
 const localizedDesc = (t, table, key, desc) => t.code === "de" ? desc : (table[key] || desc);
 
 const QUICK_PROMPTS_EN = [
@@ -479,13 +479,13 @@ const QUICK_PROMPTS = [
 
 const I18N = {
   de: {
-    code:"de", all:"Alle", dvarCatalogNote:"COD4 Stock-DVAR-Katalog: dokumentierte Legacy-CoD4-DVARs sind enthalten. Client-, Developer- und Server-DVARs werden getrennt gekennzeichnet; nicht jede Legacy-DVAR ist in CoD4x serverseitig verfügbar.",
+    code:"de", all:"Alle", dvarCatalogNote:"DVARs aus CoD4, CoD4x und Promod, auch reine Client-DVARs. Standardwerte und Grenzen stammen aus CoD4x bzw. dem Originalspiel (Datensammlung TiPSYSPiT, gemeinfrei); der eingesetzte Server kann abweichen.",
     config:"Server Config", rotation:"Map Rotation", rcon:"RCON Referenz", dvars:"Dvar Browser", gsc:"GSC Assistent", versionManager:"Versionen & Mods", antiCheat:"Anti-Cheat",
     subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Erzeugt eine server.cfg aus validierten Eingaben",
     identity:"Server Identity", network:"Netzwerk", gameplay:"Gameplay", security:"Sicherheit", logging:"Logging",
     hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"g_password", rconPassword:"RCON-Passwort",
     port:"net_port", fps:"sv_fps", maxrate:"sv_maxRate", mod:"Mod / fs_game", customMod:"Benutzerdefinierter Mod-Pfad",
-    mode:"g_gametype", friendlyfire:"g_friendlyfire", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
+    mode:"g_gametype", friendlyfire:"scr_team_fftype", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
     killstreaks:"scr_game_killstreaks", perks:"scr_game_perks", logfile:"logfile", preview:"server.cfg-Vorschau",
     close:"Schließen", copy:"Kopieren", copied:"✓ kopiert", generated:"→ als server.cfg speichern",
     public:"leer = öffentlich", recommended:"empfohlen", noRcon:"RCON-Passwort ist leer. Für Remote-RCON ein Passwort setzen.",
@@ -494,8 +494,8 @@ const I18N = {
     noMaps:"Keine Maps — links klicken zum Hinzufügen.", inline:"sv_mapRotation", rotationFile:"rotation.cfg",
     rconTitle:"RCON Befehlsreferenz", rconSub:"Dokumentierte Befehlsnamen als lokale Referenz; Verfügbarkeit kann von Build/Mod abhängen.",
     commandSearch:"Befehl oder Beschreibung suchen…", command:"Befehl", args:"Argumente", description:"Beschreibung",
-    dvarTitle:"Dvar Browser", dvarSub:"Lokale Referenz der im Panel hinterlegten CoD4x-Dvars.", dvarSearch:"Dvar-Name oder Beschreibung suchen…",
-    name:"Name", default:"Default", subsystem:"Subsystem",
+    dvarTitle:"Dvar Browser", dvarSub:"Lokales Nachschlagewerk der CoD4- und CoD4x-Dvars.", dvarSearch:"Dvar-Name oder Beschreibung suchen…",
+    name:"Name",
     gscTitle:"GSC Script-Assistent", gscSub:"KI-gestützte GSC-Scripting-Hilfe für CoD4x",
     ask:"GSC-Frage stellen, Code beschreiben oder Fehler einfügen…", send:"Senden", analyzing:"analysiere",
     apiHint:"Der Assistent nutzt /api/gsc. Der Anthropic-API-Key bleibt dadurch im Backend.",
@@ -518,13 +518,13 @@ const I18N = {
     vanilla:"Vanilla / Basisspiel", custom:"Custom", modInstalled:"Mod-Preset",
   },
   en: {
-    code:"en", all:"All", dvarCatalogNote:"COD4 stock dvar catalog: documented legacy CoD4 dvars are included. Client, developer and server dvars are marked separately; not every legacy dvar is available server-side in CoD4x.",
+    code:"en", all:"All", dvarCatalogNote:"DVARs of CoD4, CoD4x and Promod, client-only ones included. Defaults and limits come from CoD4x or the stock game (data collection by TiPSYSPiT, public domain); your server build may differ.",
     config:"Server Config", rotation:"Map Rotation", rcon:"RCON Reference", dvars:"Dvar Browser", gsc:"GSC Assistant", versionManager:"Versions & Mods", antiCheat:"Anti-Cheat",
     subtitle:"CoD4x Admin Panel", configTitle:"Server Config Builder", configSub:"Generate a server.cfg from validated inputs",
     identity:"Server Identity", network:"Network", gameplay:"Gameplay", security:"Security", logging:"Logging",
     hostname:"sv_hostname", clients:"sv_maxclients", joinPassword:"g_password", rconPassword:"RCON password",
     port:"net_port", fps:"sv_fps", maxrate:"sv_maxRate", mod:"Mod / fs_game", customMod:"Custom mod path",
-    mode:"g_gametype", friendlyfire:"g_friendlyfire", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
+    mode:"g_gametype", friendlyfire:"scr_team_fftype", vote:"g_allowvote", pure:"sv_pure", inactivity:"g_inactivity",
     killstreaks:"scr_game_killstreaks", perks:"scr_game_perks", logfile:"logfile", preview:"server.cfg Preview",
     close:"Close", copy:"Copy", copied:"✓ copied", generated:"→ save as server.cfg",
     public:"empty = public", recommended:"recommended", noRcon:"RCON password is empty. Set one for remote RCON.",
@@ -533,8 +533,8 @@ const I18N = {
     noMaps:"No maps — click a map on the left.", inline:"sv_mapRotation", rotationFile:"rotation.cfg",
     rconTitle:"RCON Command Reference", rconSub:"Local command reference; availability may depend on build/mod.",
     commandSearch:"Search command or description…", command:"Command", args:"Arguments", description:"Description",
-    dvarTitle:"Dvar Browser", dvarSub:"Local reference of CoD4x dvars included in this panel.", dvarSearch:"Search dvar or description…",
-    name:"Name", default:"Default", subsystem:"Subsystem",
+    dvarTitle:"Dvar Browser", dvarSub:"Local reference of CoD4 and CoD4x dvars.", dvarSearch:"Search dvar or description…",
+    name:"Name",
     gscTitle:"GSC Script Assistant", gscSub:"AI-assisted CoD4x GSC scripting help",
     ask:"Ask a GSC question, describe code or paste an error…", send:"Send", analyzing:"analyzing",
     apiHint:"The assistant uses /api/gsc. The Anthropic API key stays on the backend.",
@@ -644,7 +644,7 @@ function ConfigBuilder({t,lang}) {
   const [cfg,setCfg] = useState({
     sv_hostname:"^1My ^7CoD4x Server",sv_maxclients:"18",g_password:"",rcon_password:"",
     sv_pure:"1",sv_maxrate:"25000",sv_floodProtect:"4",sv_allowDownload:"1",sv_fps:"20",
-    net_port:"28960",g_gametype:"war",g_allowvote:"1",g_friendlyfire:"2",g_inactivity:"0",
+    net_port:"28960",g_gametype:"war",g_allowvote:"1",scr_team_fftype:"2",g_inactivity:"0",
     scr_game_killstreaks:"1",scr_game_perks:"1",logfile:"2",g_log:"games_mp.log",fs_game:""
   });
   const [open,setOpen]=useState(false);
@@ -743,7 +743,7 @@ set sv_pure ${cfg.sv_pure}
 
 set g_gametype ${cfg.g_gametype}
 set g_allowvote ${cfg.g_allowvote}
-set g_friendlyfire ${cfg.g_friendlyfire}
+set scr_team_fftype ${cfg.scr_team_fftype}
 set g_inactivity ${cfg.g_inactivity}
 set scr_game_killstreaks ${cfg.scr_game_killstreaks}
 set scr_game_perks ${cfg.scr_game_perks}
@@ -804,7 +804,7 @@ set g_log "${cfg.g_log}"
       <div>
         <div style={{color:C.muted,fontSize:11.5,textTransform:"uppercase",letterSpacing:".09em",marginBottom:12}}>{t.gameplay}</div>
         <Field label={t.mode}><select style={selectStyle} value={cfg.g_gametype} onChange={e=>set("g_gametype",e.target.value)}>{MODES.map(m=><option key={m.id} value={m.id}>{m.id} — {m.name}</option>)}</select></Field>
-        <Field label={t.friendlyfire}><select style={selectStyle} value={cfg.g_friendlyfire} onChange={e=>set("g_friendlyfire",e.target.value)}>{["0 — Off","1 — On","2 — Reflect","3 — Shared"].map((x,i)=><option key={i} value={i}>{x}</option>)}</select></Field>
+        <Field label={t.friendlyfire}><select style={selectStyle} value={cfg.scr_team_fftype} onChange={e=>set("scr_team_fftype",e.target.value)}>{["0 — Off","1 — On","2 — Reflect","3 — Shared"].map((x,i)=><option key={i} value={i}>{x}</option>)}</select></Field>
         <Field label={t.vote}><select style={selectStyle} value={cfg.g_allowvote} onChange={e=>set("g_allowvote",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
         <Field label={t.pure}><select style={selectStyle} value={cfg.sv_pure} onChange={e=>set("sv_pure",e.target.value)}><option value="1">1 — On</option><option value="0">0 — Off</option></select></Field>
         <Field label={t.inactivity} error={fieldError.g_inactivity}><input style={inputStyle} type="number" min="0" value={cfg.g_inactivity} onChange={e=>set("g_inactivity",e.target.value)}/></Field>
@@ -1033,28 +1033,33 @@ function RCONCommands({t}) {
   </div>;
 }
 
+// Names, types and limits come from dvar-data/; DVARS above only adds our own short descriptions.
+const DVAR_LIMIT=200;
 function DvarBrowser({t}) {
-  const [search,setSearch]=useState(""),[sub,setSub]=useState("*");
-  const rows=DVARS.map(d=>({...d,desc:localizedDesc(t,DVAR_DESC_EN,d.name,d.desc)}));
-  const subs=["*",...new Set(DVARS.map(d=>d.sub))];
-  const filtered=rows.filter(d=>(sub==="*"||d.sub===sub)&&(d.name.toLowerCase().includes(search.toLowerCase())||d.desc.toLowerCase().includes(search.toLowerCase())));
+  const [search,setSearch]=useState(""),[source,setSource]=useState("*"),[data,setData]=useState(null),[failed,setFailed]=useState(false);
+  useEffect(()=>{let live=true;loadDvars().then(rows=>{if(live)setData(rows);}).catch(()=>{if(live)setFailed(true);});return ()=>{live=false;};},[]);
+  const de=t.code==="de";
+  const rows=useMemo(()=>withDescriptions(data||[],Object.fromEntries(DVARS.map(d=>[d.name,localizedDesc(t,DVAR_DESC_EN,d.name,d.desc)]))),[data,t]);
+  const filtered=searchDvars(rows,search,source);
+  const sources=[["*",t.all],["stock","CoD4"],["cod4x","CoD4x"],["promod","Promod"]];
+  const columns="240px minmax(320px,1fr) minmax(240px,1fr)";
   return <div><SectionHeader sub={t.dvarSub}>{t.dvarTitle}</SectionHeader><div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:6,padding:"8px 11px",fontSize:12.5,color:C.muted,marginBottom:10}}>
       {t.dvarCatalogNote}
     </div><div style={{display:"flex",gap:10,marginBottom:12}}><input aria-label={t.dvarSearch} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.dvarSearch} style={{...inputStyle,flex:1}}/></div>
-    <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:14}}>{subs.map(s=><button key={s} onClick={()=>setSub(s)} style={{background:sub===s?C.accentDim:C.surface,border:`1px solid ${sub===s?C.accent:C.border}`,color:sub===s?C.accent:C.muted,borderRadius:6,padding:"5px 11px",fontSize:12.5,cursor:"pointer"}}>{s==="*"?t.all:s}</button>)}</div>
-    <div style={{color:C.muted,fontSize:12.5,marginBottom:8}}>{filtered.length} Dvars</div>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:14}}>{sources.map(([id,label])=><button key={id} aria-pressed={source===id} onClick={()=>setSource(id)} style={{background:source===id?C.accentDim:C.surface,border:`1px solid ${source===id?C.accent:C.border}`,color:source===id?C.accent:C.muted,borderRadius:6,padding:"5px 11px",fontSize:12.5,cursor:"pointer"}}>{label}</button>)}</div>
+    {failed&&<p role="alert">{de?"DVAR-Daten konnten nicht geladen werden.":"Could not load the dvar data."}</p>}
+    <div role="status" style={{color:C.muted,fontSize:12.5,marginBottom:8}}>{!data&&!failed?(de?"Lädt …":"Loading …"):`${filtered.length} Dvars`}{filtered.length>DVAR_LIMIT&&(de?` – die ersten ${DVAR_LIMIT} werden gezeigt, Suche eingrenzen`:` – showing the first ${DVAR_LIMIT}, narrow the search`)}</div>
     <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden"}}>
       <div style={{overflowX:"auto"}}>
         <div style={{minWidth:900}}>
-          <div style={{display:"grid",gridTemplateColumns:"190px 90px 205px minmax(360px,1fr)",padding:"7px 12px",borderBottom:`1px solid ${C.border}`,background:C.code,color:C.muted,fontSize:11.5,textTransform:"uppercase",letterSpacing:".07em",position:"sticky",top:0,zIndex:2}}>
-            <span>{t.name}</span><span>{t.default}</span><span>{t.subsystem}</span><span>{t.description}</span>
+          <div style={{display:"grid",gridTemplateColumns:columns,gap:12,padding:"7px 12px",borderBottom:`1px solid ${C.border}`,background:C.code,color:C.muted,fontSize:11.5,textTransform:"uppercase",letterSpacing:".07em"}}>
+            <span>{t.name}</span><span>{de?"Typ, Standard, Grenzen":"Type, default, limits"}</span><span>{t.description}</span>
           </div>
           <div tabIndex={0} role="region" aria-label={t.dvarTitle} style={{maxHeight:520,overflowY:"auto"}}>
-            {filtered.map((d,i)=><div key={`${d.name}-${i}`} style={{display:"grid",gridTemplateColumns:"190px 90px 205px minmax(360px,1fr)",padding:"6px 12px",minHeight:34,borderBottom:`1px solid ${C.border}`,alignItems:"center",background:i%2===0?"transparent":"rgba(255,255,255,.012)"}}>
-              <span style={{fontFamily:"monospace",color:C.accent,fontSize:12.5,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",paddingRight:10}}>{d.name}</span>
-              <span style={{fontFamily:"monospace",color:C.blue,fontSize:12.5,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",paddingRight:10}}>{d.def||'""'}</span>
-              <span style={{minWidth:0,paddingRight:14,overflow:"hidden"}}><span style={{display:"inline-block",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis",verticalAlign:"middle"}}><Tag>{d.sub}</Tag></span></span>
-              <span style={{color:C.text,fontSize:12.5,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}} title={d.desc}>{d.desc}</span>
+            {filtered.slice(0,DVAR_LIMIT).map((d,i)=><div key={d.n} style={{display:"grid",gridTemplateColumns:columns,gap:12,padding:"6px 12px",minHeight:34,borderBottom:`1px solid ${C.border}`,alignItems:"center",overflowWrap:"anywhere",background:i%2===0?"transparent":"rgba(255,255,255,.012)"}}>
+              <span style={{fontFamily:"monospace",color:C.accent,fontSize:12.5}}>{d.n}</span>
+              <span style={{fontFamily:"monospace",color:C.blue,fontSize:12.5}}>{dvarHint(d,de)||"—"}</span>
+              <span style={{color:C.text,fontSize:12.5}}>{d.desc}</span>
             </div>)}
           </div>
         </div>
