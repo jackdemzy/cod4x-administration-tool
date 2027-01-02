@@ -133,7 +133,7 @@ test('B3 start with IW4MAdmin enabled fails B3_IW4M_CONFLICT; different instance
   await store.setIw4m('a', { enabled: true, port: 1700, whitelist: [] });
   await assert.rejects(b3Service.start('a'), { code: 'B3_IW4M_CONFLICT' });
   await store.setIw4m('a', { enabled: false, port: 1700, whitelist: [] });
-  shared.delay = 50;
+  shared.delay = 1000; // long enough that both starts overlap on a slow Windows runner
   await Promise.all([service.start('a'), service.start('b')]);
   assert.equal(shared.max, 2);
 });

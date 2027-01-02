@@ -9,7 +9,7 @@ import { HEAT_TYPES } from './engine/heat.js';
 
 const P = {
     bg: '#070b09', panel: '#0b120f', card: '#101915', border: '#26382f', accent: '#6bc47b', accentDim: '#12271a',
-    text: '#e5eee8', muted: '#82938a', faint: '#5c6b63', danger: '#d45c5c', amber: '#e3b341', overlay: 'rgba(11,18,15,0.9)',
+    text: '#e5eee8', muted: '#82938a', faint: '#7a8c82', danger: '#d45c5c', amber: '#e3b341', overlay: 'rgba(11,18,15,0.9)',
 };
 const LANE_KEYS = ['rounds', 'kills', 'grenades', 'smokes', 'bomb'];
 const SKIP_MS = 5000;

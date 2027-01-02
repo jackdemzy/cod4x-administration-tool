@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Skeleton } from './ui-kit.jsx';
 import { useSelectedInstance } from './instance-context.mjs';
 import { confirmLeave } from './unsaved.mjs';
 import { OFFICIAL_PLUGINS } from './official-plugin-names.mjs';
@@ -11,7 +12,7 @@ const InstancePluginManager = lazyPanel(() => import('./instance-plugin-manager.
 const InstanceB3Plugins = lazyPanel(() => import('./instance-b3-plugins.jsx'), 'InstanceB3Plugins');
 const InstanceIw4mPlugins = lazyPanel(() => import('./instance-iw4m-plugins.jsx'), 'InstanceIw4mPlugins');
 
-const T = { surface: '#0b120f', code: '#101915', border: '#26382f', accent: '#6bc47b', accentDim: '#12271a', text: '#e5eee8', muted: '#82938a', danger: '#d45c5c' };
+const T = { surface: 'var(--surface,#0b120f)', code: 'var(--card,#101915)', border: 'var(--border,#26382f)', accent: 'var(--accent,#6bc47b)', accentDim: 'var(--accent-dim,#12271a)', text: 'var(--text,#e5eee8)', muted: 'var(--muted,#82938a)', danger: 'var(--danger,#d45c5c)' };
 const box = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: 7, padding: 18, marginBottom: 14 };
 const tabButton = active => ({ background: active ? T.accentDim : T.surface, border: `1px solid ${active ? T.accent : T.border}`, color: active ? T.accent : T.muted, borderRadius: 6, padding: '7px 12px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' });
 const cellStyle = { border: `1px solid ${T.border}`, padding: '5px 9px', fontSize: 12, textAlign: 'left' };
@@ -81,7 +82,7 @@ function OfficialInstall({ instances, request, de, onDone }) {
     <select aria-label="Plugin" value={name} disabled={busy} onChange={event => setName(event.target.value)}>{OFFICIAL_PLUGINS.map(value => <option key={value} value={value}>{value}</option>)}</select>
     {instances.map(instance => <label key={instance.id} style={{ marginLeft: 10, fontSize: 12 }}><input type="checkbox" checked={Boolean(chosen[instance.id])} disabled={busy} onChange={event => setChosen({ ...chosen, [instance.id]: event.target.checked })}/> {instance.name}</label>)}
     <button type="button" disabled={busy || !targets.length} onClick={install} style={{ ...tabButton(true), marginLeft: 10 }}>{de ? 'Installieren' : 'Install'}</button>
-    <p style={{ color: T.muted, fontSize: 11 }}>{de ? 'Installiert deaktiviert. Freigeben (Hash) und aktivieren bleibt je Server.' : 'Installs disabled. Approving the hash and enabling stays per server.'}</p>
+    <p style={{ color: T.muted, fontSize: 12.5 }}>{de ? 'Installiert deaktiviert. Freigeben (Hash) und aktivieren bleibt je Server.' : 'Installs disabled. Approving the hash and enabling stays per server.'}</p>
     {results.length > 0 && <ul role="status" style={{ fontSize: 12 }}>{results.map(([server, error]) => <li key={server}>{server}: {error || (de ? 'installiert' : 'installed')}</li>)}</ul>}
   </fieldset>;
 }
@@ -136,10 +137,10 @@ export function PluginsWorkspace({ request, de, onOpenTab = () => {}, initialIns
     {list.length > 0 && <div role="tabpanel" aria-label={definition.label}>
       <div style={box}>
         <PluginMatrix instances={list} cells={shown} known={definition.known} selected={instance?.id} onSelect={id => { if (id !== instance?.id && confirmLeave(de)) setStored(id); }} de={de}/>
-        <p style={{ color: T.muted, fontSize: 11 }}>{de ? 'Server anklicken, um seine Plugins zu bearbeiten.' : 'Click a server to manage its plugins.'}</p>
+        <p style={{ color: T.muted, fontSize: 12.5 }}>{de ? 'Server anklicken, um seine Plugins zu bearbeiten.' : 'Click a server to manage its plugins.'}</p>
         {definition.id === 'cod4x' && <OfficialInstall instances={list} request={request} de={de} onDone={refreshAll}/>}
       </div>
-      {instance && Panel && <div style={box}><Suspense fallback={<div role="status" style={{ color: T.muted, fontSize: 12 }}>{de ? 'Bereich wird geladen …' : 'Loading section …'}</div>}>
+      {instance && Panel && <div style={box}><Suspense fallback={<Skeleton label={de ? 'Bereich wird geladen …' : 'Loading section …'} />}>
         {definition.id !== 'cod4x' && <h3 style={{ fontSize: 13, margin: 0 }}>{instance.name}</h3>}
         <Panel key={`${definition.id}:${instance.id}:${reload}`} instance={instance} request={request} de={de} page embedded onChanged={refresh}/>
       </Suspense></div>}

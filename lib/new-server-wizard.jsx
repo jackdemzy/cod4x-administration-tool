@@ -3,9 +3,9 @@ import { PathPicker } from './path-picker.jsx';
 
 // 4 steps: where, name/version/port, your CoD4 installation (game files are copied, never downloaded), progress.
 const NAME = /^[A-Za-z][A-Za-z0-9-]{0,47}$/;
-const box = { border: '1px solid #2a3a4d', borderRadius: 8, padding: 14, marginBottom: 12 };
-const btn = { background: 'transparent', color: 'inherit', border: '1px solid #2a3a4d', borderRadius: 5, padding: '7px 12px', cursor: 'pointer', fontSize: 13 };
-const field = { background: '#0b1118', color: 'inherit', border: '1px solid #2a3a4d', borderRadius: 5, padding: '7px 9px', fontSize: 13 };
+const box = { border: '1px solid var(--border,#2a3a4d)', borderRadius: 8, padding: 14, marginBottom: 12 };
+const btn = { background: 'transparent', color: 'inherit', border: '1px solid var(--border,#2a3a4d)', borderRadius: 5, padding: '7px 12px', cursor: 'pointer', fontSize: 13 };
+const field = { background: 'var(--input,#0b1118)', color: 'inherit', border: '1px solid var(--border,#2a3a4d)', borderRadius: 5, padding: '7px 9px', fontSize: 13 };
 
 export function NewServerWizard({ request, de, versions = [], onDone = () => {}, onClose = () => {}, initialStep = 1 }) {
   const [step, setStep] = useState(initialStep);
@@ -39,7 +39,7 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
       <PathPicker request={request} de={de} kind="dir" label={L('Übergeordneter Ordner', 'Parent folder')} value={parentFolder} onChange={setParent}/></div>}
     {step === 2 && <div style={{ display: 'grid', gap: 10 }}>
       <label>{L('Name (Ordner und Server-ID)', 'Name (folder and server ID)')} <input style={field} value={name} onChange={e => setName(e.target.value)} aria-invalid={!nameOk}/></label>
-      {!nameOk && <div role="alert" style={{ color: '#e5484d', fontSize: 12 }}>{L('Mit Buchstabe beginnen, dann Buchstaben, Ziffern und - (max. 48 Zeichen).', 'Start with a letter, then letters, digits and - only (max 48 characters).')}</div>}
+      {!nameOk && <div role="alert" style={{ color: 'var(--danger,#e5484d)', fontSize: 12 }}>{L('Mit Buchstabe beginnen, dann Buchstaben, Ziffern und - (max. 48 Zeichen).', 'Start with a letter, then letters, digits and - only (max 48 characters).')}</div>}
       <label>CoD4x <select style={field} value={version} onChange={e => setVersion(e.target.value)}>{[...versions].reverse().map(v => <option key={v}>{v}</option>)}</select></label>
       <div role="group" aria-label={L('Core-Quelle', 'Core source')} style={{ display: 'grid', gap: 6 }}>
         <label><input type="radio" name="core-source" disabled={!coreDownload[version]} checked={coreMode === 'download'} onChange={() => setCoreMode('download')}/> {L('Core herunterladen', 'Download the core')}{!coreDownload[version] && <small> ({L('auf diesem Server nicht eingerichtet', 'not configured on this server')})</small>}</label>
@@ -62,9 +62,9 @@ export function NewServerWizard({ request, de, versions = [], onDone = () => {},
       <label><input type="checkbox" checked={maps} onChange={e => setMaps(e.target.checked)}/> {L('Eigene Karten (usermaps) mitkopieren', 'Copy custom maps (usermaps)')}</label></div>}
     {step === 4 && <div>
       {busy && <div role="status">{L('Erstelle den Server: Ordner, Spieldateien kopieren, Core bereitstellen … Das kann einige Minuten dauern.', 'Creating the server: folders, copying game files, setting up the core … this can take a few minutes.')}</div>}
-      {error && <div role="alert" style={{ color: '#e5484d' }}>{error} {L('Es wurde nichts zurückgelassen.', 'Nothing was left behind.')}</div>}
-      {result && <div role="status" style={{ color: '#3dd68c' }}>{L('Fertig', 'Done')}: {result.folder} · {result.copiedFiles} {L('Dateien kopiert', 'files copied')}{result.missingSupportFiles?.length > 0 && <div role="alert" style={{ color: '#e5a50a' }}>{L('Im Core-Ordner fehlen noch Paketdateien: ', 'Package files still missing: ')}{result.missingSupportFiles.join(', ')}</div>}</div>}
-      {log.length > 0 && <pre style={{ maxHeight: 160, overflow: 'auto', fontSize: 11 }}>{log.join('\n')}</pre>}</div>}
+      {error && <div role="alert" style={{ color: 'var(--danger,#e5484d)' }}>{error} {L('Es wurde nichts zurückgelassen.', 'Nothing was left behind.')}</div>}
+      {result && <div role="status" style={{ color: 'var(--accent,#3dd68c)' }}>{L('Fertig', 'Done')}: {result.folder} · {result.copiedFiles} {L('Dateien kopiert', 'files copied')}{result.missingSupportFiles?.length > 0 && <div role="alert" style={{ color: 'var(--warn,#e5a50a)' }}>{L('Im Core-Ordner fehlen noch Paketdateien: ', 'Package files still missing: ')}{result.missingSupportFiles.join(', ')}</div>}</div>}
+      {log.length > 0 && <pre style={{ maxHeight: 160, overflow: 'auto', fontSize: 12.5 }}>{log.join('\n')}</pre>}</div>}
     <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
       {step > 1 && step < 4 && <button type="button" style={btn} onClick={() => setStep(step - 1)}>{L('Zurück', 'Back')}</button>}
       {step < 3 && <button type="button" style={btn} disabled={!canNext} onClick={() => setStep(step + 1)}>{L('Weiter', 'Next')}</button>}

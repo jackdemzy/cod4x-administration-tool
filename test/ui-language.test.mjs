@@ -73,7 +73,7 @@ test('the app opens on the overview with guide and menu cards in English by defa
 
 test('the menu hides pages a user with a server list may not open; captions move to the next item', { skip }, async () => {
   const m = await load(`import { ControlApp } from './cod4x-control-improved.jsx';`, 'export { ControlApp };');
-  const menu = user => [...m.render(m.ControlApp, { user: { username: 'u', ...user }, onLogout() {} }).matchAll(/class="nav-icon"[^>]*>[^<]*<\/span><span>([^<]*)</g)].map(x => x[1]);
+  const menu = user => [...m.render(m.ControlApp, { user: { username: 'u', ...user }, onLogout() {} }).matchAll(/class="nav-icon"[^>]*><svg.*?<\/svg><\/span><span>([^<]*)</g)].map(x => x[1]);
   const all = menu({ role: 'admin', instances: [] });
   assert.ok(['Audit', 'Remote Linux'].every(label => all.includes(label)), all.join());
   assert.deepEqual(menu({ role: 'operator', instances: null }), all);

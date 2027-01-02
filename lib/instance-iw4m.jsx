@@ -5,7 +5,7 @@ import { iw4mMessage } from './iw4m-messages.mjs';
 
 // Block 25 (4.19.0): the IW4MAdmin main tab. Pure views take their data as props (tests render them
 // without fetching); Iw4mInstance loads the data of one instance and runs the actions.
-const T = { surface: '#0b120f', code: '#101915', border: '#26382f', accent: '#6bc47b', accentDim: '#12271a', text: '#e5eee8', muted: '#82938a', danger: '#d45c5c' };
+const T = { surface: 'var(--surface,#0b120f)', code: 'var(--card,#101915)', border: 'var(--border,#26382f)', accent: 'var(--accent,#6bc47b)', accentDim: 'var(--accent-dim,#12271a)', text: 'var(--text,#e5eee8)', muted: 'var(--muted,#82938a)', danger: 'var(--danger,#d45c5c)' };
 const box = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: 7, padding: 18, marginBottom: 14 };
 const tabButton = active => ({ background: active ? T.accentDim : T.surface, border: `1px solid ${active ? T.accent : T.border}`, color: active ? T.accent : T.muted, borderRadius: 6, padding: '7px 12px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' });
 export const DOTNET_URL = 'https://dotnet.microsoft.com/download/dotnet/10.0';
@@ -228,7 +228,7 @@ export function Iw4mPanel({ de, request, initialInstances = null, initialSection
           {list.map(entry => <option key={entry.id} value={entry.id}>{entry.name} · {entry.id} · UDP {entry.port}</option>)}
         </select>
       </label>
-      <span style={{ color: T.muted, fontSize: 11 }}>{de ? 'IW4MAdmin und B3 laufen nicht gleichzeitig auf derselben Instanz.' : 'IW4MAdmin and B3 do not run on the same instance at the same time.'}</span>
+      <span style={{ color: T.muted, fontSize: 12.5 }}>{de ? 'IW4MAdmin und B3 laufen nicht gleichzeitig auf derselben Instanz.' : 'IW4MAdmin and B3 do not run on the same instance at the same time.'}</span>
     </div>
     {error && <p role="alert" style={{ color: T.danger }}>{error} {!instances && <button type="button" onClick={() => setAttempt(attempt + 1)}>{de ? 'Erneut versuchen' : 'Retry'}</button>}</p>}
     {instances && !list.length && <p role="status" style={box}>{de ? 'Noch keine Serverinstanz. Lege zuerst unter Runtime eine an.' : 'No server instance yet. Create one under Runtime first.'}</p>}
@@ -242,7 +242,7 @@ export function Iw4mPanel({ de, request, initialInstances = null, initialSection
 // One line in the instance view: state plus a link to the tab.
 export function Iw4mStatusRow({ instance, de, onOpen }) {
   const settings = instance.iw4m;
-  return <div style={{ marginTop: 12, fontSize: 11, color: T.muted }}>
+  return <div style={{ marginTop: 12, fontSize: 12.5, color: T.muted }}>
     {instance.iw4mInstalledTag
       ? (de ? `IW4MAdmin ${instance.iw4mInstalledTag}${settings?.enabled ? ` (aktiv, Port ${settings.port})` : ' (nicht aktiviert)'}.` : `IW4MAdmin ${instance.iw4mInstalledTag}${settings?.enabled ? ` (enabled, port ${settings.port})` : ' (not enabled)'}.`)
       : (de ? 'IW4MAdmin ist hier nicht installiert.' : 'IW4MAdmin is not installed here.')}
