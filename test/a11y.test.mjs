@@ -31,8 +31,8 @@ test.before(async () => {
 });
 test.after(() => { if (built) fs.rmSync(built.outDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
-for (const lang of ['en', 'de']) {
-  test(`phase H: no serious or critical axe findings on the sign-in page and every page (${lang})`, async t => {
+for (const [lang, theme] of [['en', 'dark'], ['de', 'dark'], ['en', 'light']]) {
+  test(`phase H: no serious or critical axe findings on the sign-in page and every page (${lang}, ${theme})`, async t => {
     const browser = await launchBrowser();
     if (!browser) return t.skip('no Chromium available (set COD4X_TEST_CHROMIUM)');
     t.after(() => browser.close());
@@ -43,6 +43,7 @@ for (const lang of ['en', 'de']) {
       const found = await axeFindings(signIn);
       if (found.length) findings['sign-in'] = found;
     } });
+    if (theme === 'light') await page.getByRole('button', { name: 'Light', exact: true }).click();
     const pages = page.locator('nav button');
     const count = await pages.count();
     assert.ok(count >= 10, `main menu has its pages (${count})`);

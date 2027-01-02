@@ -56,7 +56,7 @@ const TEXTS = {
   JOIN_MASTER_NOT_CONFIRMED: d => [`Erreichbarkeit von außen nicht bestätigt (Master-Status ${d.state}). Häufige Ursache: UDP ${d.port} ist im Router nicht an diesen PC weitergeleitet. „Master-Liste prüfen“ zeigt den aktuellen Stand.`, `Reachability from outside is not confirmed (master state ${d.state}). A common cause: UDP ${d.port} is not forwarded to this PC in the router. "Check master list" shows the current state.`],
 };
 const ICONS = { PASS: '✓', INFO: 'ℹ', WARN: '⚠', FAIL: '✗', SKIP: '–' };
-const COLORS = { PASS: '#4caf50', INFO: '#8ab4f8', WARN: '#f0b429', FAIL: '#ef5350', SKIP: '#888' };
+const COLORS = { PASS: 'var(--accent,#4caf50)', INFO: 'var(--blue,#8ab4f8)', WARN: 'var(--warn,#f0b429)', FAIL: 'var(--danger,#ef5350)', SKIP: '#888' };
 const LABELS = {
   'server-running': ['Server läuft', 'Server running'], 'server-answers': ['Server antwortet', 'Server answers'], port: ['UDP-Port', 'UDP port'],
   'core-version': ['Core-Version', 'Core version'], 'core-files': ['Core-Dateien', 'Core files'], 'launch-file': ['Startdatei', 'Launch file'],

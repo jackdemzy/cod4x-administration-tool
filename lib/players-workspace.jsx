@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 // Native player history and ban list (no B3). Bans are enforced by CONTROL kicking after the join, only while CONTROL runs.
-const T = { code: '#101915', border: '#26382f', accent: '#6bc47b', text: '#e5eee8', muted: '#82938a', danger: '#d45c5c' };
+const T = { code: 'var(--card,#101915)', border: 'var(--border,#26382f)', accent: 'var(--accent,#6bc47b)', text: 'var(--text,#e5eee8)', muted: 'var(--muted,#82938a)', danger: 'var(--danger,#d45c5c)' };
 // What the simplebanlist plugin got: only bans with a playerid fit (the plugin ignores IP-only bans) and it reads its file at server start.
 export function banlistNote(banlist, de, revoked = false) {
   const { instances = 0, unsupported = 0, failed = 0 } = banlist ?? {}, notes = [];
@@ -53,7 +53,7 @@ export function PlayersWorkspace({ de, request, initialPlayers = null, initialBa
     </p>
     <div style={{ display: 'flex', gap: 6, margin: '8px 0' }}>
       <div role="tablist" style={{ display: 'flex', gap: 6 }}>
-      {PLAYER_VIEWS.map(([id, german, english]) => <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} style={{ background: view === id ? T.accent : T.code, color: view === id ? '#07110b' : T.text, border: `1px solid ${T.border}`, borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>{de ? german : english}</button>)}
+      {PLAYER_VIEWS.map(([id, german, english]) => <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} style={{ background: view === id ? T.accent : T.code, color: view === id ? 'var(--on-accent,#07110b)' : T.text, border: `1px solid ${T.border}`, borderRadius: 6, padding: '5px 12px', cursor: 'pointer' }}>{de ? german : english}</button>)}
       </div>
       <button type="button" disabled={busy} onClick={() => run(load)}>{say(['Aktualisieren', 'Refresh'])}</button>
     </div>

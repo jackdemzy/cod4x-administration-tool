@@ -65,6 +65,6 @@ test('Block 24: getstatus returns names, scores and pings without a password', a
   t.after(server.close);
   const status = await new RconClient({ port: server.port }).queryStatus();
   assert.deepEqual([status.reachable, status.hostname, status.mapname, status.gametype, status.maxClients], [true, 'Status Host', 'mp_strike', 'war', 18]);
-  assert.deepEqual(status.players, [{ name: 'Fox', score: 12, ping: 55 }, { name: 'Wolf', score: 3, ping: 40 }]);
+  assert.deepEqual(status.players, [{ name: 'Fox', score: 12, ping: 55 }, { name: 'Wolf', rawName: '^2Wolf', score: 3, ping: 40 }]);
   assert.ok(!server.state.commands.length, 'no rcon command was sent');
 });
