@@ -13,7 +13,7 @@ const load = async () => {
 
 test('only a write started by a click gets busy and done; a failed one gets no check', () => {
   const attrs = new Set();
-  const button = { disabled: false, setAttribute: name => attrs.add(name), removeAttribute: name => attrs.delete(name) };
+  const button = { disabled: false, closest: () => null, setAttribute: name => attrs.add(name), removeAttribute: name => attrs.delete(name) };
   let onClick;
   globalThis.window = { matchMedia: () => ({ matches: true }) };
   installClickEffects({ addEventListener: (_, fn) => { onClick = fn; }, removeEventListener() {} });
@@ -25,6 +25,13 @@ test('only a write started by a click gets busy and done; a failed one gets no c
   done(false);
   assert.equal(attrs.size, 0);
   assert.equal(trackAction('POST'), null, 'one click, one request');
+  onClick({ target: { closest: () => ({ ...button, closest: () => ({}) }) } });
+  assert.equal(trackAction('POST'), null, 'a menu click claims nothing');
+  const realNow = Date.now;
+  onClick({ target: { closest: () => button } });
+  Date.now = () => realNow() + 60_000;
+  assert.equal(trackAction('POST'), null, 'a late request is not the click\'s');
+  Date.now = realNow;
   delete globalThis.window;
 });
 
