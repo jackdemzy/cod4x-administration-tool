@@ -2871,7 +2871,7 @@ const usesBanlistPlugin = instance => {
 };
 const syncPlayerBans = bans => syncBanlists(instanceStore.list().filter(usesBanlistPlugin).map(instance => instance.homePath), bans);
 const playerService = new PlayerService({ store: playerStore, tracker: playerTracker, audit, banlistSync: syncPlayerBans });
-playerStore.load().then(() => playerService.syncBanlist()).then(() => { if (process.env.COD4X_PLAYER_TRACKER !== "off") playerTracker.start(); }).catch(error => audit("warn", "players.load_failed", { code: error.code || "PLAYERS_LOAD_FAILED" }));
+playerStore.load().then(loaded => { if (loaded?.corrupt) audit("warn", "players.file_corrupt", { code: "PLAYERS_FILE_CORRUPT" }); return playerService.syncBanlist(); }).then(() => { if (process.env.COD4X_PLAYER_TRACKER !== "off") playerTracker.start(); }).catch(error => audit("warn", "players.load_failed", { code: error.code || "PLAYERS_LOAD_FAILED" }));
 // Master audit events carry instance, run and fixed codes only, never the token.
 const masterService = new InstanceMasterService({ resolveInstance: id => instanceStore.get(id), runtimeFor: id => instanceManager.runtime(id), credentialService, audit });
 // B3 runtime (Block 12): separate processes; events are audited, never the output.

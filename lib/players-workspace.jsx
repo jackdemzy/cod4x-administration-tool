@@ -14,7 +14,7 @@ export function banlistNote(banlist, de, revoked = false) {
 export const PLAYER_VIEWS = [['players', 'Spieler', 'Players'], ['bans', 'Banliste', 'Ban list']];
 const DURATIONS = [[60, '1 Stunde', '1 hour'], [1440, '1 Tag', '1 day'], [10080, '7 Tage', '7 days'], [43200, '30 Tage', '30 days'], [null, 'Dauerhaft', 'Permanent']];
 const when = ms => (ms ? new Date(ms).toISOString().replace('T', ' ').slice(0, 16) : '—');
-const ERRORS = { PLAYER_INVALID: ['Eingabe ungültig (Grund nur ASCII, ohne ; % / \\ "; max. 126 Zeichen).', 'Invalid input (reason ASCII only, no ; % / \\ ", max 126 characters).'], PLAYER_NOT_FOUND: ['Spieler nicht gefunden.', 'Player not found.'], BAN_NOT_FOUND: ['Ban nicht gefunden oder schon aufgehoben.', 'Ban not found or already revoked.'] };
+const ERRORS = { PLAYERS_STORE_UNREADABLE: ['Die Spielerdatei (data/players.json) ist nicht lesbar und bleibt unverändert. Zugriff prüfen und CONTROL neu starten.', 'The player file (data/players.json) cannot be read and stays unchanged. Check access and restart CONTROL.'], PLAYER_INVALID: ['Eingabe ungültig (Grund nur ASCII, ohne ; % / \\ "; max. 126 Zeichen).', 'Invalid input (reason ASCII only, no ; % / \\ ", max 126 characters).'], PLAYER_NOT_FOUND: ['Spieler nicht gefunden.', 'Player not found.'], BAN_NOT_FOUND: ['Ban nicht gefunden oder schon aufgehoben.', 'Ban not found or already revoked.'] };
 
 export function PlayersWorkspace({ de, request, initialPlayers = null, initialBans = null }) {
   const [view, setView] = useState('players');

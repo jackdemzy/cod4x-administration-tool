@@ -490,7 +490,7 @@ const I18N = {
     close:"Schließen", copy:"Kopieren", copied:"✓ kopiert", generated:"→ als server.cfg speichern",
     public:"leer = öffentlich", recommended:"empfohlen", noRcon:"RCON-Passwort ist leer. Für Remote-RCON ein Passwort setzen.",
     rotationTitle:"Map Rotation Builder", rotationSub:"Rotation visuell zusammenstellen und als CFG exportieren",
-    maps:"Maps", addHint:"klicken zum Hinzufügen", search:"Suchen…", rotationLabel:"Rotation", entries:"Einträge",
+    maps:"Maps", addHint:"klicken zum Hinzufügen", search:"Suchen…", entries:"Einträge",
     noMaps:"Keine Maps — links klicken zum Hinzufügen.", inline:"sv_mapRotation", rotationFile:"rotation.cfg",
     rconTitle:"RCON Befehlsreferenz", rconSub:"Dokumentierte Befehlsnamen als lokale Referenz; Verfügbarkeit kann von Build/Mod abhängen.",
     commandSearch:"Befehl oder Beschreibung suchen…", command:"Befehl", args:"Argumente", description:"Beschreibung",
@@ -509,13 +509,11 @@ const I18N = {
     botWarfareDesc:"LAN/Offline-Bots über Bot Warfare. Die Mod fügt KI-Bots für CoD4-Multiplayer hinzu.",
     botCount:"Bot-Anzahl", botFillMode:"Fill-Modus", botDifficulty:"Bot-Skill", botHost:"First player is host",
     installNote:"Das Panel erzeugt Konfiguration. Mod-Dateien müssen auf Server/Client installiert sein.",
-    fpsAc:"FPSChallenge Anti-Cheat", cod4xAc:"CoD4x Anti-Cheat Settings", rusAc:"RUSCOD Anti-Cheat",
-    acProvider:"Anti-Cheat System", acMode:"Mode", acStrict:"Strict", acBalanced:"Balanced", acLegacy:"Compatibility",
-    acNote:"Anti-Cheat wird nur aktiviert, wenn die benötigten Client-/Server-Komponenten vorhanden sind.",
+    acMode:"Mode", acStrict:"Strict", acBalanced:"Balanced", acLegacy:"Compatibility",
     versionNote:"Die Auswahl setzt das Zielprofil; sie lädt keine Binärdateien automatisch.",
     fpsVersionNote:"FPS Promod 2.85 ist die aktuelle Version in der geprüften Hosting-Dokumentation.",
     botVersionNote:"Bot Warfare 2.0.1 ist die in der CoD4x-Dokumentation aufgeführte Release-Version.",
-    vanilla:"Vanilla / Basisspiel", custom:"Custom", modInstalled:"Mod-Preset",
+    vanilla:"Vanilla / Basisspiel", custom:"Custom", 
   },
   en: {
     code:"en", all:"All", dvarCatalogNote:"COD4 stock dvar catalog: documented legacy CoD4 dvars are included. Client, developer and server dvars are marked separately; not every legacy dvar is available server-side in CoD4x.",
@@ -529,7 +527,7 @@ const I18N = {
     close:"Close", copy:"Copy", copied:"✓ copied", generated:"→ save as server.cfg",
     public:"empty = public", recommended:"recommended", noRcon:"RCON password is empty. Set one for remote RCON.",
     rotationTitle:"Map Rotation Builder", rotationSub:"Build a rotation visually and export it as CFG",
-    maps:"Maps", addHint:"click to add", search:"Search…", rotationLabel:"Rotation", entries:"entries",
+    maps:"Maps", addHint:"click to add", search:"Search…", entries:"entries",
     noMaps:"No maps — click a map on the left.", inline:"sv_mapRotation", rotationFile:"rotation.cfg",
     rconTitle:"RCON Command Reference", rconSub:"Local command reference; availability may depend on build/mod.",
     commandSearch:"Search command or description…", command:"Command", args:"Arguments", description:"Description",
@@ -548,13 +546,11 @@ const I18N = {
     botWarfareDesc:"LAN/offline bots through Bot Warfare. The mod adds AI bots to CoD4 multiplayer.",
     botCount:"Bot count", botFillMode:"Fill mode", botDifficulty:"Bot skill", botHost:"First player is host",
     installNote:"The panel generates configuration. Mod files still need to be installed on server/client.",
-    fpsAc:"FPSChallenge Anti-Cheat", cod4xAc:"CoD4x Anti-Cheat Settings", rusAc:"RUSCOD Anti-Cheat",
-    acProvider:"Anti-Cheat system", acMode:"Mode", acStrict:"Strict", acBalanced:"Balanced", acLegacy:"Compatibility",
-    acNote:"Anti-cheat is enabled only when the required client/server components are present.",
+    acMode:"Mode", acStrict:"Strict", acBalanced:"Balanced", acLegacy:"Compatibility",
     versionNote:"This sets the target profile; it does not download binaries automatically.",
     fpsVersionNote:"FPS Promod 2.85 is the current version found in the checked hosting documentation.",
     botVersionNote:"Bot Warfare 2.0.1 is the release version listed in the CoD4x documentation.",
-    vanilla:"Vanilla / Base game", custom:"Custom", modInstalled:"Mod preset",
+    vanilla:"Vanilla / Base game", custom:"Custom", 
   }
 };
 
@@ -1108,7 +1104,7 @@ function GSCAssistant({t,lang}) {
 }
 
 
-function UpdateManager({t,lang,cod4xVersion}) {
+function UpdateManager({lang,cod4xVersion}) {
   const [checking,setChecking]=useState(false);
   const [result,setResult]=useState(null);
   const [checkedAt,setCheckedAt]=useState("");
@@ -1219,7 +1215,7 @@ dry_run=${dryRun ? "true" : "false"}`;
       {t.versionManager}
     </SectionHeader>
 
-    <UpdateManager t={t} lang={lang} cod4xVersion={cod4x}/>
+    <UpdateManager lang={lang} cod4xVersion={cod4x}/>
 
     <div style={{background:"color-mix(in srgb, var(--warn,var(--warn,#d9a441)) 7%, transparent)",border:`1px solid color-mix(in srgb, ${C.accent} 20%, transparent)`,borderRadius:8,padding:12,marginBottom:18,fontSize:12,color:C.muted,lineHeight:1.6}}>
       {lang==="de"
@@ -2272,7 +2268,7 @@ export function loginErrorText(d,status,de){
   return LOGIN_ERRORS_DE[text]||text;
 }
 
-function SecurityPanel({t,lang}){
+function SecurityPanel({lang}){
   const de=lang==="de";
   const [fpsAcCatalog,setFpsAcCatalog]=useState([]);
   const [securityCod4x,setSecurityCod4x]=useState(DEFAULT_COD4X_VERSION);
@@ -2606,7 +2602,7 @@ export function ControlApp({user,onLogout,lang="en",setLang=()=>{}}){
       <div className="content-frame">{configSeen.current&&<div hidden={tab!=="config"}><TabErrorBoundary de={de}><ConfigBuilder t={t} lang={lang}/><MapRotationBuilder t={t}/></TabErrorBoundary></div>}<TabErrorBoundary key={tab} de={de}><Suspense fallback={<Skeleton label={de?"Bereich wird geladen …":"Loading section …"}/>}>
         {tab==="overview"&&<OverviewGuide de={de} labels={labels} onOpen={goTab} ids={menu.map(([id])=>id)}/>}
         {tab==="monitor"&&<><Header title="Monitoring" sub={lang==="de"?"Status, Spieler, Verlauf und Ausfälle aller Serverinstanzen":"Status, players, history and outages of all server instances"}/><MonitorDashboard de={lang==="de"} request={monitorRequest} onCreate={()=>goTab("runtime")}/><RemoteAccessPanel de={lang==="de"} request={remoteRequest} isAdmin={user?.role==="admin"} canAlerts={["admin","operator"].includes(user?.role)}/></>}
-        {tab==="diagnostics"&&<PageTabs de={de} tabs={[{id:"diagnostics",label:["Diagnose","Diagnostics"],node:<DiagnosticsPanel t={t} lang={lang}/>},{id:"security",label:["Sicherheit","Security"],node:<SecurityPanel t={t} lang={lang}/>}]}/>}
+        {tab==="diagnostics"&&<PageTabs de={de} tabs={[{id:"diagnostics",label:["Diagnose","Diagnostics"],node:<DiagnosticsPanel t={t} lang={lang}/>},{id:"security",label:["Sicherheit","Security"],node:<SecurityPanel lang={lang}/>}]}/>}
         {tab==="runtime"&&<ProductionRuntimePanel lang={lang} onOpenTab={openTab}/>}
         {tab==="plugins"&&<><Header title="Plugins" sub={de?"Alle Plugins aller lokalen Server an einer Stelle":"All plugins of all local servers in one place"}/><PluginsWorkspace initialSystem={pluginSystem} de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab}/></>}
         {tab==="b3"&&<><Header title="B3" sub={de?"eBc-B3 pro Serverinstanz: Manager, Plugins, CoD4x-Verbindung, Datenbank und Administration":"eBc-B3 per server instance: manager, plugins, CoD4x connection, database and administration"}/><B3Workspace de={de} request={(route,options)=>apiFetch(apiUrl(route),options)} onOpenTab={openTab}/></>}

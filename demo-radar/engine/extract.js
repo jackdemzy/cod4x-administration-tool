@@ -383,15 +383,15 @@ class Builder {
     const w = e.i[ES.weapon];
     if (gr && gr.weaponIdx !== w) { this.finishMissile(gr); this.liveMissiles.delete(num); gr = null; }
     // trajectory position at time t
-    let x = e.f[ES.x], y = e.f[ES.y], z = e.f[ES.z];
+    let x = e.f[ES.x], y = e.f[ES.y];
     const tr = e.i[ES.trType];
     if (tr === 2 || tr === 3 || tr === 5) {
       const dt = Math.max(0, (t - e.i[ES.trTime]) / 1000);
-      x += e.f[ES.dx] * dt; y += e.f[ES.dy] * dt; z += e.f[ES.dz] * dt - (tr === 5 ? 400 * dt * dt : 0);
+      x += e.f[ES.dx] * dt; y += e.f[ES.dy] * dt;
     }
     if (!gr) {
       const name = this.weaponName(p, w);
-      gr = { weaponIdx: w, weapon: name, type: weaponClass(name), t0: t, t1: t, path: [], thrower: this.nearestPlayer(x, y, t), lastSeen: t };
+      gr = { weaponIdx: w, weapon: name, type: weaponClass(name), t0: t, t1: t, path: [], thrower: this.nearestPlayer(x, y), lastSeen: t };
       this.liveMissiles.set(num, gr);
     }
     gr.lastSeen = t; gr.t1 = t;
@@ -399,7 +399,7 @@ class Builder {
     if (!last || Math.abs(last[1] - x) + Math.abs(last[2] - y) > 4) gr.path.push([t, x, y]);
   }
 
-  nearestPlayer(x, y, t) {
+  nearestPlayer(x, y) {
     let best = -1, bd = 160 * 160;
     for (let cn = 0; cn < 64; cn++) {
       const lp = this.lastPos[cn];

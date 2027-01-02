@@ -21,6 +21,8 @@ Base: 4.24.0.
 - Switching pages no longer silently drops input: the config page keeps it, and open editors ask before you leave.
 - The fixed "READY" labels and the fixed RCON port in the sidebar are gone.
 - Session messages follow the chosen language.
+- A player file that cannot be read at start (locked, no permission) is no longer overwritten with an empty list, which lost history and bans. A broken file is copied and logged.
+- Users without full rights could find players by their hidden IP address or key through the search.
 
 ## Notes
 - IW4MAdmin changes need a stopped IW4MAdmin.

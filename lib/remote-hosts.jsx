@@ -91,7 +91,7 @@ export function HostKeyDialog({ de, host, fingerprint, confirmed, onConfirm, onT
   </div>;
 }
 
-export function HostCredentialForm({ de, host, status, busy, onSave, onRemove }) {
+export function HostCredentialForm({ de, status, busy, onSave, onRemove }) {
   const key = useRef(null), passphrase = useRef(null);
   const clear = () => { if (key.current) key.current.value = ''; if (passphrase.current) passphrase.current.value = ''; };
   useEffect(() => clear, []);
@@ -323,7 +323,7 @@ export function RemoteHostsPanel({ de, request }) {
           <button type="button" disabled={busy} onClick={() => loadDocker(host)}>{text(de, 'Docker-Status', 'Docker status')}</button>
           <button type="button" className="rl-danger" disabled={busy} onClick={() => window.confirm(text(de, `Host ${host.id} entfernen?`, `Remove host ${host.id}?`)) && removeHost(host)}>{text(de, 'Host entfernen', 'Remove host')}</button>
         </div>
-        {credentials[host.id] && <HostCredentialForm de={de} host={host} status={credentials[host.id]} busy={busy} onSave={body => saveKey(host, body)} onRemove={() => removeKey(host)} />}
+        {credentials[host.id] && <HostCredentialForm de={de} status={credentials[host.id]} busy={busy} onSave={body => saveKey(host, body)} onRemove={() => removeKey(host)} />}
         <DockerHostLine de={de} status={docker[host.id]} busy={busy} onConfirm={word => confirmDocker(host, word)} onBuild={() => buildImage(host)} onWithdraw={() => withdrawDocker(host)} />
       </li>)}</ul>}
     </div>

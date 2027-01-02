@@ -67,3 +67,12 @@ test('ban file syncs run one after the other with the current list; a failure is
   assert.equal(seen.length, 3); assert.equal(seen.at(-1), 2);
   assert.equal(answers[2].failed, 1); assert.ok(audits.includes('players.banlist_sync_failed'));
 });
+
+test('search without full rights cannot probe hidden addresses or keys', async () => {
+  const { service } = await setup();
+  for (const search of ['1.2.3.4', 'STEAM1234']) {
+    assert.equal(service.list({ search }, false).total, 0, search);
+    assert.equal(service.list({ search }, true).total, 1, search);
+  }
+  assert.equal(service.list({ search: 'alph' }, false).total, 1);
+});
